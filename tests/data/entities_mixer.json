@@ -1,0 +1,107 @@
+{
+ "hc2.flowtemphc": {
+  "name": "flowtemphc",
+  "fullname": "HK2 Vorlauftemperatur HK (TC1)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C"
+ },
+ "hc2.valvestatus": {
+  "name": "valvestatus",
+  "fullname": "HK2 Mischerventilposition (VC1)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "%"
+ },
+ "hc2.flowsettemp": {
+  "name": "flowsettemp",
+  "fullname": "HK2 Sollwert Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc2.pumpstatus": {
+  "name": "pumpstatus",
+  "fullname": "HK2 Pumpenstatus HK (PC1)",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.activated": {
+  "name": "activated",
+  "fullname": "HK2 Aktiviert",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.flow": {
+  "name": "flow",
+  "fullname": "HK2 Volumenstrom",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "L/h"
+ },
+ "hc2.setdiffpress": {
+  "name": "setdiffpress",
+  "fullname": "HK2 Pumpensolldruck",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "mbar",
+  "min": 0,
+  "max": 12700
+ },
+ "hc2.valvesettime": {
+  "name": "valvesettime",
+  "fullname": "HK2 Zeit zum einstellen des Ventils",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "s",
+  "min": 10,
+  "max": 600
+ },
+ "hc2.flowtempoffset": {
+  "name": "flowtempoffset",
+  "fullname": "HK2 Anhebung Vorlauftemperatur Mischer",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "K",
+  "min": 0,
+  "max": 20
+ },
+ "hc2.dhwprio": {
+  "name": "dhwprio",
+  "fullname": "HK2 WW-Vorrang",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ }
+}

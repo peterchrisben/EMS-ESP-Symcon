@@ -1,0 +1,2083 @@
+{
+ "errorcode": {
+  "name": "errorcode",
+  "fullname": "Fehlercode",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "lastcode": {
+  "name": "lastcode",
+  "fullname": "Letzter Fehler",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "datetime": {
+  "name": "datetime",
+  "fullname": "Datum/Zeit",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "intoffset": {
+  "name": "intoffset",
+  "fullname": "Korrektur interner Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": -12,
+  "max": 12
+ },
+ "floordry": {
+  "name": "floordry",
+  "fullname": "Estrichtrocknung",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dampedoutdoortemp": {
+  "name": "dampedoutdoortemp",
+  "fullname": "Gedämpfte Außentemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "floordrytemp": {
+  "name": "floordrytemp",
+  "fullname": "Estrichtrocknungstemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "building": {
+  "name": "building",
+  "fullname": "Gebäudetyp",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "leicht",
+   "mittel",
+   "schwer"
+  ]
+ },
+ "minexttemp": {
+  "name": "minexttemp",
+  "fullname": "Min. Außentemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "damping": {
+  "name": "damping",
+  "fullname": "Dämpfung der Außentemperatur",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "solar": {
+  "name": "solar",
+  "fullname": "Solar",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "hybridstrategy": {
+  "name": "hybridstrategy",
+  "fullname": "Hybrid-Steuerungsstrategie",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "switchovertemp": {
+  "name": "switchovertemp",
+  "fullname": "Außentemperatur für Umschaltung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": -20,
+  "max": 20
+ },
+ "energycostratio": {
+  "name": "energycostratio",
+  "fullname": "Energie-/Kostenverhältnis",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "min": 0,
+  "max": 20
+ },
+ "fossilefactor": {
+  "name": "fossilefactor",
+  "fullname": "Energiefaktor Fossil",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "min": 0,
+  "max": 5
+ },
+ "electricfactor": {
+  "name": "electricfactor",
+  "fullname": "Energiefaktor elektrisch",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "min": 0,
+  "max": 5
+ },
+ "delayboiler": {
+  "name": "delayboiler",
+  "fullname": "Verzögerungsoption",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "min",
+  "min": 5,
+  "max": 120
+ },
+ "tempdiffboiler": {
+  "name": "tempdiffboiler",
+  "fullname": "Temperaturdifferenzoption",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 1,
+  "max": 99
+ },
+ "pvenabledhw": {
+  "name": "pvenabledhw",
+  "fullname": "aktiviere WW-Anhebung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "pvraiseheat": {
+  "name": "pvraiseheat",
+  "fullname": "Anhebung Heizen mit PV",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K",
+  "min": 0,
+  "max": 5
+ },
+ "pvlowercool": {
+  "name": "pvlowercool",
+  "fullname": "Absenkung Kühlen mit PV",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K",
+  "min": -5,
+  "max": 0
+ },
+ "absent": {
+  "name": "absent",
+  "fullname": "Abwesend",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "hpoperatingmode": {
+  "name": "hpoperatingmode",
+  "fullname": "WP Betriebsmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "summertemp": {
+  "name": "summertemp",
+  "fullname": "Sommertemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 10,
+  "max": 30
+ },
+ "instantstart": {
+  "name": "instantstart",
+  "fullname": "Sofortstart",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K",
+  "min": 1,
+  "max": 10
+ },
+ "coolstart": {
+  "name": "coolstart",
+  "fullname": "Kühlbetrieb ab",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 23,
+  "max": 35
+ },
+ "heatondelay": {
+  "name": "heatondelay",
+  "fullname": "Einschaltverzögerung Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "heatoffdelay": {
+  "name": "heatoffdelay",
+  "fullname": "Ausschaltverzögerung Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "coolondelay": {
+  "name": "coolondelay",
+  "fullname": "Einschaltverzögerung Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "cooloffdelay": {
+  "name": "cooloffdelay",
+  "fullname": "Ausschaltverzögerung Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "auxheatermode": {
+  "name": "auxheatermode",
+  "fullname": "Zusatzheizer Funktion",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "poolmode": {
+  "name": "poolmode",
+  "fullname": "Pool Betriebsart",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "poolflowtemp": {
+  "name": "poolflowtemp",
+  "fullname": "Pool Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc1.seltemp": {
+  "name": "seltemp",
+  "fullname": "HK1 gewählte Raumtemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 30
+ },
+ "hc1.currtemp": {
+  "name": "currtemp",
+  "fullname": "HK1 aktuelle Raumtemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C"
+ },
+ "hc1.haclimate": {
+  "name": "haclimate",
+  "fullname": "HK1 Discovery aktuelle Raumtemperatur",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.mode": {
+  "name": "mode",
+  "fullname": "HK1 Betriebsart",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "Manuell",
+   "auto"
+  ]
+ },
+ "hc1.modetype": {
+  "name": "modetype",
+  "fullname": "HK1 Modustyp",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.ecotemp": {
+  "name": "ecotemp",
+  "fullname": "HK1 eco Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 127
+ },
+ "hc1.manualtemp": {
+  "name": "manualtemp",
+  "fullname": "HK1 manuelle Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 127
+ },
+ "hc1.comforttemp": {
+  "name": "comforttemp",
+  "fullname": "HK1 Komforttemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 127
+ },
+ "hc1.summertemp": {
+  "name": "summertemp",
+  "fullname": "HK1 Sommertemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 10,
+  "max": 30
+ },
+ "hc1.designtemp": {
+  "name": "designtemp",
+  "fullname": "HK1 Auslegungstemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc1.offsettemp": {
+  "name": "offsettemp",
+  "fullname": "HK1 Temperaturanhebung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "hc1.baseflowtemp": {
+  "name": "baseflowtemp",
+  "fullname": "HK1 Basis Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc1.minflowtemp": {
+  "name": "minflowtemp",
+  "fullname": "HK1 min. Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc1.maxflowtemp": {
+  "name": "maxflowtemp",
+  "fullname": "HK1 max. Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc1.roominfluence": {
+  "name": "roominfluence",
+  "fullname": "HK1 Raumeinfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc1.roominflfactor": {
+  "name": "roominflfactor",
+  "fullname": "HK1 Raumeinflussfaktor",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "min": 0,
+  "max": 25
+ },
+ "hc1.curroominfl": {
+  "name": "curroominfl",
+  "fullname": "HK1 aktueller Raumeinfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C"
+ },
+ "hc1.nofrostmode": {
+  "name": "nofrostmode",
+  "fullname": "HK1 Frostschutzmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.nofrosttemp": {
+  "name": "nofrosttemp",
+  "fullname": "HK1 Frostschutztemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "hc1.targetflowtemp": {
+  "name": "targetflowtemp",
+  "fullname": "HK1 berechnete Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C"
+ },
+ "hc1.heatingtype": {
+  "name": "heatingtype",
+  "fullname": "HK1 Heizungstyp",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.summersetmode": {
+  "name": "summersetmode",
+  "fullname": "HK1 Einstellung Sommerbetrieb",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.hpoperatingmode": {
+  "name": "hpoperatingmode",
+  "fullname": "HK1 WP Betriebsmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.summermode": {
+  "name": "summermode",
+  "fullname": "HK1 Sommerbetrieb",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.hpoperatingstate": {
+  "name": "hpoperatingstate",
+  "fullname": "HK1 WP Betriebszustand",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.vacationmode": {
+  "name": "vacationmode",
+  "fullname": "HK1 Urlaubsmodus",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.controlmode": {
+  "name": "controlmode",
+  "fullname": "HK1 Steuermodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.program": {
+  "name": "program",
+  "fullname": "HK1 Programm",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.tempautotemp": {
+  "name": "tempautotemp",
+  "fullname": "HK1 temporäre Solltemperatur Automatikmodus",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -1,
+  "max": 30
+ },
+ "hc1.cooltemp": {
+  "name": "cooltemp",
+  "fullname": "HK1 Kühltemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -1,
+  "max": 30
+ },
+ "hc1.fastheatup": {
+  "name": "fastheatup",
+  "fullname": "HK1 schnelles Aufheizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "%",
+  "min": 0,
+  "max": 100
+ },
+ "hc1.comfoffset": {
+  "name": "comfoffset",
+  "fullname": "HK1 Komfortpunkt Anhebung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 10
+ },
+ "hc1.comftemp": {
+  "name": "comftemp",
+  "fullname": "HK1 Komfortpunkt Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -5,
+  "max": 15
+ },
+ "hc1.switchonoptimization": {
+  "name": "switchonoptimization",
+  "fullname": "HK1 Einschaltoptimierung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.reducemode": {
+  "name": "reducemode",
+  "fullname": "HK1 Absenkmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.noreducetemp": {
+  "name": "noreducetemp",
+  "fullname": "HK1 Durchheizen unter",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "hc1.reducetemp": {
+  "name": "reducetemp",
+  "fullname": "HK1 Absenkmodus unter",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "hc1.dhwprio": {
+  "name": "dhwprio",
+  "fullname": "HK1 WW-Vorrang",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.hpcooling": {
+  "name": "hpcooling",
+  "fullname": "HK1 WP Kühlen",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.coolingon": {
+  "name": "coolingon",
+  "fullname": "HK1 Kühlung an",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.hpmode": {
+  "name": "hpmode",
+  "fullname": "HK1 WP-Modus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.dewoffset": {
+  "name": "dewoffset",
+  "fullname": "HK1 Taupunktdifferenz",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "K",
+  "min": 2,
+  "max": 10
+ },
+ "hc1.roomtempdiff": {
+  "name": "roomtempdiff",
+  "fullname": "HK1 Raumtemperaturdifferenz",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "K",
+  "min": 0,
+  "max": 254
+ },
+ "hc1.hpminflowtemp": {
+  "name": "hpminflowtemp",
+  "fullname": "HK1 min. Vorlauftemperatur Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 7,
+  "max": 35
+ },
+ "hc1.hpminflowwith": {
+  "name": "hpminflowwith",
+  "fullname": "HK1 min. Vorlauf mit Feuchtefühler",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 7,
+  "max": 35
+ },
+ "hc1.hpminflowwithout": {
+  "name": "hpminflowwithout",
+  "fullname": "HK1 min. Vorlauf ohne Feuchtefühler",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 7,
+  "max": 35
+ },
+ "hc1.dewpointcontrol": {
+  "name": "dewpointcontrol",
+  "fullname": "HK1 Taupunktregelung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.control": {
+  "name": "control",
+  "fullname": "HK1 Fernsteuerung",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.remotetemp": {
+  "name": "remotetemp",
+  "fullname": "HK1 Raumtemperatur Remote",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -1,
+  "max": 101
+ },
+ "hc1.remotehum": {
+  "name": "remotehum",
+  "fullname": "HK1 Raumfeuchte Remote",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "%",
+  "min": -1,
+  "max": 101
+ },
+ "hc1.heatondelay": {
+  "name": "heatondelay",
+  "fullname": "HK1 Einschaltverzögerung Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "hc1.heatoffdelay": {
+  "name": "heatoffdelay",
+  "fullname": "HK1 Ausschaltverzögerung Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "hc1.coolondelay": {
+  "name": "coolondelay",
+  "fullname": "HK1 Einschaltverzögerung Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "hc1.cooloffdelay": {
+  "name": "cooloffdelay",
+  "fullname": "HK1 Ausschaltverzögerung Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "hc1.instantstart": {
+  "name": "instantstart",
+  "fullname": "HK1 Sofortstart",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "K",
+  "min": 1,
+  "max": 10
+ },
+ "hc1.coolstart": {
+  "name": "coolstart",
+  "fullname": "HK1 Kühlbetrieb ab",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 20,
+  "max": 35
+ },
+ "hc1.boost": {
+  "name": "boost",
+  "fullname": "HK1 Boost",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.boosttime": {
+  "name": "boosttime",
+  "fullname": "HK1 Boost-Dauer",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "h",
+  "min": 0,
+  "max": 254
+ },
+ "hc1.switchprogmode": {
+  "name": "switchprogmode",
+  "fullname": "HK1 Schaltprogrammmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.switchtime": {
+  "name": "switchtime",
+  "fullname": "HK1 Programmschaltzeit",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.redthreshold": {
+  "name": "redthreshold",
+  "fullname": "HK1 Absenkschwelle",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": 0,
+  "max": 22
+ },
+ "hc1.solarinfl": {
+  "name": "solarinfl",
+  "fullname": "HK1 Solareinfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C",
+  "min": -5,
+  "max": 0
+ },
+ "hc1.currsolarinfl": {
+  "name": "currsolarinfl",
+  "fullname": "HK1 akt. Solareinfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "°C"
+ },
+ "hc1.heatingpid": {
+  "name": "heatingpid",
+  "fullname": "HK1 Heizungs-PID",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc1.pumpopt": {
+  "name": "pumpopt",
+  "fullname": "HK1 Pumpenoptimierung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1"
+ },
+ "hc1.inttimefloor": {
+  "name": "inttimefloor",
+  "fullname": "HK1 Integralzeit Fußbodenheizung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "min",
+  "min": 160,
+  "max": 320
+ },
+ "hc1.inttime": {
+  "name": "inttime",
+  "fullname": "HK1 Integralzeit",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc1",
+  "uom": "min",
+  "min": 3,
+  "max": 80
+ },
+ "hc2.seltemp": {
+  "name": "seltemp",
+  "fullname": "HK2 gewählte Raumtemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 30
+ },
+ "hc2.currtemp": {
+  "name": "currtemp",
+  "fullname": "HK2 aktuelle Raumtemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C"
+ },
+ "hc2.haclimate": {
+  "name": "haclimate",
+  "fullname": "HK2 Discovery aktuelle Raumtemperatur",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.mode": {
+  "name": "mode",
+  "fullname": "HK2 Betriebsart",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "Manuell",
+   "auto"
+  ]
+ },
+ "hc2.modetype": {
+  "name": "modetype",
+  "fullname": "HK2 Modustyp",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.ecotemp": {
+  "name": "ecotemp",
+  "fullname": "HK2 eco Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 127
+ },
+ "hc2.manualtemp": {
+  "name": "manualtemp",
+  "fullname": "HK2 manuelle Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 127
+ },
+ "hc2.comforttemp": {
+  "name": "comforttemp",
+  "fullname": "HK2 Komforttemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 127
+ },
+ "hc2.summertemp": {
+  "name": "summertemp",
+  "fullname": "HK2 Sommertemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 10,
+  "max": 30
+ },
+ "hc2.designtemp": {
+  "name": "designtemp",
+  "fullname": "HK2 Auslegungstemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc2.offsettemp": {
+  "name": "offsettemp",
+  "fullname": "HK2 Temperaturanhebung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "hc2.baseflowtemp": {
+  "name": "baseflowtemp",
+  "fullname": "HK2 Basis Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc2.minflowtemp": {
+  "name": "minflowtemp",
+  "fullname": "HK2 min. Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc2.maxflowtemp": {
+  "name": "maxflowtemp",
+  "fullname": "HK2 max. Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc2.roominfluence": {
+  "name": "roominfluence",
+  "fullname": "HK2 Raumeinfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "hc2.roominflfactor": {
+  "name": "roominflfactor",
+  "fullname": "HK2 Raumeinflussfaktor",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "min": 0,
+  "max": 25
+ },
+ "hc2.curroominfl": {
+  "name": "curroominfl",
+  "fullname": "HK2 aktueller Raumeinfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C"
+ },
+ "hc2.nofrostmode": {
+  "name": "nofrostmode",
+  "fullname": "HK2 Frostschutzmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.nofrosttemp": {
+  "name": "nofrosttemp",
+  "fullname": "HK2 Frostschutztemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "hc2.targetflowtemp": {
+  "name": "targetflowtemp",
+  "fullname": "HK2 berechnete Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C"
+ },
+ "hc2.heatingtype": {
+  "name": "heatingtype",
+  "fullname": "HK2 Heizungstyp",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.summersetmode": {
+  "name": "summersetmode",
+  "fullname": "HK2 Einstellung Sommerbetrieb",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.hpoperatingmode": {
+  "name": "hpoperatingmode",
+  "fullname": "HK2 WP Betriebsmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.summermode": {
+  "name": "summermode",
+  "fullname": "HK2 Sommerbetrieb",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.hpoperatingstate": {
+  "name": "hpoperatingstate",
+  "fullname": "HK2 WP Betriebszustand",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.vacationmode": {
+  "name": "vacationmode",
+  "fullname": "HK2 Urlaubsmodus",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.controlmode": {
+  "name": "controlmode",
+  "fullname": "HK2 Steuermodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.program": {
+  "name": "program",
+  "fullname": "HK2 Programm",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.tempautotemp": {
+  "name": "tempautotemp",
+  "fullname": "HK2 temporäre Solltemperatur Automatikmodus",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -1,
+  "max": 30
+ },
+ "hc2.cooltemp": {
+  "name": "cooltemp",
+  "fullname": "HK2 Kühltemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -1,
+  "max": 30
+ },
+ "hc2.fastheatup": {
+  "name": "fastheatup",
+  "fullname": "HK2 schnelles Aufheizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "%",
+  "min": 0,
+  "max": 100
+ },
+ "hc2.comfoffset": {
+  "name": "comfoffset",
+  "fullname": "HK2 Komfortpunkt Anhebung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 10
+ },
+ "hc2.comftemp": {
+  "name": "comftemp",
+  "fullname": "HK2 Komfortpunkt Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -5,
+  "max": 15
+ },
+ "hc2.switchonoptimization": {
+  "name": "switchonoptimization",
+  "fullname": "HK2 Einschaltoptimierung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.reducemode": {
+  "name": "reducemode",
+  "fullname": "HK2 Absenkmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.noreducetemp": {
+  "name": "noreducetemp",
+  "fullname": "HK2 Durchheizen unter",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "hc2.reducetemp": {
+  "name": "reducetemp",
+  "fullname": "HK2 Absenkmodus unter",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "hc2.dhwprio": {
+  "name": "dhwprio",
+  "fullname": "HK2 WW-Vorrang",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.hpcooling": {
+  "name": "hpcooling",
+  "fullname": "HK2 WP Kühlen",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.coolingon": {
+  "name": "coolingon",
+  "fullname": "HK2 Kühlung an",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.hpmode": {
+  "name": "hpmode",
+  "fullname": "HK2 WP-Modus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.dewoffset": {
+  "name": "dewoffset",
+  "fullname": "HK2 Taupunktdifferenz",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "K",
+  "min": 2,
+  "max": 10
+ },
+ "hc2.roomtempdiff": {
+  "name": "roomtempdiff",
+  "fullname": "HK2 Raumtemperaturdifferenz",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "K",
+  "min": 0,
+  "max": 254
+ },
+ "hc2.hpminflowtemp": {
+  "name": "hpminflowtemp",
+  "fullname": "HK2 min. Vorlauftemperatur Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 7,
+  "max": 35
+ },
+ "hc2.hpminflowwith": {
+  "name": "hpminflowwith",
+  "fullname": "HK2 min. Vorlauf mit Feuchtefühler",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 7,
+  "max": 35
+ },
+ "hc2.hpminflowwithout": {
+  "name": "hpminflowwithout",
+  "fullname": "HK2 min. Vorlauf ohne Feuchtefühler",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 7,
+  "max": 35
+ },
+ "hc2.dewpointcontrol": {
+  "name": "dewpointcontrol",
+  "fullname": "HK2 Taupunktregelung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.control": {
+  "name": "control",
+  "fullname": "HK2 Fernsteuerung",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.remotetemp": {
+  "name": "remotetemp",
+  "fullname": "HK2 Raumtemperatur Remote",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -1,
+  "max": 101
+ },
+ "hc2.remotehum": {
+  "name": "remotehum",
+  "fullname": "HK2 Raumfeuchte Remote",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "%",
+  "min": -1,
+  "max": 101
+ },
+ "hc2.heatondelay": {
+  "name": "heatondelay",
+  "fullname": "HK2 Einschaltverzögerung Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "hc2.heatoffdelay": {
+  "name": "heatoffdelay",
+  "fullname": "HK2 Ausschaltverzögerung Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "hc2.coolondelay": {
+  "name": "coolondelay",
+  "fullname": "HK2 Einschaltverzögerung Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "hc2.cooloffdelay": {
+  "name": "cooloffdelay",
+  "fullname": "HK2 Ausschaltverzögerung Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "h",
+  "min": 1,
+  "max": 48
+ },
+ "hc2.instantstart": {
+  "name": "instantstart",
+  "fullname": "HK2 Sofortstart",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "K",
+  "min": 1,
+  "max": 10
+ },
+ "hc2.coolstart": {
+  "name": "coolstart",
+  "fullname": "HK2 Kühlbetrieb ab",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 20,
+  "max": 35
+ },
+ "hc2.boost": {
+  "name": "boost",
+  "fullname": "HK2 Boost",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.boosttime": {
+  "name": "boosttime",
+  "fullname": "HK2 Boost-Dauer",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "h",
+  "min": 0,
+  "max": 254
+ },
+ "hc2.switchprogmode": {
+  "name": "switchprogmode",
+  "fullname": "HK2 Schaltprogrammmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.switchtime": {
+  "name": "switchtime",
+  "fullname": "HK2 Programmschaltzeit",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.redthreshold": {
+  "name": "redthreshold",
+  "fullname": "HK2 Absenkschwelle",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": 0,
+  "max": 22
+ },
+ "hc2.solarinfl": {
+  "name": "solarinfl",
+  "fullname": "HK2 Solareinfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C",
+  "min": -5,
+  "max": 0
+ },
+ "hc2.currsolarinfl": {
+  "name": "currsolarinfl",
+  "fullname": "HK2 akt. Solareinfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "°C"
+ },
+ "hc2.heatingpid": {
+  "name": "heatingpid",
+  "fullname": "HK2 Heizungs-PID",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hc2.pumpopt": {
+  "name": "pumpopt",
+  "fullname": "HK2 Pumpenoptimierung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2"
+ },
+ "hc2.inttimefloor": {
+  "name": "inttimefloor",
+  "fullname": "HK2 Integralzeit Fußbodenheizung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "min",
+  "min": 160,
+  "max": 320
+ },
+ "hc2.inttime": {
+  "name": "inttime",
+  "fullname": "HK2 Integralzeit",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "hc2",
+  "uom": "min",
+  "min": 3,
+  "max": 80
+ },
+ "dhw.mode": {
+  "name": "mode",
+  "fullname": "WWK Betriebsart",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "Eco+",
+   "Eco",
+   "Komfort",
+   "auto"
+  ]
+ },
+ "dhw.modetype": {
+  "name": "modetype",
+  "fullname": "WWK Modustyp",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.settemp": {
+  "name": "settemp",
+  "fullname": "WWK Solltemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.settemplow": {
+  "name": "settemplow",
+  "fullname": "WWK untere Solltemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.circmode": {
+  "name": "circmode",
+  "fullname": "WWK Zirkulationspumpenmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.chargeduration": {
+  "name": "chargeduration",
+  "fullname": "WWK Ladedauer",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "min",
+  "min": 15,
+  "max": 2880
+ },
+ "dhw.charge": {
+  "name": "charge",
+  "fullname": "WWK Laden",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.extra": {
+  "name": "extra",
+  "fullname": "WWK Extra",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.disinfecting": {
+  "name": "disinfecting",
+  "fullname": "WWK Desinfizieren",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.disinfectday": {
+  "name": "disinfectday",
+  "fullname": "WWK Desinfektionstag",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.disinfecttime": {
+  "name": "disinfecttime",
+  "fullname": "WWK Desinfektionszeit",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "min",
+  "min": 0,
+  "max": 1431
+ },
+ "dhw.dailyheating": {
+  "name": "dailyheating",
+  "fullname": "WWK täglich Heizen",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.dailyheattime": {
+  "name": "dailyheattime",
+  "fullname": "WWK tägliche Heizzeit",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "min",
+  "min": 0,
+  "max": 1431
+ },
+ "dhw.switchtime": {
+  "name": "switchtime",
+  "fullname": "WWK Programmschaltzeit",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.circswitchtime": {
+  "name": "circswitchtime",
+  "fullname": "WWK Zirculationsprogramm Schaltzeit",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ }
+}

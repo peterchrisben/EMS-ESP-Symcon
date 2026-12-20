@@ -1,0 +1,18 @@
+{
+    "id": "{6E9E382F-A3D1-48B2-8D47-C673ED92BE9B}",
+    "name": "EMSESP",
+    "type": 3,
+    "vendor": "EMS-ESP",
+    "aliases": [
+        "EMS-ESP Heizung / Wärmepumpe"
+    ],
+    "parentRequirements": [
+        "{043EA491-0325-4ADD-8FC2-A30C8EEB4D3F}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{7F7632D9-FA40-4F38-8DEA-C83CD4325A32}"
+    ],
+    "prefix": "EMSESP",
+    "url": "https://github.com/peterchrisben/EMS-ESP-Symcon"
+}

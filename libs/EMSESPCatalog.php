@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Fixed knowledge about EMS-ESP: areas of the form, the basic selection and how values are written.
+ *
+ * Every value is addressed by a key "<device>.<circuit>.<name>" or "<device>.<name>",
+ * exactly as EMS-ESP names it in the API (e.g. "thermostat.hc1.seltemp", "boiler.hpcurrpower").
+ */
+final class EMSESPCatalog
+{
+    /** Areas in the order of the form. Each area has its own list (property "Values<Area>"). */
+    public const AREAS = ['Heat', 'Dhw', 'Hc1', 'Hc2', 'Hc3', 'Hc4', 'Hc5', 'Hc6', 'Hc7', 'Hc8', 'Solar', 'Controller', 'Sensors', 'Other'];
+
+    /** Basic selection: created from the start so that one sees at once that data arrives. */
+    public const BASIC = [
+        'boiler.outdoortemp'  => ['Outside temperature', '°C'],
+        'boiler.curflowtemp'  => ['Flow temperature', '°C'],
+        'boiler.dhw.curtemp'  => ['Hot water temperature', '°C'],
+        'boiler.hpcurrpower'  => ['Power consumption', 'W'],   // heat pumps
+        'boiler.curburnpow'   => ['Burner output', '%']         // boilers (only if not a heat pump)
+    ];
+
+    /** Device types of EMS-ESP that are sensors of the gateway itself (other JSON layout). */
+    public const SENSOR_DEVICES = ['temperaturesensor', 'analogsensor'];
+
+    /** Circuit tags of EMS-ESP (DeviceValueTAG_mqtt): hc1…hc8, dhw/dhw2…dhw10, ahs1, hs1…hs16, src1…src16. */
+    public const CIRCUIT_PATTERN = '/^(hc[1-8]|dhw(?:[2-9]|10)?|ahs1|hs(?:[1-9]|1[0-6])|src(?:[1-9]|1[0-6]))$/';
+
+    /** Digits shown per unit (EMS-ESP sends at most one decimal for temperatures and pressure). */
+    public const DIGITS = ['°C' => 1, '°F' => 1, 'K' => 1, 'bar' => 1, 'kW' => 1, 'kWh' => 2, 'Wh' => 0, 'V' => 2, 'A' => 1];
+
+    /**
+     * Texts EMS-ESP uses for on/off in its languages (locale_translations.h, words "on"/"off" and "ON"/"OFF",
+     * plus the formats true/false and 1/0). Compared in lower case.
+     */
+    public const BOOL_TRUE = ['on', 'true', '1', 'an', 'aan', 'på', 'włączono', 'wł.', 'açık', 'zap', 'be', '开', 'вкл.'];
+    public const BOOL_FALSE = ['off', 'false', '0', 'aus', 'uit', 'av', 'wyłączono', 'wył.', 'kapalı', 'vyp', 'ki', '关', 'изкл.'];
+
+    /** Area of a value: heating circuits and hot water by circuit, everything else by device. */
+    public static function Area(string $device, string $circuit): string
+    {
+        if (preg_match('/^hc([1-8])$/', $circuit, $m)) {
+            return 'Hc' . $m[1];
+        }
+        if (strncmp($circuit, 'dhw', 3) === 0) {
+            return 'Dhw';
+        }
+        if (in_array($device, self::SENSOR_DEVICES, true)) {
+            return 'Sensors';
+        }
+        if ($device === 'solar') {
+            return 'Solar';
+        }
+        if ($device === 'thermostat' && $circuit === '') {
+            return 'Controller';
+        }
+        if (in_array($device, ['boiler', 'heatpump', 'heatsource'], true) || $circuit === 'ahs1' || strncmp($circuit, 'hs', 2) === 0) {
+            return 'Heat';
+        }
+        return 'Other';
+    }
+
+    /** Splits a key into device, circuit and name. */
+    public static function Split(string $key): array
+    {
+        $parts = explode('.', $key);
+        if (count($parts) === 3) {
+            return $parts;
+        }
+        return [$parts[0], '', $parts[1] ?? ''];
+    }
+
+    /** Variable ident of a key (only letters, digits and underscore are allowed). */
+    public static function Ident(string $key): string
+    {
+        return preg_replace('/[^A-Za-z0-9_]/', '_', str_replace('.', '_', $key));
+    }
+
+    /** Text EMS-ESP accepts for a value (enum by number, bool as 1/0 – independent of the language). */
+    public static function CommandValue(string $type, $value): string
+    {
+        switch ($type) {
+            case 'boolean':
+                return $value ? '1' : '0';
+            case 'enum':
+                return (string) (int) $value;
+            case 'number':
+                $text = rtrim(rtrim(sprintf('%.4F', (float) $value), '0'), '.');
+                return $text === '-0' ? '0' : $text;
+        }
+        return (string) $value;
+    }
+}

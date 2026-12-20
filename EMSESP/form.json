@@ -1,0 +1,169 @@
+{
+    "elements": [
+        {
+            "type": "Label",
+            "name": "Overview",
+            "caption": ""
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "ConnectionPanel",
+            "caption": "Connection",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "RowLayout",
+                    "valign": "bottom",
+                    "items": [
+                        {
+                            "type": "ValidationTextBox",
+                            "name": "BaseTopic",
+                            "caption": "Base topic in EMS-ESP",
+                            "width": "260px"
+                        },
+                        {
+                            "type": "Label",
+                            "caption": "As set in EMS-ESP under Settings → MQTT (standard: ems-esp)."
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "EMS-ESP sends its data to the MQTT server of Symcon: in the web interface of EMS-ESP under Settings → MQTT, enter the IP address of Symcon as broker (port 1883 unless changed) and the user and password of the MQTT server instance."
+                },
+                {
+                    "type": "RowLayout",
+                    "valign": "bottom",
+                    "items": [
+                        {
+                            "type": "ValidationTextBox",
+                            "name": "Host",
+                            "caption": "Address of EMS-ESP",
+                            "width": "260px"
+                        },
+                        {
+                            "type": "Label",
+                            "name": "HostInfo",
+                            "caption": ""
+                        }
+                    ]
+                },
+                {
+                    "type": "PasswordTextBox",
+                    "name": "ApiKey",
+                    "caption": "API key of EMS-ESP",
+                    "width": "460px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Create the key in EMS-ESP under Settings → Security → API keys – reading is enough. The module uses it only to fetch names, units and selection lists of the values; the values themselves come by MQTT."
+                },
+                {
+                    "type": "RowLayout",
+                    "valign": "center",
+                    "items": [
+                        {
+                            "type": "Button",
+                            "caption": "Load names now",
+                            "onClick": "EMSESP_LoadNames($id);"
+                        },
+                        {
+                            "type": "Label",
+                            "name": "LoadResult",
+                            "caption": "",
+                            "italic": true
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "Label",
+            "name": "ValuesInfo",
+            "caption": ""
+        },
+        {
+            "type": "Label",
+            "name": "Areas",
+            "caption": ""
+        },
+        {
+            "type": "RowLayout",
+            "name": "AllAreas",
+            "valign": "center",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "For all areas:"
+                },
+                {
+                    "type": "Button",
+                    "caption": "Basic selection",
+                    "onClick": "IPS_RequestAction($id, 'Select', '*|basic');"
+                },
+                {
+                    "type": "Button",
+                    "caption": "All",
+                    "onClick": "IPS_RequestAction($id, 'Select', '*|all');"
+                },
+                {
+                    "type": "Button",
+                    "caption": "None",
+                    "onClick": "IPS_RequestAction($id, 'Select', '*|none');"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "ControlPanel",
+            "caption": "Control",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Without approval all values are only displayed. Values that can be changed are marked in the lists (column \"Changeable\")."
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "AllowControl",
+                    "caption": "Allow control (change values from Symcon)",
+                    "items": [
+                        {
+                            "type": "Label",
+                            "caption": "EMS-ESP accepts at most 10 commands per minute by default, the module holds back more. A change counts as done when EMS-ESP reports the new value – otherwise a warning appears in the messages."
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "SystemPanel",
+            "caption": "EMS-ESP gateway",
+            "items": [
+                {
+                    "type": "Label",
+                    "name": "SystemInfo",
+                    "caption": ""
+                }
+            ]
+        }
+    ],
+    "actions": [],
+    "status": [
+        {
+            "code": 201,
+            "icon": "error",
+            "caption": "The MQTT server is not active"
+        },
+        {
+            "code": 202,
+            "icon": "error",
+            "caption": "EMS-ESP is offline"
+        },
+        {
+            "code": 203,
+            "icon": "error",
+            "caption": "No messages from EMS-ESP for 10 minutes"
+        }
+    ]
+}

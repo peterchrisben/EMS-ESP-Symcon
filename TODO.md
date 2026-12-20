@@ -1,0 +1,18 @@
+# Tests am echten Gerät
+
+| Was | Wie prüfen | Wann | Status |
+|---|---|---|---|
+| Nachrichten kommen an | Instanz anlegen (Basis-Topic `ems-esp`) → Status-Zeile „Verbunden · …“, 5 Variablen mit Werten | Build 1 | offen |
+| Adresse automatisch | Feld „Adresse“ leer → Hinweis „das EMS-ESP meldet …“ mit der IP | Build 1 | offen |
+| API-Schlüssel | Schlüssel (Lesen) eintragen → nach ~5 s „Namen und Listen von … Werten geladen“, Bereiche Heizkreis 1/2, Regler erscheinen | Build 1 | offen |
+| Falscher Schlüssel | Schlüssel verändern → „Das EMS-ESP hat den API-Schlüssel abgelehnt“ | Build 1 | offen |
+| Werte anhaken | z. B. HK1 Betriebsart, Kompressoraktivität → Text statt Zahl, Werte wie in der Weboberfläche | Build 1 | offen |
+| Details (9.1) | Zeile in einer Liste anklicken → Zeile darunter zeigt Pfad, Typ, Auswahl | Build 1 | offen |
+| Grundauswahl/Alle/Keine | Knöpfe je Bereich und für alle → Haken ändern sich, wirkt nach „Übernehmen“ | Build 1 | offen |
+| Archiv-Schutz | archivierte Variable abwählen → bleibt, Spalte „archiviert – bleibt erhalten“ | Build 1 | offen |
+| Steuern | Freigabe an → HK1 Betriebsart umschalten; Variable folgt nach Meldung des EMS-ESP | Build 1 | offen |
+| Solltemperatur | Schieberegler 0–30 °C, 0,5er-Schritte | Build 1 | offen |
+| Nicht übernommen | Wert ändern, den das EMS-ESP ablehnt → nach 90 s Warnung | Build 1 | offen |
+| Offline | EMS-ESP neu starten → Status 202 und Meldung, danach „wieder online“ | Build 1 | offen |
+| Darstellung in der App | Variablen in der Symcon-App ansehen (iOS/Android), nicht nur im Browser | Build 1 | offen |
+| Kessel statt Wärmepumpe | Rückmeldung eines Nutzers mit Gas-Kessel: Brennerleistung, Status-Zeile „heizt“ | später | offen |

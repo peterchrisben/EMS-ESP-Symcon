@@ -1,0 +1,96 @@
+# EMS-ESP
+
+Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
+
+**Aktuelle Version:** 1.0 (Build 1)
+
+EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
+
+## Inhalt
+
+1. [Funktionsumfang](#1-funktionsumfang)
+2. [Voraussetzungen](#2-voraussetzungen)
+3. [Einrichtung](#3-einrichtung)
+4. [Werte](#4-werte)
+5. [Steuern](#5-steuern)
+6. [PHP-Befehle](#6-php-befehle)
+7. [Fehlersuche](#7-fehlersuche)
+8. [Lizenz und Markenhinweis](#8-lizenz-und-markenhinweis)
+
+## 1. Funktionsumfang
+
+- Alle Werte, die das EMS-ESP meldet: Wärmepumpe bzw. Kessel, Warmwasser, Heizkreise 1–8 (Regler und Mischer zusammen), Solar, Regler, Temperatur- und Analogsensoren des Gateways.
+- **Kein Abfragen:** Das EMS-ESP schickt seine Werte per MQTT von selbst an den MQTT-Server von Symcon.
+- Ab Werk werden nur wenige Variablen angelegt (Verbindung, Außentemperatur, Vorlauftemperatur, Warmwassertemperatur, Leistungsaufnahme bzw. Brennerleistung) – genug, um zu sehen, dass alles ankommt. Alles Weitere lässt sich je Bereich anhaken.
+- Namen, Einheiten und Auswahllisten (z. B. die Betriebsarten) holt das Modul einmal über die API des EMS-ESP – in der Sprache, die im EMS-ESP eingestellt ist.
+- Steuern aus Symcon nach Freigabe: Betriebsarten, Solltemperaturen, Ein/Aus-Werte. Angezeigt wird immer, was das EMS-ESP zurückmeldet.
+- Status-Zeile oben im Formular: Verbindung, Gerät, was gerade läuft, Leistung, Außentemperatur, Störung, letzte Meldung.
+
+## 2. Voraussetzungen
+
+- Symcon ab 9.1
+- EMS-ESP-Gateway mit Firmware 3.x (getestet mit 3.10.0-dev.32)
+- MQTT-Server-Instanz in Symcon
+
+## 3. Einrichtung
+
+**Im EMS-ESP** unter *Einstellungen → MQTT*:
+
+- MQTT aktivieren, als Broker die IP-Adresse von Symcon eintragen, Port 1883 (falls im MQTT-Server nicht geändert), Benutzer und Passwort der MQTT-Server-Instanz.
+- „Grundlagen“ (Basis-Topic) merken – Standard ist `ems-esp`.
+- Format „In einem einzigen Thema verschachtelt“ (Standard). „Über MQTT empfangene Befehle“ auf „Werte ändern und Befehle ausführen“, wenn aus Symcon gesteuert werden soll.
+- Veröffentlichungsintervalle: 0 = bei jeder Änderung (empfohlen) oder ein paar Sekunden.
+
+**API-Schlüssel** (für Namen und Auswahllisten): im EMS-ESP unter *Einstellungen → Sicherheit → API-Schlüssel* einen Schlüssel erstellen. „Lesen“ genügt. Der Schlüssel wird nur einmal angezeigt.
+
+**In Symcon:** Instanz „EMS-ESP“ anlegen (Suche nach „EMS-ESP“), als Gateway den MQTT-Server wählen. Im Formular:
+
+| Einstellung | Bedeutung |
+|---|---|
+| Basis-Topic im EMS-ESP | wie im EMS-ESP eingestellt, Standard `ems-esp` |
+| Adresse des EMS-ESP | leer lassen – das EMS-ESP meldet seine Adresse selbst. Nur bei Bedarf eintragen (IP oder Hostname). |
+| API-Schlüssel des EMS-ESP | siehe oben. Ohne Schlüssel gibt es nur die Grundauswahl und die Sensoren. |
+
+Nach dem Eintragen des Schlüssels lädt das Modul die Namen nach wenigen Sekunden selbst („Namen jetzt laden“ geht auch von Hand). Kommt später ein neues Gerät dazu, lädt es erneut.
+
+## 4. Werte
+
+Für jeden Bereich, zu dem die Anlage Werte meldet, gibt es im Formular einen eigenen Abschnitt mit einer Liste: Haken = Variable anlegen. Die Knöpfe „Grundauswahl“, „Alle“ und „Keine“ gibt es je Bereich und einmal für alle Bereiche; die Auswahl wirkt nach „Änderungen übernehmen“. Ein Klick auf eine Zeile zeigt darunter, was das EMS-ESP zu dem Wert meldet (Pfad, Typ, Auswahl, Grenzen).
+
+- Es erscheinen nur Werte, die die Anlage wirklich meldet. Das EMS-ESP kennt für viele Geräte mehr Werte, als die einzelne Anlage liefert.
+- Werte vom Mischer stehen im passenden Heizkreis, Warmwasser-Werte von Wärmepumpe und Regler zusammen unter „Warmwasser“.
+- Auswahlwerte (z. B. Betriebsart) werden als Zahl mit Text gespeichert, unabhängig von der Sprache des EMS-ESP.
+- Namen und Position angelegter Variablen lassen sich frei ändern, das Modul überschreibt sie nicht.
+- Archivierte Variablen bleiben beim Abwählen erhalten. Erst die Archivierung abschalten, dann lassen sie sich entfernen.
+
+## 5. Steuern
+
+„Steuerung freigeben“ (ab Werk aus) macht alle Werte, die das EMS-ESP als änderbar meldet, in Symcon bedienbar: Auswahlwerte als Auswahl, Ein/Aus als Schalter, Zahlen als Schieberegler im erlaubten Bereich. Welche Werte änderbar sind, zeigt die Spalte „Änderbar“.
+
+- Befehle gehen per MQTT an das EMS-ESP (Auswahlwerte als Nummer, Ein/Aus als 1/0 – unabhängig von der Sprache).
+- Die Variable ändert sich erst, wenn das EMS-ESP den neuen Wert meldet. Kommt er nicht innerhalb von 90 Sekunden, steht eine Warnung in den Meldungen.
+- Das EMS-ESP schützt den Heizungsregler vor zu häufigem Schreiben (ab Werk 10 Befehle pro Minute). Das Modul hält mehr als 10 Befehle pro Minute zurück.
+- Viele Werte sind Einstellungen der Anlage, die im Regler dauerhaft gespeichert werden. Solche Werte nicht im Minutentakt per Skript ändern.
+
+## 6. PHP-Befehle
+
+| Befehl | Wirkung |
+|---|---|
+| `EMSESP_LoadNames(int $InstanzID): bool` | Lädt Namen, Einheiten und Auswahllisten neu über die API. |
+| `RequestAction(int $VariablenID, $Wert)` | Ändert einen Wert (mit Freigabe), wie in der Visualisierung. |
+
+## 7. Fehlersuche
+
+- **„Noch keine Daten“:** Basis-Topic im Modul und im EMS-ESP vergleichen; in der Weboberfläche des EMS-ESP prüfen, ob MQTT verbunden ist; Benutzer/Passwort der MQTT-Server-Instanz.
+- **Adresse wird nicht automatisch erkannt:** Das EMS-ESP meldet seine Adresse nur beim Verbinden mit dem Broker. Dann die IP-Adresse im Formular eintragen.
+- **„Das EMS-ESP hat den API-Schlüssel abgelehnt“:** Schlüssel neu erstellen und vollständig einfügen (beginnt mit `emsesp_`). Ab Firmware 3.10 funktionieren alte Zugriffstoken nicht mehr.
+- **„Das EMS-ESP unter … antwortet nicht“:** Adresse von Symcon aus erreichbar? Ggf. im Formular eintragen.
+- **Status „EMS-ESP ist offline“:** Das EMS-ESP hat sich vom Broker abgemeldet (Neustart, WLAN, Strom).
+- **Befehl nicht übernommen:** Debug der Instanz öffnen – „Send …“ zeigt Topic und Wert. Im EMS-ESP unter *Einstellungen → MQTT* müssen Befehle erlaubt sein; der Schreibschutz unter *Einstellungen → Anwendung → EMS-Bus* kann Befehle zurückhalten (steht dann im Abschnitt „EMS-ESP“ des Formulars).
+- Ganz unten im Formular steht die installierte Version des Moduls – so sieht man, ob ein Update angekommen ist.
+
+## 8. Lizenz und Markenhinweis
+
+Copyright (c) 2026 Peter Chrisben – [CC BY-NC-SA 4.0](LICENSE).
+
+Buderus, Bosch, Junkers, Nefit, Worcester und Sieger sind Marken ihres jeweiligen Inhabers. EMS-ESP ist ein privates Open-Source-Projekt. Dieses Modul ist ein privates Projekt und steht in keiner Verbindung zu den Herstellern oder zum EMS-ESP-Projekt.

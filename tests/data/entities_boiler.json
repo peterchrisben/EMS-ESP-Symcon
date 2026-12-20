@@ -1,0 +1,2415 @@
+{
+ "reset": {
+  "name": "reset",
+  "fullname": "Reset",
+  "type": "enum",
+  "readable": false,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "chimneysweeper": {
+  "name": "chimneysweeper",
+  "fullname": "Schornsteinfeger",
+  "type": "enum",
+  "readable": false,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "heatingoff": {
+  "name": "heatingoff",
+  "fullname": "Heizen abschalten",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "value": "aus",
+  "bool": false,
+  "index": 0
+ },
+ "heatingactive": {
+  "name": "heatingactive",
+  "fullname": "Heizen aktiv",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "tapwateractive": {
+  "name": "tapwateractive",
+  "fullname": "Warmwasser aktiv",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "selflowtemp": {
+  "name": "selflowtemp",
+  "fullname": "Gewählte Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 0,
+  "max": 90
+ },
+ "heatingpumpmod": {
+  "name": "heatingpumpmod",
+  "fullname": "Modulation Heizungspumpe",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "outdoortemp": {
+  "name": "outdoortemp",
+  "fullname": "Außentemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "curflowtemp": {
+  "name": "curflowtemp",
+  "fullname": "Aktuelle Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "rettemp": {
+  "name": "rettemp",
+  "fullname": "Rücklauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "switchtemp": {
+  "name": "switchtemp",
+  "fullname": "Mischerschalttemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "syspress": {
+  "name": "syspress",
+  "fullname": "Systemdruck",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "bar"
+ },
+ "boiltemp": {
+  "name": "boiltemp",
+  "fullname": "Kesseltemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "headertemp": {
+  "name": "headertemp",
+  "fullname": "Hydr. Weiche",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "heatingactivated": {
+  "name": "heatingactivated",
+  "fullname": "Heizbetrieb aktiviert",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "value": "an",
+  "bool": true,
+  "index": 1
+ },
+ "heatingtemp": {
+  "name": "heatingtemp",
+  "fullname": "Heiztemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 0,
+  "max": 90
+ },
+ "heatingpump": {
+  "name": "heatingpump",
+  "fullname": "Heizungspumpe",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "pumpmodmax": {
+  "name": "pumpmodmax",
+  "fullname": "Maximale Kesselpumpenleistung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "%",
+  "min": 0,
+  "max": 100
+ },
+ "pumpmodmin": {
+  "name": "pumpmodmin",
+  "fullname": "Minimale Kesselpumpenleistung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "%",
+  "min": 0,
+  "max": 100
+ },
+ "pumpmode": {
+  "name": "pumpmode",
+  "fullname": "Kesselpumpenmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "pumpcharacter": {
+  "name": "pumpcharacter",
+  "fullname": "Charakteristik der Kesselpumpe",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "proportional",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ]
+ },
+ "pumpdelay": {
+  "name": "pumpdelay",
+  "fullname": "Pumpennachlaufzeit",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "min",
+  "min": 0,
+  "max": 60
+ },
+ "pumpontemp": {
+  "name": "pumpontemp",
+  "fullname": "Pumpenlogiktemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 0,
+  "max": 60
+ },
+ "selburnpow": {
+  "name": "selburnpow",
+  "fullname": "Eingestellte maximale Brennerleistung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "%",
+  "min": 0,
+  "max": 254
+ },
+ "curburnpow": {
+  "name": "curburnpow",
+  "fullname": "Aktuelle Brennerleistung",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "burnstarts": {
+  "name": "burnstarts",
+  "fullname": "Brennerstarts",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "burnworkmin": {
+  "name": "burnworkmin",
+  "fullname": "Brennerlaufzeit",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "burn2workmin": {
+  "name": "burn2workmin",
+  "fullname": "Brennerlaufzeit Stufe 2",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "heatworkmin": {
+  "name": "heatworkmin",
+  "fullname": "Heizlaufzeit",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "heatstarts": {
+  "name": "heatstarts",
+  "fullname": "Brennerstarts Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "ubauptime": {
+  "name": "ubauptime",
+  "fullname": "Anlagengesamtlaufzeit",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "lastcode": {
+  "name": "lastcode",
+  "fullname": "Letzter Fehler",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "errorcode": {
+  "name": "errorcode",
+  "fullname": "Fehlercode",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "servicecode": {
+  "name": "servicecode",
+  "fullname": "Statusmeldung",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "servicecodenumber": {
+  "name": "servicecodenumber",
+  "fullname": "Statusmeldungsnummer",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "maintenancemessage": {
+  "name": "maintenancemessage",
+  "fullname": "Wartungsmeldung",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "maintenance": {
+  "name": "maintenance",
+  "fullname": "Wartungsplan",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "maintenancetime": {
+  "name": "maintenancetime",
+  "fullname": "Wartung in",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "h",
+  "min": 0,
+  "max": 31999
+ },
+ "maintenancedate": {
+  "name": "maintenancedate",
+  "fullname": "Wartungsdatum",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "emergencyops": {
+  "name": "emergencyops",
+  "fullname": "Notbetrieb",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "emergencytemp": {
+  "name": "emergencytemp",
+  "fullname": "Notfalltemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 0,
+  "max": 70
+ },
+ "pc0lpm": {
+  "name": "pc0lpm",
+  "fullname": "Durchfluss PC0",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "L/min"
+ },
+ "pc0flow": {
+  "name": "pc0flow",
+  "fullname": "Durchfluss PC0",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "L/h"
+ },
+ "pc1flow": {
+  "name": "pc1flow",
+  "fullname": "Durchfluss PC1",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "L/h"
+ },
+ "pc1on": {
+  "name": "pc1on",
+  "fullname": "PC1",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "pc1rate": {
+  "name": "pc1rate",
+  "fullname": "PC1 Rate",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "pumpkickhour": {
+  "name": "pumpkickhour",
+  "fullname": "Stunde Pumpkick",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "h",
+  "min": 0,
+  "max": 23
+ },
+ "pumpkickday": {
+  "name": "pumpkickday",
+  "fullname": "Tag Pumpkick",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "pumpkickdelay": {
+  "name": "pumpkickdelay",
+  "fullname": "Pause vor Pumpkick",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "min",
+  "min": 0,
+  "max": 32767
+ },
+ "mandefrost": {
+  "name": "mandefrost",
+  "fullname": "Manuelle Enteisung",
+  "type": "enum",
+  "readable": false,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "nrgtotal": {
+  "name": "nrgtotal",
+  "fullname": "Gesamtenergie",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "dhw.nrg": {
+  "name": "nrg",
+  "fullname": "WWK Energie",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "kWh"
+ },
+ "nrgheat": {
+  "name": "nrgheat",
+  "fullname": "Energie Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "nrgcool": {
+  "name": "nrgcool",
+  "fullname": "Energie Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "nrgdefrost": {
+  "name": "nrgdefrost",
+  "fullname": "Energie Abtauen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "metertotal": {
+  "name": "metertotal",
+  "fullname": "Gesamtmessung",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "metercomp": {
+  "name": "metercomp",
+  "fullname": "Messung Kompressor",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "metereheat": {
+  "name": "metereheat",
+  "fullname": "Messung E-Heizer",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "metereheatheat": {
+  "name": "metereheatheat",
+  "fullname": "Messung E-Heizer Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "meterheat": {
+  "name": "meterheat",
+  "fullname": "Messung Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "metercool": {
+  "name": "metercool",
+  "fullname": "Messung Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "dhw.meter": {
+  "name": "meter",
+  "fullname": "WWK Messung",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "kWh"
+ },
+ "dhw.metereheat": {
+  "name": "metereheat",
+  "fullname": "WWK Messung E-Heizer",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "kWh"
+ },
+ "uptimetotal": {
+  "name": "uptimetotal",
+  "fullname": "Gesamtbetriebszeit Wärmepumpe",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "uptimecontrol": {
+  "name": "uptimecontrol",
+  "fullname": "Gesamtbetriebszeit Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "uptimecompheating": {
+  "name": "uptimecompheating",
+  "fullname": "Betriebszeit Kompressor heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "uptimecompcooling": {
+  "name": "uptimecompcooling",
+  "fullname": "Betriebszeit Kompressor kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "dhw.uptimecomp": {
+  "name": "uptimecomp",
+  "fullname": "WWK Betriebszeit Kompressor",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "min"
+ },
+ "uptimecomppool": {
+  "name": "uptimecomppool",
+  "fullname": "Betriebszeit Kompressor Pool",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "min"
+ },
+ "totalcompstarts": {
+  "name": "totalcompstarts",
+  "fullname": "Gesamtkompressorstarts",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "heatingstarts": {
+  "name": "heatingstarts",
+  "fullname": "Heizungsregelungstarts",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "coolingstarts": {
+  "name": "coolingstarts",
+  "fullname": "Kühlregelungstarts",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "dhw.startshp": {
+  "name": "startshp",
+  "fullname": "WWK Anzahl Starts WP",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "poolstarts": {
+  "name": "poolstarts",
+  "fullname": "Poolsteuerungstarts",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "nrgconstotal": {
+  "name": "nrgconstotal",
+  "fullname": "Gesamtenergieverbrauch",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "nrgconscomptotal": {
+  "name": "nrgconscomptotal",
+  "fullname": "Gesamtenergieverbrauch Kompressor",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "nrgconscompheating": {
+  "name": "nrgconscompheating",
+  "fullname": "Energieverbrauch Kompressor heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "dhw.nrgconscomp": {
+  "name": "nrgconscomp",
+  "fullname": "WWK Energieverbrauch Kompressor",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "kWh"
+ },
+ "nrgconscompcooling": {
+  "name": "nrgconscompcooling",
+  "fullname": "Energieverbrauch Kompressor kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "nrgconscomppool": {
+  "name": "nrgconscomppool",
+  "fullname": "Energieverbrauch Kompressor Pool",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "auxelecheatnrgconstotal": {
+  "name": "auxelecheatnrgconstotal",
+  "fullname": "Energieverbrauch el. Zusatzheizung",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "auxelecheatnrgconsheating": {
+  "name": "auxelecheatnrgconsheating",
+  "fullname": "Energieverbrauch el. Zusatzheizung Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "dhw.auxelecheatnrgcons": {
+  "name": "auxelecheatnrgcons",
+  "fullname": "WWK Energieverbrauch el. Zusatzheizung",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "kWh"
+ },
+ "auxelecheatnrgconspool": {
+  "name": "auxelecheatnrgconspool",
+  "fullname": "Energieverbrauch el. Zusatzheizung Pool",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "nrgsupptotal": {
+  "name": "nrgsupptotal",
+  "fullname": "gesamte Energieabgabe",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "nrgsuppheating": {
+  "name": "nrgsuppheating",
+  "fullname": "gesamte Energieabgabe heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "dhw.nrgsupp": {
+  "name": "nrgsupp",
+  "fullname": "WWK gesamte Energieabgabe Wärme",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "kWh"
+ },
+ "nrgsuppcooling": {
+  "name": "nrgsuppcooling",
+  "fullname": "gesamte Energieabgabe kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "nrgsupppool": {
+  "name": "nrgsupppool",
+  "fullname": "gesamte Energieabgabe Pool",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kWh"
+ },
+ "hppower": {
+  "name": "hppower",
+  "fullname": "Kompressorleistung",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "kW"
+ },
+ "hpmaxpower": {
+  "name": "hpmaxpower",
+  "fullname": "max. Kompressorleistung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "%",
+  "min": 0,
+  "max": 100
+ },
+ "pvmaxcomp": {
+  "name": "pvmaxcomp",
+  "fullname": "PV max. Kompressorleistung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "kW",
+  "min": 0,
+  "max": 25
+ },
+ "powerreduction": {
+  "name": "powerreduction",
+  "fullname": "Leistungsreduzierung Silentmodus",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "%",
+  "min": 30,
+  "max": 60
+ },
+ "hpsetdiffpress": {
+  "name": "hpsetdiffpress",
+  "fullname": "Pumpensolldruck",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "mbar",
+  "min": 150,
+  "max": 750
+ },
+ "hpcompon": {
+  "name": "hpcompon",
+  "fullname": "WP Kompressor",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpactivity": {
+  "name": "hpactivity",
+  "fullname": "Kompressoraktivität",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "enum": [
+   "aus",
+   "Heizen",
+   "Kühlen",
+   "Warmwasser",
+   "Pool",
+   "Pool heizen",
+   "Abtauen",
+   "Kompressoralarm"
+  ]
+ },
+ "hppoolon": {
+  "name": "hppoolon",
+  "fullname": "WP Pool",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpbrinepumpspd": {
+  "name": "hpbrinepumpspd",
+  "fullname": "Solepumpendrehzahl",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "hpswitchvalve": {
+  "name": "hpswitchvalve",
+  "fullname": "Schaltventil",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpcompspd": {
+  "name": "hpcompspd",
+  "fullname": "Kompressordrehzahl",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "hptargetspd": {
+  "name": "hptargetspd",
+  "fullname": "Kompressorsolldrehzahl",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "hpcircspd": {
+  "name": "hpcircspd",
+  "fullname": "Drehzahl Wärmeträgerpumpe (PC0)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "hpstate": {
+  "name": "hpstate",
+  "fullname": "Status Wärmepumpe",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpodustate": {
+  "name": "hpodustate",
+  "fullname": "Status Außeneinheit",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpseqstate": {
+  "name": "hpseqstate",
+  "fullname": "Ablaufstatus Wärmepumpe",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpiduversion": {
+  "name": "hpiduversion",
+  "fullname": "Softwareversion Inneneinheit",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpoduversion": {
+  "name": "hpoduversion",
+  "fullname": "Softwareversion Außeneinheit",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpiduname": {
+  "name": "hpiduname",
+  "fullname": "Name Inneneinheit",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpoduname": {
+  "name": "hpoduname",
+  "fullname": "Name Außeneinheit",
+  "type": "string",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "recvalve": {
+  "name": "recvalve",
+  "fullname": "Expansionsventil VR0 (Verflüssiger)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "expvalve": {
+  "name": "expvalve",
+  "fullname": "Expansionsventil VR1",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "hpbrinein": {
+  "name": "hpbrinein",
+  "fullname": "Sole in/Verdampfer",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hpbrineout": {
+  "name": "hpbrineout",
+  "fullname": "Sole aus/Kondensator",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptc0": {
+  "name": "hptc0",
+  "fullname": "Wärmeträgerrücklauf (TC0)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptc1": {
+  "name": "hptc1",
+  "fullname": "Wärmeträgervorlauf (TC1)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptc3": {
+  "name": "hptc3",
+  "fullname": "Verflüssigertemperatur (TC3)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptr1": {
+  "name": "hptr1",
+  "fullname": "Kompressortemperatur (TR1)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptr3": {
+  "name": "hptr3",
+  "fullname": "Kältemittel (flüssig) (TR3)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptr4": {
+  "name": "hptr4",
+  "fullname": "Verdampfereingang (TR4)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptr5": {
+  "name": "hptr5",
+  "fullname": "Kompressoreingang (TR5)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptr6": {
+  "name": "hptr6",
+  "fullname": "Kompressorausgang (TR6)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptr7": {
+  "name": "hptr7",
+  "fullname": "Kältemittel (gasförmig) (TR7)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptl2": {
+  "name": "hptl2",
+  "fullname": "Außenlufteintrittstemperatur (TL2)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hppl1": {
+  "name": "hppl1",
+  "fullname": "Niederdrucktemperatur (PL1)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hpph1": {
+  "name": "hpph1",
+  "fullname": "Hochdrucktemperatur (PH1)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hpta4": {
+  "name": "hpta4",
+  "fullname": "Auffangwanne (TA4)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "hptw1": {
+  "name": "hptw1",
+  "fullname": "DHW Reservoir (TW1)",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "°C"
+ },
+ "poolon": {
+  "name": "poolon",
+  "fullname": "Pool ein",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "poolsettemp": {
+  "name": "poolsettemp",
+  "fullname": "Pool Soll",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": 0,
+  "max": 127
+ },
+ "hp4way": {
+  "name": "hp4way",
+  "fullname": "4-Wege-Ventil (VR4)",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpin1": {
+  "name": "hpin1",
+  "fullname": "Status Eingang 1",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpin1opt": {
+  "name": "hpin1opt",
+  "fullname": "Einstellung Eingang 1",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "hpin2": {
+  "name": "hpin2",
+  "fullname": "Status Eingang 2",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpin2opt": {
+  "name": "hpin2opt",
+  "fullname": "Einstellung Eingang 2",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "hpin3": {
+  "name": "hpin3",
+  "fullname": "Status Eingang 3",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpin3opt": {
+  "name": "hpin3opt",
+  "fullname": "Einstellung Eingang 3",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "hpin4": {
+  "name": "hpin4",
+  "fullname": "Status Eingang 4",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hpin4opt": {
+  "name": "hpin4opt",
+  "fullname": "Einstellung Eingang 4",
+  "type": "string",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "maxheatcomp": {
+  "name": "maxheatcomp",
+  "fullname": "Heizstab Limit mit Kompressor",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "maxheatheat": {
+  "name": "maxheatheat",
+  "fullname": "Heizstab Limit Leistung",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.maxheat": {
+  "name": "maxheat",
+  "fullname": "WWK Heizstab Limit für WW",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "auxheatersource": {
+  "name": "auxheatersource",
+  "fullname": "Quelle Zusatzheizer",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "pvcooling": {
+  "name": "pvcooling",
+  "fullname": "Kühlen nur mit PV",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "auxheateronly": {
+  "name": "auxheateronly",
+  "fullname": "nur Zusatzheizer",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "auxheateroff": {
+  "name": "auxheateroff",
+  "fullname": "Zusatzheizer deaktivieren",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "auxheaterstatus": {
+  "name": "auxheaterstatus",
+  "fullname": "Zusatzheizerstatus",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "auxheaterlevel": {
+  "name": "auxheaterlevel",
+  "fullname": "Zusatzheizer",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "auxheaterdelay": {
+  "name": "auxheaterdelay",
+  "fullname": "Zusatzheizer verzögert ein",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K*min",
+  "min": 10,
+  "max": 1000
+ },
+ "auxmaxlimit": {
+  "name": "auxmaxlimit",
+  "fullname": "Zusatzheizer max. Grenze",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K",
+  "min": 0,
+  "max": 10
+ },
+ "auxlimitstart": {
+  "name": "auxlimitstart",
+  "fullname": "Zusatzheizer Grenze Start",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K",
+  "min": 0,
+  "max": 10
+ },
+ "auxheatrmode": {
+  "name": "auxheatrmode",
+  "fullname": "Zusatzheizungsmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hphystheat": {
+  "name": "hphystheat",
+  "fullname": "Schalthysterese Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K*min",
+  "min": 50,
+  "max": 1500
+ },
+ "hphystcool": {
+  "name": "hphystcool",
+  "fullname": "Schalthysterese Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K*min",
+  "min": 50,
+  "max": 1500
+ },
+ "hphystpool": {
+  "name": "hphystpool",
+  "fullname": "Schalthysterese Pool",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K*min",
+  "min": 50,
+  "max": 1500
+ },
+ "silentmode": {
+  "name": "silentmode",
+  "fullname": "Silentmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "silentfrom": {
+  "name": "silentfrom",
+  "fullname": "Silentmodus Start",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "min",
+  "min": 0,
+  "max": 3810
+ },
+ "silentto": {
+  "name": "silentto",
+  "fullname": "Silentmodus Ende",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "min",
+  "min": 0,
+  "max": 3810
+ },
+ "mintempsilent": {
+  "name": "mintempsilent",
+  "fullname": "Minimale Außentemperatur Silentmodus",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "tempparmode": {
+  "name": "tempparmode",
+  "fullname": "Heizstab Parallelbetrieb",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "auxheatmix": {
+  "name": "auxheatmix",
+  "fullname": "Mischventil Zusatzheizer",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "tempdiffheat": {
+  "name": "tempdiffheat",
+  "fullname": "Temp.diff. TC3/TC0 Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K",
+  "min": 2,
+  "max": 10
+ },
+ "tempdiffcool": {
+  "name": "tempdiffcool",
+  "fullname": "Temp.diff. TC3/TC0 Kühlen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "K",
+  "min": 2,
+  "max": 10
+ },
+ "vpcooling": {
+  "name": "vpcooling",
+  "fullname": "Ventil/Pumpe für Kühlen",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "heatcable": {
+  "name": "heatcable",
+  "fullname": "Heizband",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "vc0valve": {
+  "name": "vc0valve",
+  "fullname": "VC0 Ventil",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "primepump": {
+  "name": "primepump",
+  "fullname": "Hauptpumpe",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "primepumpmod": {
+  "name": "primepumpmod",
+  "fullname": "Modulation Hauptpumpe",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "%",
+  "min": 0,
+  "max": 100
+ },
+ "hp3way": {
+  "name": "hp3way",
+  "fullname": "3-Wege-Ventil",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "elheatstep1": {
+  "name": "elheatstep1",
+  "fullname": "El. Heizer Stufe 1",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "elheatstep2": {
+  "name": "elheatstep2",
+  "fullname": "El. Heizer Stufe 2",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "elheatstep3": {
+  "name": "elheatstep3",
+  "fullname": "El. Heizer Stufe 3",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "hpea0": {
+  "name": "hpea0",
+  "fullname": "Heizung Kondensatwanne (EA0)",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "hppumpmode": {
+  "name": "hppumpmode",
+  "fullname": "Modus primäre Heizungspumpe",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "fan": {
+  "name": "fan",
+  "fullname": "Lüfter",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "%",
+  "min": 20,
+  "max": 100
+ },
+ "fanspd": {
+  "name": "fanspd",
+  "fullname": "Lüfter Geschw.",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "%"
+ },
+ "shutdown": {
+  "name": "shutdown",
+  "fullname": "Abschalten",
+  "type": "enum",
+  "readable": false,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "hpcurrpower": {
+  "name": "hpcurrpower",
+  "fullname": "akt. Kompressorleistung",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "uom": "W"
+ },
+ "hppowerlimit": {
+  "name": "hppowerlimit",
+  "fullname": "Leistungsgrenze",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "W",
+  "min": 0,
+  "max": 31999
+ },
+ "eebuspowerlimit": {
+  "name": "eebuspowerlimit",
+  "fullname": "EEBUS Leistungsgrenze",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "W",
+  "min": 0,
+  "max": 65535
+ },
+ "eebuslimitactive": {
+  "name": "eebuslimitactive",
+  "fullname": "EEBUS Leistungsgrenze aktiv",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "auxheater": {
+  "name": "auxheater",
+  "fullname": "Zusatzheizer",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true
+ },
+ "dhw.alternatingop": {
+  "name": "alternatingop",
+  "fullname": "WWK Wechselbetrieb",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.altopprioheat": {
+  "name": "altopprioheat",
+  "fullname": "WWK Heizen bevorzugt vor WW",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "min",
+  "min": 20,
+  "max": 120
+ },
+ "dhw.altopprio": {
+  "name": "altopprio",
+  "fullname": "WWK bevorzugt vor Heizen",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "min",
+  "min": 30,
+  "max": 120
+ },
+ "dhw.comfoff": {
+  "name": "comfoff",
+  "fullname": "WWK Komfort Ausschalttemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 15,
+  "max": 65
+ },
+ "dhw.ecooff": {
+  "name": "ecooff",
+  "fullname": "WWK ECO Ausschalttemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 15,
+  "max": 65
+ },
+ "dhw.ecoplusoff": {
+  "name": "ecoplusoff",
+  "fullname": "WWK ECO+ Ausschalttemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 63
+ },
+ "dhw.comfdiff": {
+  "name": "comfdiff",
+  "fullname": "WWK Komfort Differenztemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "K",
+  "min": 4,
+  "max": 18
+ },
+ "dhw.ecodiff": {
+  "name": "ecodiff",
+  "fullname": "WWK ECO Differenztemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "K",
+  "min": 4,
+  "max": 18
+ },
+ "dhw.ecoplusdiff": {
+  "name": "ecoplusdiff",
+  "fullname": "WWK ECO+ Differenztemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "K",
+  "min": 4,
+  "max": 15
+ },
+ "dhw.comfstop": {
+  "name": "comfstop",
+  "fullname": "WWK Komfort Stopptemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.ecostop": {
+  "name": "ecostop",
+  "fullname": "WWK ECO Stopptemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.ecoplusstop": {
+  "name": "ecoplusstop",
+  "fullname": "WWK ECO+ Stopptemp.",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.hpcircpump": {
+  "name": "hpcircpump",
+  "fullname": "WWK Zirkulation möglich bei WW-Bereitung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.tapactivated": {
+  "name": "tapactivated",
+  "fullname": "WWK Durchlauferhitzer aktiv",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.settemp": {
+  "name": "settemp",
+  "fullname": "WWK Solltemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.seltemp": {
+  "name": "seltemp",
+  "fullname": "WWK gewählte Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.seltemplow": {
+  "name": "seltemplow",
+  "fullname": "WWK ausgewählte untere Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.tempecoplus": {
+  "name": "tempecoplus",
+  "fullname": "WWK ausgewählte ECO+ Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.seltempoff": {
+  "name": "seltempoff",
+  "fullname": "WWK ausgewählte Temperatur bei AUS",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.seltempsingle": {
+  "name": "seltempsingle",
+  "fullname": "WWK Einmalladungstemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.solartemp": {
+  "name": "solartemp",
+  "fullname": "WWK Solarkesseltemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.type": {
+  "name": "type",
+  "fullname": "WWK Typ",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.comfort": {
+  "name": "comfort",
+  "fullname": "WWK Komfort",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.comfort1": {
+  "name": "comfort1",
+  "fullname": "WWK Komfort-Modus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.flowtempoffset": {
+  "name": "flowtempoffset",
+  "fullname": "WWK Anhebung Vorlauftemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 100
+ },
+ "dhw.chargeoptimization": {
+  "name": "chargeoptimization",
+  "fullname": "WWK Ladungsoptimierung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.maxpower": {
+  "name": "maxpower",
+  "fullname": "WWK max. Leistung",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "%",
+  "min": 0,
+  "max": 254
+ },
+ "dhw.maxtemp": {
+  "name": "maxtemp",
+  "fullname": "WWK maximale Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 80
+ },
+ "dhw.circpump": {
+  "name": "circpump",
+  "fullname": "WWK Zirkulationspumpe vorhanden",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.chargetype": {
+  "name": "chargetype",
+  "fullname": "WWK Speicherladungstyp",
+  "type": "enum",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.hyston": {
+  "name": "hyston",
+  "fullname": "WWK Einschalttemperaturdifferenz",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "dhw.hystoff": {
+  "name": "hystoff",
+  "fullname": "WWK Ausschalttemperaturdifferenz",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": -126,
+  "max": 126
+ },
+ "dhw.disinfectiontemp": {
+  "name": "disinfectiontemp",
+  "fullname": "WWK Desinfektionstemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 60,
+  "max": 80
+ },
+ "dhw.disinfectduration": {
+  "name": "disinfectduration",
+  "fullname": "WWK Desinfektionsdauer",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "min",
+  "min": 120,
+  "max": 240
+ },
+ "dhw.circmode": {
+  "name": "circmode",
+  "fullname": "WWK Zirkulationspumpenmodus",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "dhw.circ": {
+  "name": "circ",
+  "fullname": "WWK Zirkulation aktiv",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.curtemp": {
+  "name": "curtemp",
+  "fullname": "WWK aktuelle interne Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.curtemp2": {
+  "name": "curtemp2",
+  "fullname": "WWK aktuelle externe Temperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.curflow": {
+  "name": "curflow",
+  "fullname": "WWK aktueller Durchfluss",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "L/min"
+ },
+ "dhw.storagetemp1": {
+  "name": "storagetemp1",
+  "fullname": "WWK interne Speichertemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.storagetemp2": {
+  "name": "storagetemp2",
+  "fullname": "WWK externe Speichertemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.activated": {
+  "name": "activated",
+  "fullname": "WWK aktiviert",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.onetime": {
+  "name": "onetime",
+  "fullname": "WWK Einmalladung",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.disinfecting": {
+  "name": "disinfecting",
+  "fullname": "WWK Desinfizieren",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.charging": {
+  "name": "charging",
+  "fullname": "WWK Laden",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.recharging": {
+  "name": "recharging",
+  "fullname": "WWK Nachladen",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.tempok": {
+  "name": "tempok",
+  "fullname": "WWK Temperatur ok",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.active": {
+  "name": "active",
+  "fullname": "WWK aktiv",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.3wayvalve": {
+  "name": "3wayvalve",
+  "fullname": "WWK 3-Wege-Ventil aktiv",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.chargepump": {
+  "name": "chargepump",
+  "fullname": "WWK Ladepumpe",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.mixertemp": {
+  "name": "mixertemp",
+  "fullname": "WWK Mischertemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.cylmiddletemp": {
+  "name": "cylmiddletemp",
+  "fullname": "WWK Speichertemperatur Mitte",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C"
+ },
+ "dhw.dhwprio": {
+  "name": "dhwprio",
+  "fullname": "WWK WW-Vorrang",
+  "type": "boolean",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.starts": {
+  "name": "starts",
+  "fullname": "WWK Anzahl Starts",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw"
+ },
+ "dhw.workm": {
+  "name": "workm",
+  "fullname": "WWK aktive Zeit",
+  "type": "number",
+  "readable": true,
+  "writeable": false,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "min"
+ },
+ "hpdefrostpossible": {
+  "name": "hpdefrostpossible",
+  "fullname": "Abtauen möglich",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "buffertank": {
+  "name": "buffertank",
+  "fullname": "Pufferspeicher installiert",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ },
+ "auxheateropmode": {
+  "name": "auxheateropmode",
+  "fullname": "Betriebsart Zusatzheizer",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "min": 3,
+  "max": 7
+ },
+ "airpurgemode": {
+  "name": "airpurgemode",
+  "fullname": "Entlüftungsfunktion",
+  "type": "enum",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "enum": [
+   "aus",
+   "an"
+  ]
+ },
+ "minsyspress": {
+  "name": "minsyspress",
+  "fullname": "Mindestanlagendruck",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "bar",
+  "min": 0,
+  "max": 1
+ },
+ "targetsyspress": {
+  "name": "targetsyspress",
+  "fullname": "Sollanlagendruck",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "uom": "bar",
+  "min": 1,
+  "max": 3
+ },
+ "dhw.emstoptemp": {
+  "name": "emstoptemp",
+  "fullname": "WWK EM Stopptemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 48,
+  "max": 63
+ },
+ "dhw.emstarttemp": {
+  "name": "emstarttemp",
+  "fullname": "WWK EM Starttemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 48
+ },
+ "dhw.emt7stoptemp": {
+  "name": "emt7stoptemp",
+  "fullname": "WWK EM T7-Stopptemperatur",
+  "type": "number",
+  "readable": true,
+  "writeable": true,
+  "visible": true,
+  "circuit": "dhw",
+  "uom": "°C",
+  "min": 0,
+  "max": 63
+ },
+ "dhwtank": {
+  "name": "dhwtank",
+  "fullname": "Warmwasserspeicher installiert",
+  "type": "boolean",
+  "readable": true,
+  "writeable": false,
+  "visible": true
+ }
+}
