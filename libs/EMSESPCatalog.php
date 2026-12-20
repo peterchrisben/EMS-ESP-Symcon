@@ -33,6 +33,15 @@ final class EMSESPCatalog
         'led'                 => 'LED of the gateway'
     ];
 
+    /**
+     * Switch times: EMS-ESP always writes them in English, also with German set (Thermostat::render_switchday,
+     * "su 07:00 eco, 23:00 off", long programs shortened to "su 07:00e 23:00o"). Only these words are replaced –
+     * anything unknown stays as it is.
+     */
+    public const SWITCH_DAYS = ['mo' => 'Mo', 'tu' => 'Tu', 'we' => 'We', 'th' => 'Th', 'fr' => 'Fr', 'sa' => 'Sa', 'su' => 'Su', 'all' => 'All'];
+    public const SWITCH_MODES = ['off' => 'off', 'on' => 'on', 'eco' => 'Eco', 'eco+' => 'Eco+', 'comfort' => 'Comfort', 'not_set' => 'not set'];
+    public const SWITCH_SHORT = ['o' => 'off', 'e' => 'eco', '+' => 'eco+', 'c' => 'comfort', 'n' => 'on'];
+
     /** State of the EMS bus as reported in the heartbeat. */
     public const BUS_STATES = [
         'connected'    => 'connected',

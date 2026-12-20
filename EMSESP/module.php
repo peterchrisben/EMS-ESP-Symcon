@@ -430,8 +430,37 @@ class EMSESP extends IPSModule
             case 'number':
                 return is_numeric($raw) ? round((float) $raw, 4) : null;
             default:
-                return is_scalar($raw) ? (is_bool($raw) ? ($raw ? 'true' : 'false') : (string) $raw) : null;
+                if (!is_scalar($raw)) {
+                    return null;
+                }
+                $text = is_bool($raw) ? ($raw ? 'true' : 'false') : (string) $raw;
+                return $this->IsSwitchTime($key) ? $this->SwitchTimeText($text) : $text;
         }
+    }
+
+    private function IsSwitchTime(string $key): bool
+    {
+        return str_contains(EMSESPCatalog::Split($key)[2], 'switchtime');
+    }
+
+    /** "su 07:00 eco, 23:00 off" → "So 07:00 Eco, 23:00 aus" (only known words; also expands the short form). */
+    private function SwitchTimeText(string $text): string
+    {
+        // Short form of long programs: "su 07:00e 23:00o" → "su 07:00 eco, 23:00 off"
+        if (preg_match('/^(.*?)((?:\s\d{2}:\d{2}[oe+cn])+)$/', $text, $m)) {
+            preg_match_all('/(\d{2}:\d{2})([oe+cn])/', $m[2], $points, PREG_SET_ORDER);
+            $text = $m[1] . ' ' . implode(', ', array_map(fn(array $p): string => $p[1] . ' ' . EMSESPCatalog::SWITCH_SHORT[$p[2]], $points));
+        }
+        return preg_replace_callback('/(?<![\w+])(eco\+|[a-z_]+)(?![\w+])/', function (array $m): string {
+            $word = $m[1];
+            if (isset(EMSESPCatalog::SWITCH_DAYS[$word])) {
+                return $this->Translate(EMSESPCatalog::SWITCH_DAYS[$word]);
+            }
+            if (isset(EMSESPCatalog::SWITCH_MODES[$word])) {
+                return $this->Translate(EMSESPCatalog::SWITCH_MODES[$word]);
+            }
+            return $word;
+        }, $text);
     }
 
     private function ToBool($raw): ?bool

@@ -2,6 +2,11 @@
 
 ## Version 1.0
 
+### Build 3 (20.12.2026)
+
+#### Geändert
+- Schaltzeiten auf Deutsch: Das EMS-ESP liefert sie immer englisch („su 07:00 eco, 23:00 off“), jetzt „So 07:00 Eco, 23:00 aus“. Die Kurzform langer Programme („su 07:00e 23:00o“) wird ausgeschrieben. Unbekannte Wörter bleiben unverändert.
+
 ### Build 2 (20.12.2026)
 
 #### Geändert

@@ -3,7 +3,7 @@
 
 Texts are collected from:
 - module.php: ->Translate('…') and BoolDisplay('…', '…')
-- libs/EMSESPCatalog.php: names of the basic selection, system sensors and bus states
+- libs/EMSESPCatalog.php: names of the basic selection, system sensors, bus states and switch-time words
 - form.json: caption / confirm / label
 Call: python3 tests/check_locale.py
 """
@@ -31,7 +31,7 @@ for m in re.finditer(r"BoolDisplay\(" + STR + r",\s*" + STR + r"\)", php):
     texts.update(unescape(x) for x in m.groups())
 block = re.search(r"const BASIC\s*=\s*\[(.*?)\];", catalog, re.S).group(1)
 texts.update(unescape(m) for m in re.findall(r"=>\s*\[" + STR, block))
-for name in ("SYSTEM_SENSORS", "BUS_STATES"):
+for name in ("SYSTEM_SENSORS", "BUS_STATES", "SWITCH_DAYS", "SWITCH_MODES"):
     block = re.search(r"const " + name + r"\s*=\s*\[(.*?)\];", catalog, re.S).group(1)
     texts.update(unescape(m) for m in re.findall(r"=>\s*" + STR, block))
 

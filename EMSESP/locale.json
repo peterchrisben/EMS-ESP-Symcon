@@ -99,7 +99,18 @@
             "Supply voltage of the gateway": "Versorgungsspannung Gateway",
             "LED of the gateway": "LED Gateway",
             "connecting": "wird verbunden",
-            "send errors": "Sendefehler"
+            "send errors": "Sendefehler",
+            "Mo": "Mo",
+            "Tu": "Di",
+            "We": "Mi",
+            "Th": "Do",
+            "Fr": "Fr",
+            "Sa": "Sa",
+            "Su": "So",
+            "Eco": "Eco",
+            "Eco+": "Eco+",
+            "Comfort": "Komfort",
+            "not set": "nicht gesetzt"
         }
     }
 }

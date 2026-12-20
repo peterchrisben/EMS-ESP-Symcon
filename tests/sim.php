@@ -194,7 +194,7 @@ $f = form($id);
 check('Infozeile ohne Daten', str_contains(findItem($f['elements'], 'Overview')['caption'], 'Noch keine Daten'), findItem($f['elements'], 'Overview')['caption']);
 check('Verbindung aufgeklappt', findItem($f['elements'], 'ConnectionPanel')['expanded'] === true);
 check('Keine Bereiche ohne Daten', panels($f) === []);
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.0 (Build 2)'));
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.0 (Build 3)'));
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 
 // ------------------------------------------------------------------ 2. Stefan's messages arrive (without API key)
@@ -270,7 +270,18 @@ check('Kompressoraktivität 3 (Warmwasser)', val($id, 'boiler_hpactivity') === 3
 check('Heizen aktiv aus (Text „aus“)', val($id, 'boiler_heatingactive') === false);
 check('Heizbetrieb aktiviert an (Text „an“)', val($id, 'boiler_heatingactivated') === true);
 check('Wärmeträgervorlauf', val($id, 'boiler_hptc1') === 61.4);
-check('Schaltzeit als Text', val($id, 'thermostat_hc1_switchtime') === 'su 08:00 comfort, 23:00 eco');
+check('Schaltzeit auf Deutsch', val($id, 'thermostat_hc1_switchtime') === 'So 08:00 Komfort, 23:00 Eco', (string) val($id, 'thermostat_hc1_switchtime'));
+check('Schaltzeit in der Liste auf Deutsch', row(form($id), 'ValuesHc1', 'thermostat.hc1.switchtime')['Value'] === 'So 08:00 Komfort, 23:00 Eco');
+receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => 'we 05:30c 07:00e 16:00c 22:00e 23:00o']]);
+check('Kurzform ausgeschrieben', val($id, 'thermostat_hc1_switchtime') === 'Mi 05:30 Komfort, 07:00 Eco, 16:00 Komfort, 22:00 Eco, 23:00 aus', (string) val($id, 'thermostat_hc1_switchtime'));
+receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => 'mo 06:00 21.5, 22:00 eco+']]);
+check('Temperatur und Eco+', val($id, 'thermostat_hc1_switchtime') === 'Mo 06:00 21.5, 22:00 Eco+', (string) val($id, 'thermostat_hc1_switchtime'));
+receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => 'fr not_set']]);
+check('Nicht gesetzt', val($id, 'thermostat_hc1_switchtime') === 'Fr nicht gesetzt');
+receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => '00 mo 06:00 on']]);
+check('Älteres Format mit Nummer', val($id, 'thermostat_hc1_switchtime') === '00 Mo 06:00 an');
+receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => 'su 08:00 boost']]);
+check('Unbekanntes bleibt', val($id, 'thermostat_hc1_switchtime') === 'So 08:00 boost');
 check('Solltemperatur 20', val($id, 'thermostat_hc1_seltemp') === 20.0);
 check('Solltemperatur ohne Schieberegler', (Stub::$objects[vid($id, 'thermostat_hc1_seltemp')]['profile']['SUFFIX'] ?? '') === ' °C');
 check('Zähler mit kWh', (Stub::$objects[vid($id, 'boiler_nrgconstotal')]['profile']['SUFFIX'] ?? '') === ' kWh');
