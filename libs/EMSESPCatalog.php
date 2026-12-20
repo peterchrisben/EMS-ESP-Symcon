@@ -25,6 +25,22 @@ final class EMSESPCatalog
     /** Device types of EMS-ESP that are sensors of the gateway itself (other JSON layout). */
     public const SENSOR_DEVICES = ['temperaturesensor', 'analogsensor'];
 
+    /** Sensors EMS-ESP sets up itself on BBQKees gateways (default names) – shown with a readable name. */
+    public const SYSTEM_SENSORS = [
+        'gateway_temperature' => 'Temperature of the gateway',
+        'core_voltage'        => 'Core voltage of the gateway',
+        'supply_voltage'      => 'Supply voltage of the gateway',
+        'led'                 => 'LED of the gateway'
+    ];
+
+    /** State of the EMS bus as reported in the heartbeat. */
+    public const BUS_STATES = [
+        'connected'    => 'connected',
+        'disconnected' => 'disconnected',
+        'connecting'   => 'connecting',
+        'txerror'      => 'send errors'
+    ];
+
     /** Circuit tags of EMS-ESP (DeviceValueTAG_mqtt): hc1…hc8, dhw/dhw2…dhw10, ahs1, hs1…hs16, src1…src16. */
     public const CIRCUIT_PATTERN = '/^(hc[1-8]|dhw(?:[2-9]|10)?|ahs1|hs(?:[1-9]|1[0-6])|src(?:[1-9]|1[0-6]))$/';
 

@@ -169,7 +169,14 @@ EMSESPTest::$api = [
     '/api/boiler/entities'     => [200, file_get_contents("$data/entities_boiler.json")],
     '/api/thermostat/entities' => [200, file_get_contents("$data/entities_thermostat.json")],
     '/api/mixer/entities'      => [200, file_get_contents("$data/entities_mixer.json")],
-    '/api/system/info'         => [200, json_encode(['devices' => [
+    // Sensors as EMS-ESP 3.10 describes them (TemperatureSensor/AnalogSensor::get_value_json)
+    '/api/temperaturesensor/entities' => [200, json_encode(['gateway_temperature' => ['id' => '28_2A14_4932_2603', 'name' => 'gateway_temperature', 'fullname' => 'gateway_temperature', 'value' => 30.8, 'type' => 'number', 'uom' => '°C', 'readable' => true, 'writeable' => false, 'visible' => true, 'is_system' => true]])],
+    '/api/analogsensor/entities' => [200, json_encode([
+        'core_voltage'   => ['name' => 'core_voltage', 'fullname' => 'core_voltage', 'gpio' => 39, 'type' => 'number', 'value' => 3.37, 'readable' => true, 'writeable' => false, 'is_system' => true, 'offset' => 0, 'factor' => 0.00377136, 'uom' => 'V'],
+        'supply_voltage' => ['name' => 'supply_voltage', 'fullname' => 'supply_voltage', 'gpio' => 36, 'type' => 'number', 'value' => 11.53, 'readable' => true, 'writeable' => false, 'is_system' => true, 'offset' => 0, 'factor' => 0.017, 'uom' => 'V'],
+        'led'            => ['name' => 'led', 'fullname' => 'led', 'gpio' => 2, 'type' => 'number', 'value' => 0, 'readable' => true, 'writeable' => true, 'is_system' => false, 'min' => 0, 'max' => 1]
+    ])],
+    '/api/system/info'         => [200, json_encode(['system' => ['version' => '3.10.0-dev.32'], 'network' => ['network' => 'Ethernet', 'hostname' => 'ems-esp'], 'devices' => [
         ['type' => 'boiler', 'name' => 'XCU_THH/CS5800i, CS6800i, WLW176i, WLW186i', 'brand' => 'Buderus'],
         ['type' => 'thermostat', 'name' => 'BC400-HP/Rego 3000, UI800, Logamatic BC400', 'brand' => 'Buderus'],
         ['type' => 'mixer', 'name' => 'XCUMixer', 'brand' => 'Buderus'],
@@ -187,7 +194,7 @@ $f = form($id);
 check('Infozeile ohne Daten', str_contains(findItem($f['elements'], 'Overview')['caption'], 'Noch keine Daten'), findItem($f['elements'], 'Overview')['caption']);
 check('Verbindung aufgeklappt', findItem($f['elements'], 'ConnectionPanel')['expanded'] === true);
 check('Keine Bereiche ohne Daten', panels($f) === []);
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.0 (Build 1)'));
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.0 (Build 2)'));
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 
 // ------------------------------------------------------------------ 2. Stefan's messages arrive (without API key)
@@ -210,7 +217,12 @@ check('Infozeile mit Gerät, Betrieb, Leistung, außen', str_contains($overview,
 check('Ohne Schlüssel: Bereiche Wärmepumpe, Warmwasser, Sensoren', array_keys(panels($f)) === ['ValuesHeat', 'ValuesDhw', 'ValuesSensors'], implode(',', array_keys(panels($f))));
 check('Titel Wärmepumpe', str_starts_with(panels($f)['ValuesHeat'], 'Wärmepumpe – 3 von 4 Werten angelegt'), panels($f)['ValuesHeat']);
 check('Hinweis auf weitere Werte', str_contains(findItem($f['elements'], 'ValuesInfo')['caption'], 'API-Schlüssel'), findItem($f['elements'], 'ValuesInfo')['caption']);
-check('Sensoren mit Namen', row($f, 'ValuesSensors', 'temperaturesensor.28_2A14_4932_2603')['Name'] === 'gateway_temperature');
+check('Sensoren mit lesbarem Namen', row($f, 'ValuesSensors', 'temperaturesensor.28_2A14_4932_2603')['Name'] === 'Temperatur Gateway', row($f, 'ValuesSensors', 'temperaturesensor.28_2A14_4932_2603')['Name']);
+check('Eigener Sensorname bleibt', (function () {
+    $other = Stub::CreateInstance('EMSESPTest');
+    receive($other, 'ems-esp/analogsensor_data', ['33' => ['name' => 'Ruecklauf_Pool', 'value' => 1.5]]);
+    return row(form($other), 'ValuesSensors', 'analogsensor.33')['Name'] === 'Ruecklauf_Pool';
+})());
 check('Adresse automatisch', str_contains(findItem($f['elements'], 'HostInfo')['caption'], '192.168.0.105'));
 check('Systembereich', str_contains(findItem($f['elements'], 'SystemPanel')['caption'], '3.10.0-dev.32'), findItem($f['elements'], 'SystemPanel')['caption']);
 check('Keine langen Beschriftungen', longCaptions($f) === [], implode(' | ', longCaptions($f)));
@@ -222,7 +234,7 @@ setProp($id, 'ApiKey', 'emsesp_0123456789abcdef0123456789abcdef01234567');
 check('Laden geplant', $m->__timers()['Load']['interval'] === 5000);
 Stub::FireTimer($id, 'Load');
 check('Laden-Timer wieder aus', $m->__timers()['Load']['interval'] === 0);
-check('Abfragen mit Bearer-Schlüssel', count(EMSESPTest::$requests) === 4 && EMSESPTest::$requests[0][1] === 'emsesp_0123456789abcdef0123456789abcdef01234567');
+check('Abfragen mit Bearer-Schlüssel', count(EMSESPTest::$requests) === 6 && EMSESPTest::$requests[0][1] === 'emsesp_0123456789abcdef0123456789abcdef01234567');
 check('Adresse aus info', str_starts_with(EMSESPTest::$requests[0][0], 'http://192.168.0.105/api/'), EMSESPTest::$requests[0][0]);
 $f = form($id);
 check('Ergebnis geladen', str_contains(findItem($f['elements'], 'LoadResult')['caption'], 'geladen (boiler, thermostat, mixer)'), findItem($f['elements'], 'LoadResult')['caption']);
@@ -240,6 +252,13 @@ check('Liste mit Auswahl-Ereignis (9.1)', str_contains(findItem($f['elements'], 
 check('Gerätenamen im Systembereich', str_contains(findItem($f['elements'], 'SystemInfo')['caption'], 'Buderus XCUMixer'));
 check('Keine langen Beschriftungen (mit Listen)', longCaptions($f) === []);
 check('Fenster neu geladen', $m->reloads > 0);
+check('Mit Namen kein Hinweis auf API-Schlüssel', !str_contains(findItem($f['elements'], 'ValuesInfo')['caption'], 'API-Schlüssel'), findItem($f['elements'], 'ValuesInfo')['caption']);
+check('Spannung mit Einheit V', row($f, 'ValuesSensors', 'analogsensor.36')['Value'] === '11,53 V', (string) row($f, 'ValuesSensors', 'analogsensor.36')['Value']);
+check('Versorgungsspannung lesbar', row($f, 'ValuesSensors', 'analogsensor.36')['Name'] === 'Versorgungsspannung Gateway');
+select($id, 'Sensors', ['analogsensor.36' => true, 'analogsensor.02' => true]);
+check('Spannung als Zahl mit V', val($id, 'analogsensor_36') === 11.53 && (Stub::$objects[vid($id, 'analogsensor_36')]['profile']['SUFFIX'] ?? '') === ' V');
+check('LED als Ein/Aus', val($id, 'analogsensor_02') === false, var_export(val($id, 'analogsensor_02'), true));
+select($id, 'Sensors', ['analogsensor.36' => false, 'analogsensor.02' => false]);
 
 // ------------------------------------------------------------------ 4. select values (read only)
 select($id, 'Hc1', ['thermostat.hc1.mode' => true, 'thermostat.hc1.seltemp' => true, 'thermostat.hc1.switchtime' => true]);
@@ -378,6 +397,7 @@ check('Stille: Verbindung aus', val($id, 'Connection') === false);
 receive($id, 'ems-esp/heartbeat', ['bus_status' => 'connected', 'writesskipped' => 2]);
 check('Daten wieder da', Stub::$objects[$id]['status'] === 102 && logs('[NOTIFY] Das EMS-ESP sendet wieder Daten.') === 1);
 check('Schreibschutz im Systembereich', str_contains(findItem(form($id)['elements'], 'SystemInfo')['caption'], 'Schreibschutz hat 2 Befehle'));
+check('Busstatus übersetzt', str_contains(findItem(form($id)['elements'], 'SystemInfo')['caption'], 'EMS-Bus: verbunden'), findItem(form($id)['elements'], 'SystemInfo')['caption']);
 Stub::$parentActive = false;
 Stub::FireTimer($id, 'Watch');
 check('MQTT-Server aus: 201', Stub::$objects[$id]['status'] === 201);
@@ -403,7 +423,17 @@ check('Störung in der Infozeile', str_contains(findItem(form($b)['elements'], '
 setProp($b, 'BaseTopic', '');
 check('Leeres Basis-Topic: 104', Stub::$objects[$b]['status'] === 104);
 
-// ------------------------------------------------------------------ 11. translations
+// ------------------------------------------------------------------ 11. no retained info message (Stefan's system): version from the API
+EMSESPTest::$api['/api/boiler/entities'] = [200, file_get_contents("$data/entities_boiler.json")];
+$n = Stub::CreateInstance('EMSESPTest');
+stefan($n);
+setProp($n, 'Host', '192.168.0.105');
+setProp($n, 'ApiKey', 'emsesp_0123456789abcdef0123456789abcdef01234567');
+Stub::FireTimer($n, 'Load');
+$caption = findItem(form($n)['elements'], 'SystemPanel')['caption'];
+check('Ohne info: Version aus der API', str_contains($caption, '3.10.0-dev.32'), $caption . ' / ' . findItem(form($n)['elements'], 'LoadResult')['caption']);
+
+// ------------------------------------------------------------------ 12. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;

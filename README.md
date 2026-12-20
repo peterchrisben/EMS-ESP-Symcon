@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.0 (Build 1)
+**Aktuelle Version:** 1.0 (Build 2)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -19,7 +19,7 @@ EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein 
 
 ## 1. Funktionsumfang
 
-- Alle Werte, die das EMS-ESP meldet: Wärmepumpe bzw. Kessel, Warmwasser, Heizkreise 1–8 (Regler und Mischer zusammen), Solar, Regler, Temperatur- und Analogsensoren des Gateways.
+- Alle Werte, die das EMS-ESP meldet: Wärmepumpe bzw. Kessel, Warmwasser, Heizkreise 1–8 (Regler und Mischer zusammen), Solar, Regler, Temperatur- und Analogsensoren des Gateways (die eingebauten Sensoren der BBQKees-Gateways mit deutschem Namen, Einheiten aus der API).
 - **Kein Abfragen:** Das EMS-ESP schickt seine Werte per MQTT von selbst an den MQTT-Server von Symcon.
 - Ab Werk werden nur wenige Variablen angelegt (Verbindung, Außentemperatur, Vorlauftemperatur, Warmwassertemperatur, Leistungsaufnahme bzw. Brennerleistung) – genug, um zu sehen, dass alles ankommt. Alles Weitere lässt sich je Bereich anhaken.
 - Namen, Einheiten und Auswahllisten (z. B. die Betriebsarten) holt das Modul einmal über die API des EMS-ESP – in der Sprache, die im EMS-ESP eingestellt ist.

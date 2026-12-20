@@ -93,7 +93,13 @@
             "reported: %s": "gemeldet: %s",
             "standby": "Bereitschaft",
             "write protection held back %d commands": "Schreibschutz hat %d Befehle zurückgehalten",
-            "yes": "ja"
+            "yes": "ja",
+            "Temperature of the gateway": "Temperatur Gateway",
+            "Core voltage of the gateway": "Kernspannung Gateway",
+            "Supply voltage of the gateway": "Versorgungsspannung Gateway",
+            "LED of the gateway": "LED Gateway",
+            "connecting": "wird verbunden",
+            "send errors": "Sendefehler"
         }
     }
 }

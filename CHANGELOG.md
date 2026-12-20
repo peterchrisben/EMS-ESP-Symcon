@@ -2,6 +2,18 @@
 
 ## Version 1.0
 
+### Build 2 (20.12.2026)
+
+#### Geändert
+- Eingebaute Sensoren der BBQKees-Gateways mit lesbarem Namen (Temperatur, Kern- und Versorgungsspannung, LED); eigene Sensornamen bleiben, wie sie im EMS-ESP heißen.
+- Einheiten der Analogsensoren (z. B. V) aus der API; die LED als Ein/Aus.
+- Zustand des EMS-Busses auf Deutsch (verbunden, getrennt …).
+
+#### Behoben
+- Hinweis „weitere Werte … API-Schlüssel eintragen“ erschien auch, wenn die Namen schon geladen waren (gezählt wurden Befehle und nicht lesbare Werte).
+- Version und Hostname des EMS-ESP fehlten, wenn die Instanz die gespeicherte „info“-Meldung nicht bekommen hat – kommen jetzt auch aus der API.
+- Werte, die per MQTT kommen, aber in der API fehlen, werden im Debug unter „Without names“ aufgelistet.
+
 ### Build 1 (20.12.2026)
 
 #### Neu

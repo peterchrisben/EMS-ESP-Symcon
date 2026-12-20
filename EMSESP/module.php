@@ -55,6 +55,7 @@ class EMSESP extends IPSModule
         $this->RegisterAttributeString('Meta', '{}');          // key => name, type, unit, options … from the API
         $this->RegisterAttributeString('BoolWords', '{}');     // on/off texts of this EMS-ESP, learned from the API
         $this->RegisterAttributeString('SensorNames', '{}');   // key => name of the sensor (from the MQTT message)
+        $this->RegisterAttributeString('SensorUnits', '{}');   // key => unit of the sensor (from the API)
         $this->RegisterAttributeString('Devices', '{}');       // device type => brand and name (from the API)
         $this->RegisterAttributeString('Info', '{}');          // version, host name and address (topic "info")
         $this->RegisterAttributeString('Signatures', '{}');    // ident => md5 of type and display, to update only on change
@@ -231,7 +232,15 @@ class EMSESP extends IPSModule
 
         $this->WriteAttributeString('Meta', json_encode($meta, self::JSON_FLAGS));
         $this->WriteAttributeString('BoolWords', json_encode(array_merge($this->ReadJson('BoolWords'), $words), self::JSON_FLAGS));
+        $this->LoadSensorUnits($host, $key);
         $this->LoadDeviceNames($host, $key);
+        $unknown = array_values(array_filter($this->Known(), function (string $known) use ($meta): bool {
+            return !isset($meta[$known]) && !in_array(EMSESPCatalog::Split($known)[0], EMSESPCatalog::SENSOR_DEVICES, true);
+        }));
+        if ($unknown !== []) {
+            // Reported via MQTT, but not described by the API – not offered (helps to find mismatching keys)
+            $this->SendDebug('Without names', implode(', ', $unknown), 0);
+        }
         $this->WriteAttributeString('LoadSignature', $this->LoadSignature());
         $this->WriteAttributeString('LoadResult', sprintf($this->Translate('Names and lists of %d values loaded (%s) – %s'), count($meta), implode(', ', $loaded), date('d.m.Y H:i')));
         $this->ResetCache();
@@ -536,7 +545,14 @@ class EMSESP extends IPSModule
                 return ['type' => 'number', 'unit' => EMSESPCatalog::BASIC[$key][1], 'writable' => false, 'options' => [], 'min' => null, 'max' => null];
             }
             $raw = $this->Values()[$key] ?? null;
-            return ['type' => is_numeric($raw) ? 'number' : 'string', 'unit' => '', 'writable' => false, 'options' => [], 'min' => null, 'max' => null];
+            $type = 'string';
+            if (is_numeric($raw)) {
+                $type = 'number';
+            } elseif (is_bool($raw) || (is_string($raw) && $this->ToBool($raw) !== null)) {
+                $type = 'boolean'; // e.g. the LED of the gateway ("on"/"off")
+            }
+            $unit = $type === 'number' ? (string) ($this->ReadJson('SensorUnits')[$key] ?? '') : '';
+            return ['type' => $type, 'unit' => $unit, 'writable' => false, 'options' => [], 'min' => null, 'max' => null];
         }
         $type = in_array($meta['type'], ['boolean', 'enum', 'number'], true) ? $meta['type'] : 'string';
         $writable = $meta['w'] && $this->ReadPropertyBoolean('AllowControl') && $type !== 'string'
@@ -626,7 +642,7 @@ class EMSESP extends IPSModule
         }
         $sensor = $this->ReadJson('SensorNames')[$key] ?? null;
         if ($sensor !== null) {
-            return $sensor;
+            return isset(EMSESPCatalog::SYSTEM_SENSORS[$sensor]) ? $this->Translate(EMSESPCatalog::SYSTEM_SENSORS[$sensor]) : $sensor;
         }
         return $this->Meta()[$key]['full'] ?? EMSESPCatalog::Split($key)[2];
     }
@@ -812,6 +828,56 @@ class EMSESP extends IPSModule
             }
         }
         $this->WriteAttributeString('Devices', json_encode($devices, self::JSON_FLAGS));
+
+        // Version and host name also from the API: the retained "info" message does not always reach a new instance
+        $stored = $this->ReadJson('Info');
+        $merged = $stored;
+        foreach ([['system', 'version', 'version'], ['network', 'hostname', 'hostname'], ['network', 'network', 'network']] as [$group, $from, $to]) {
+            if (!isset($merged[$to]) && isset($info[$group][$from]) && is_scalar($info[$group][$from])) {
+                $merged[$to] = (string) $info[$group][$from];
+            }
+        }
+        if ($merged !== $stored) {
+            $this->WriteAttributeString('Info', json_encode($merged, self::JSON_FLAGS));
+        }
+    }
+
+    /** Units of the gateway's own sensors (MQTT sends only the value). Errors are ignored. */
+    private function LoadSensorUnits(string $host, string $key): void
+    {
+        $byName = [];
+        foreach ($this->ReadJson('SensorNames') as $sensorKey => $name) {
+            $byName[EMSESPCatalog::Split($sensorKey)[0] . '|' . $name] = $sensorKey;
+        }
+        $units = [];
+        foreach (EMSESPCatalog::SENSOR_DEVICES as $device) {
+            if (!$this->HasDevice($device)) {
+                continue;
+            }
+            [$code, $body] = $this->HttpGet('http://' . $host . '/api/' . $device . '/entities', $key);
+            $entities = $code === 200 ? json_decode($body, true) : null;
+            if (!is_array($entities)) {
+                $this->SendDebug('API ' . $device, 'HTTP ' . $code . ': ' . substr($body, 0, 200), 0);
+                continue;
+            }
+            foreach ($entities as $name => $info) {
+                $sensorKey = $byName[$device . '|' . $name] ?? null;
+                if ($sensorKey !== null && is_array($info) && isset($info['uom']) && is_string($info['uom']) && trim($info['uom']) !== '') {
+                    $units[$sensorKey] = trim($info['uom']);
+                }
+            }
+        }
+        $this->WriteAttributeString('SensorUnits', json_encode($units, self::JSON_FLAGS));
+    }
+
+    private function HasDevice(string $device): bool
+    {
+        foreach ($this->Known() as $known) {
+            if (EMSESPCatalog::Split($known)[0] === $device) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function LoadFailed(string $text): bool
@@ -1100,10 +1166,14 @@ class EMSESP extends IPSModule
 
     private function ValuesInfoText(): string
     {
+        // Only without names from the API: then the API key is what is missing. With names, hidden values are
+        // commands or values EMS-ESP marks as not readable – nothing the user could do about them.
         $hidden = 0;
-        foreach ($this->Known() as $key) {
-            if (!$this->Offered($key)) {
-                $hidden++;
+        if ($this->Meta() === []) {
+            foreach ($this->Known() as $key) {
+                if (!$this->Offered($key)) {
+                    $hidden++;
+                }
             }
         }
         if ($this->Known() === []) {
@@ -1226,7 +1296,8 @@ class EMSESP extends IPSModule
         }
         $heartbeat = json_decode($this->GetBuffer('Heartbeat'), true);
         if (is_array($heartbeat)) {
-            $bus = sprintf($this->Translate('EMS bus: %s'), (string) ($heartbeat['bus_status'] ?? '?'));
+            $state = (string) ($heartbeat['bus_status'] ?? '?');
+            $bus = sprintf($this->Translate('EMS bus: %s'), isset(EMSESPCatalog::BUS_STATES[$state]) ? $this->Translate(EMSESPCatalog::BUS_STATES[$state]) : $state);
             if (!empty($heartbeat['writesskipped']) || !empty($heartbeat['writeslimited'])) {
                 $bus .= ' · ' . sprintf($this->Translate('write protection held back %d commands'), (int) ($heartbeat['writesskipped'] ?? 0) + (int) ($heartbeat['writeslimited'] ?? 0));
             }
