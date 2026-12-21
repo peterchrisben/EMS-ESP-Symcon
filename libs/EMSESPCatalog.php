@@ -33,6 +33,9 @@ final class EMSESPCatalog
         'led'                 => 'LED of the gateway'
     ];
 
+    /** Units of these sensors, in case the API does not deliver them (firmware: AnalogSensor::start, uom VOLTS). */
+    public const SYSTEM_SENSOR_UNITS = ['core_voltage' => 'V', 'supply_voltage' => 'V'];
+
     /**
      * Switch times: EMS-ESP always writes them in English, also with German set (Thermostat::render_switchday,
      * "su 07:00 eco, 23:00 off", long programs shortened to "su 07:00e 23:00o"). Only these words are replaced –

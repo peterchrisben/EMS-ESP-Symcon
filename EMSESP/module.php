@@ -30,6 +30,7 @@ class EMSESP extends IPSModule
     private const HTTP_TIMEOUT = 15;
     private const LIST_ROWS = 15;
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+    private const LOAD_VERSION = 2;          // raise when LoadNames() fetches more – names are then loaded again after the update
 
     /** Values read once per call (they do not change during a call). */
     private ?array $known = null;
@@ -385,6 +386,9 @@ class EMSESP extends IPSModule
         }
         $this->SetStatusIfChanged($status);
         $this->UpdateConnection($status === 102 && (int) $this->GetBuffer('LastMessage') > 0);
+        if ($status === 102) {
+            $this->ScheduleLoad(); // e.g. after a module update that loads more from the API
+        }
     }
 
     private function UpdateConnection(bool $connected): void
@@ -451,7 +455,7 @@ class EMSESP extends IPSModule
             preg_match_all('/(\d{2}:\d{2})([oe+cn])/', $m[2], $points, PREG_SET_ORDER);
             $text = $m[1] . ' ' . implode(', ', array_map(fn(array $p): string => $p[1] . ' ' . EMSESPCatalog::SWITCH_SHORT[$p[2]], $points));
         }
-        return preg_replace_callback('/(?<![\w+])(eco\+|[a-z_]+)(?![\w+])/', function (array $m): string {
+        $text = (string) preg_replace_callback('/(?<![\w+])(eco\+|[a-z_]+)(?![\w+])/', function (array $m): string {
             $word = $m[1];
             if (isset(EMSESPCatalog::SWITCH_DAYS[$word])) {
                 return $this->Translate(EMSESPCatalog::SWITCH_DAYS[$word]);
@@ -461,6 +465,11 @@ class EMSESP extends IPSModule
             }
             return $word;
         }, $text);
+        // German: "05:00 Uhr". The locale file only knows German, so the translated Sunday tells the language.
+        if ($this->Translate('Su') !== 'Su') {
+            $text = (string) preg_replace('/(?<!\d)(\d{2}:\d{2})(?!\d)/', '$1 Uhr', $text);
+        }
+        return $text;
     }
 
     private function ToBool($raw): ?bool
@@ -580,7 +589,11 @@ class EMSESP extends IPSModule
             } elseif (is_bool($raw) || (is_string($raw) && $this->ToBool($raw) !== null)) {
                 $type = 'boolean'; // e.g. the LED of the gateway ("on"/"off")
             }
-            $unit = $type === 'number' ? (string) ($this->ReadJson('SensorUnits')[$key] ?? '') : '';
+            $unit = '';
+            if ($type === 'number') {
+                $sensor = (string) ($this->ReadJson('SensorNames')[$key] ?? '');
+                $unit = (string) ($this->ReadJson('SensorUnits')[$key] ?? EMSESPCatalog::SYSTEM_SENSOR_UNITS[$sensor] ?? '');
+            }
             return ['type' => $type, 'unit' => $unit, 'writable' => false, 'options' => [], 'min' => null, 'max' => null];
         }
         $type = in_array($meta['type'], ['boolean', 'enum', 'number'], true) ? $meta['type'] : 'string';
@@ -930,7 +943,7 @@ class EMSESP extends IPSModule
 
     private function LoadSignature(): string
     {
-        return md5($this->Host() . '|' . trim($this->ReadPropertyString('ApiKey')) . '|' . implode(',', $this->DeviceTypes()));
+        return md5(self::LOAD_VERSION . '|' . $this->Host() . '|' . trim($this->ReadPropertyString('ApiKey')) . '|' . implode(',', $this->DeviceTypes()));
     }
 
     /** Device types the names were loaded for. */

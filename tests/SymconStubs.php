@@ -286,6 +286,7 @@ class IPSModule
     public function __props(): array { return $this->props; }
     public function __setProp(string $n, $v): void { $this->props[$n] = $v; }
     public function __timers(): array { return $this->timers; }
+    public function __setAttr(string $n, $v): void { $this->attrs[$n] = $v; }
     public function __formFields(): array { return $this->formFields; }
 
     // Properties / Attribute

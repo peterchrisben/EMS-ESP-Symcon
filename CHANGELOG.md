@@ -2,6 +2,15 @@
 
 ## Version 1.0
 
+### Build 4 (21.12.2026)
+
+#### Geändert
+- Schaltzeiten mit „Uhr“: „Mo 05:00 Uhr an, 23:00 Uhr aus“ (nur bei deutscher Sprache).
+
+#### Behoben
+- Kern- und Versorgungsspannung des Gateways ohne Einheit und ohne Nachkommastellen: Die Einheit V ist für diese Sensoren jetzt fest hinterlegt und kommt nicht mehr nur aus der API.
+- Nach einem Modul-Update, das mehr aus der API holt, lädt das Modul die Namen selbst neu – „Namen jetzt laden“ ist dafür nicht mehr nötig.
+
 ### Build 3 (20.12.2026)
 
 #### Geändert
