@@ -76,62 +76,62 @@
                     ]
                 }
             ]
-        },
+        }
+    ],
+    "actions": [
         {
             "type": "Label",
-            "name": "ValuesInfo",
+            "name": "AreasInfo",
             "caption": ""
         },
         {
-            "type": "Label",
+            "type": "List",
             "name": "Areas",
-            "caption": ""
+            "caption": "",
+            "rowCount": 3,
+            "add": false,
+            "delete": false,
+            "columns": [
+                {
+                    "caption": "Area",
+                    "name": "Area",
+                    "width": "auto"
+                },
+                {
+                    "caption": "Values reported",
+                    "name": "Count",
+                    "width": "150px"
+                },
+                {
+                    "caption": "Area instance",
+                    "name": "Instance",
+                    "width": "320px"
+                },
+                {
+                    "caption": "Created",
+                    "name": "Created",
+                    "width": "110px"
+                }
+            ],
+            "values": []
         },
         {
-            "type": "RowLayout",
-            "name": "AllAreas",
-            "valign": "center",
-            "items": [
-                {
-                    "type": "Label",
-                    "caption": "For all areas:"
-                },
-                {
-                    "type": "Button",
-                    "caption": "Basic selection",
-                    "onClick": "IPS_RequestAction($id, 'Select', '*|basic');"
-                },
-                {
-                    "type": "Button",
-                    "caption": "All",
-                    "onClick": "IPS_RequestAction($id, 'Select', '*|all');"
-                },
-                {
-                    "type": "Button",
-                    "caption": "None",
-                    "onClick": "IPS_RequestAction($id, 'Select', '*|none');"
-                }
-            ]
+            "type": "Label",
+            "name": "OldVariables",
+            "caption": ""
         },
         {
             "type": "ExpansionPanel",
-            "name": "ControlPanel",
-            "caption": "Control",
+            "name": "WritePanel",
+            "caption": "Write protection – at most 10 commands per minute",
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Without approval all values are only displayed. Values that can be changed are marked in the lists (column \"Changeable\")."
+                    "caption": "Commands of all areas go out via this gateway. EMS-ESP accepts at most 10 commands per minute by default, the module holds back more. A change counts as done when EMS-ESP reports the new value – otherwise a warning appears in the messages."
                 },
                 {
-                    "type": "CheckBox",
-                    "name": "AllowControl",
-                    "caption": "Allow control (change values from Symcon)",
-                    "items": [
-                        {
-                            "type": "Label",
-                            "caption": "EMS-ESP accepts at most 10 commands per minute by default, the module holds back more. A change counts as done when EMS-ESP reports the new value – otherwise a warning appears in the messages."
-                        }
-                    ]
+                    "type": "Label",
+                    "caption": "Whether values may be changed at all is set in each area (\"Allow control\")."
                 }
             ]
         },
@@ -148,7 +148,6 @@
             ]
         }
     ],
-    "actions": [],
     "status": [
         {
             "code": 201,

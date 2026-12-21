@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 final class EMSESPCatalog
 {
-    /** Areas in the order of the form. Each area has its own list (property "Values<Area>"). */
+    /** Areas in a fixed order. Each area is an instance "EMS-ESP Bereich" (until version 1.0: a list in the gateway). */
     public const AREAS = ['Heat', 'Dhw', 'Hc1', 'Hc2', 'Hc3', 'Hc4', 'Hc5', 'Hc6', 'Hc7', 'Hc8', 'Solar', 'Controller', 'Sensors', 'Other'];
 
     /** Basic selection: created from the start so that one sees at once that data arrives. */

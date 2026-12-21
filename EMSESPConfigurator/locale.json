@@ -1,0 +1,15 @@
+{
+    "translations": {
+        "de": {
+            "(no values reported)": "(keine Werte gemeldet)",
+            "Area": "Bereich",
+            "Areas": "Bereiche",
+            "Areas your system reports values for. Select one and click \"Create\" – choose the place in the object tree when creating.": "Bereiche, zu denen deine Anlage Werte meldet. Markieren und „Anlegen“ – den Ort im Objektbaum wählst du beim Anlegen.",
+            "Changeable": "Änderbar",
+            "Heating": "Heizung",
+            "No connection to the EMS-ESP gateway – check the gateway at the top (\"Change gateway\").": "Keine Verbindung zum EMS-ESP Gateway – oben über „Gateway ändern“ prüfen.",
+            "The gateway has no data from EMS-ESP yet – the areas appear as soon as values arrive.": "Das Gateway hat noch keine Daten vom EMS-ESP – die Bereiche erscheinen, sobald Werte ankommen.",
+            "Values": "Werte"
+        }
+    }
+}

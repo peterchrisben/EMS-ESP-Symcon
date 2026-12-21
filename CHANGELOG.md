@@ -1,5 +1,20 @@
 # Changelog
 
+## Version 1.1
+
+### Build 5 (21.12.2026)
+
+#### Neu
+- Aufbau aus drei Instanzen: **EMS-ESP Gateway** (die bisherige Instanz, am MQTT-Server), **EMS-ESP Konfigurator** und **EMS-ESP Bereich** (Wärmepumpe/Kessel, Warmwasser, Heizkreis 1–8, Solar, Regler, Sensoren).
+- Jeder Bereich hat seine eigene Werteliste und legt die Variablen direkt unter sich an – auch schaltbare Werte funktionieren, die Instanz lässt sich im Objektbaum frei verschieben.
+- Steuerung je Bereich freigeben. Befehle aller Bereiche laufen über das Gateway (Bestätigung, höchstens 10 pro Minute).
+- Konfigurator mit den Bereichen, zu denen die Anlage Werte meldet; erkennt schon angelegte Bereiche.
+- In Heizkreisen und Warmwasser Namen ohne Kreis davor („Betriebsart“ statt „HK1 Betriebsart“).
+
+#### Geändert
+- Das Gateway zeigt statt der Wertelisten eine Übersicht der Bereiche; eigene Variable nur noch „Verbindung“.
+- Update von 1.0: Ein neuer Bereich übernimmt die Variablen seines Bereichs aus der bisherigen Instanz samt Auswahl (gleiche ID, Archiv, Name, Position).
+
 ## Version 1.0
 
 ### Build 4 (21.12.2026)

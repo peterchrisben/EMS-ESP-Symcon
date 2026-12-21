@@ -3,17 +3,22 @@
 declare(strict_types=1);
 
 /*
- * Simulation of the EMS-ESP module without Symcon: php tests/sim.php [-v]
+ * Simulation of the EMS-ESP modules (gateway, configurator, areas) without Symcon: php tests/sim.php [-v]
  * Uses real messages of a Buderus WLW186i with BC400 and mixer (EMS-ESP 3.10.0-dev.32, December 2026)
  * and /entities answers built from the entity list of the same system.
  */
 
 require __DIR__ . '/SymconStubs.php';
 
-$dir = dirname(__DIR__) . '/EMSESP';
+$root = dirname(__DIR__);
 Stub::$echoDebug = in_array('-v', $argv, true);
-Stub::LoadLocale($dir);
-Stub::LoadModule($dir);
+$german = [];
+foreach (['EMSESP', 'EMSESPArea', 'EMSESPConfigurator'] as $module) {
+    Stub::LoadLocale("$root/$module");
+    $german += Stub::$translations;
+    Stub::LoadModule("$root/$module");
+}
+Stub::$translations = $german;
 
 /** Test variant: the API answers come from tests/data instead of the network. */
 class EMSESPTest extends EMSESP
@@ -87,6 +92,11 @@ function form(int $inst): array
     }
     return $form;
 }
+/** Element or action of a form by name. */
+function item(array $form, string $name): ?array
+{
+    return findItem($form['elements'], $name) ?? findItem($form['actions'] ?? [], $name);
+}
 function findItem(array $items, string $name): ?array
 {
     foreach ($items as $item) {
@@ -99,19 +109,18 @@ function findItem(array $items, string $name): ?array
     }
     return null;
 }
-function panels(array $form): array
+/** Rows of the configurator: area caption => row. */
+function configRows(int $configurator): array
 {
-    $captions = [];
-    foreach ($form['elements'] as $item) {
-        if (($item['type'] ?? '') === 'ExpansionPanel' && isset($item['items'][0]['name']) && strncmp($item['items'][0]['name'], 'Values', 6) === 0) {
-            $captions[$item['items'][0]['name']] = $item['caption'];
-        }
+    $rows = [];
+    foreach (form($configurator)['actions'][1]['values'] ?? [] as $r) {
+        $rows[$r['area']] = $r;
     }
-    return $captions;
+    return $rows;
 }
 function rows(array $form, string $list): array
 {
-    $item = findItem($form['elements'], $list);
+    $item = item($form, $list);
     return $item['values'] ?? [];
 }
 function row(array $form, string $list, string $key): ?array
@@ -128,13 +137,22 @@ function setProp(int $inst, string $name, $value): void
     IPS_SetProperty($inst, $name, $value);
     IPS_ApplyChanges($inst);
 }
-function select(int $inst, string $area, array $keys): void
+/** Ticks values in an area (property "Values" of the area instance). */
+function select(int $area, array $keys): void
 {
     $rows = [];
     foreach ($keys as $key => $show) {
         $rows[] = ['Show' => $show, 'Key' => $key];
     }
-    setProp($inst, 'Values' . $area, json_encode($rows));
+    setProp($area, 'Values', json_encode($rows));
+}
+function area(int $gateway, string $area): int
+{
+    return Stub::CreateInstance('EMSESPArea', ['Area' => $area], 0, $gateway);
+}
+function vars(int $inst): array
+{
+    return array_values(array_map(fn($o) => $o['ident'], array_filter(Stub::$objects, fn($o) => $o['type'] === 'variable' && $o['parent'] === $inst)));
 }
 function logs(string $needle): int
 {
@@ -184,280 +202,336 @@ EMSESPTest::$api = [
     ]])]
 ];
 
-// ------------------------------------------------------------------ 1. new instance without data
-$id = Stub::CreateInstance('EMSESPTest');
-$m = Stub::$instances[$id];
-check('Status ohne Daten 102', Stub::$objects[$id]['status'] === 102, (string) Stub::$objects[$id]['status']);
-check('Verbindung angelegt, aus', val($id, 'Connection') === false);
+$key = 'emsesp_0123456789abcdef0123456789abcdef01234567';
+
+// ------------------------------------------------------------------ 1. new gateway without data
+$gw = Stub::CreateInstance('EMSESPTest');
+$m = Stub::$instances[$gw];
+check('Status ohne Daten 102', Stub::$objects[$gw]['status'] === 102, (string) Stub::$objects[$gw]['status']);
+check('Verbindung angelegt, aus', val($gw, 'Connection') === false);
 check('Watch-Timer läuft', $m->__timers()['Watch']['interval'] === 60000);
-$f = form($id);
-check('Infozeile ohne Daten', str_contains(findItem($f['elements'], 'Overview')['caption'], 'Noch keine Daten'), findItem($f['elements'], 'Overview')['caption']);
-check('Verbindung aufgeklappt', findItem($f['elements'], 'ConnectionPanel')['expanded'] === true);
-check('Keine Bereiche ohne Daten', panels($f) === []);
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.0 (Build 4)'));
+$f = form($gw);
+check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noch keine Daten'), item($f, 'Overview')['caption']);
+check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
+check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
+check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 5)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
+$cfg = Stub::CreateInstance('EMSESPConfigurator', [], 0, $gw);
+check('Konfigurator ohne Daten: Hinweis', str_contains(form($cfg)['actions'][0]['caption'], 'noch keine Daten'), form($cfg)['actions'][0]['caption']);
 
 // ------------------------------------------------------------------ 2. Stefan's messages arrive (without API key)
-receive($id, 'ems-esp/status', 'online', true);
-receive($id, 'ems-esp/info', ['event' => 'connected', 'version' => '3.10.0-dev.32', 'systemName' => 'EMS-ESP', 'hostname' => 'ems-esp', 'network' => 'ethernet', 'IPv4 address' => '192.168.0.105/255.255.255.0'], true);
-stefan($id);
-check('Außentemperatur', val($id, 'boiler_outdoortemp') === 8.7, var_export(val($id, 'boiler_outdoortemp'), true));
-check('Vorlauf', val($id, 'boiler_curflowtemp') === 26.2);
-check('Warmwasser', val($id, 'boiler_dhw_curtemp') === 49.1);
-check('Leistungsaufnahme WP', val($id, 'boiler_hpcurrpower') === 2903.0);
-check('Brennerleistung bei WP nicht angelegt', vid($id, 'boiler_curburnpow') === 0);
-check('Sonst nichts angelegt', count(array_filter(Stub::$objects, fn($o) => $o['type'] === 'variable' && $o['parent'] === $id)) === 5);
-check('Namen deutsch', IPS_GetName(vid($id, 'boiler_hpcurrpower')) === 'Leistungsaufnahme');
-check('Verbindung an', val($id, 'Connection') === true);
-check('Status 102', Stub::$objects[$id]['status'] === 102);
-$f = form($id);
-$overview = findItem($f['elements'], 'Overview')['caption'];
+receive($gw, 'ems-esp/status', 'online', true);
+receive($gw, 'ems-esp/info', ['event' => 'connected', 'version' => '3.10.0-dev.32', 'systemName' => 'EMS-ESP', 'hostname' => 'ems-esp', 'network' => 'ethernet', 'IPv4 address' => '192.168.0.105/255.255.255.0'], true);
+stefan($gw);
+check('Gateway: nur Variable Verbindung', vars($gw) === ['Connection'], implode(',', vars($gw)));
+check('Verbindung an', val($gw, 'Connection') === true);
+$f = form($gw);
+$overview = item($f, 'Overview')['caption'];
 check('Infozeile mit Gerät, Betrieb, Leistung, außen', str_contains($overview, 'Verbunden') && str_contains($overview, 'Logatherm WLW186i-12 TP70')
     && str_contains($overview, 'Warmwasser') && str_contains($overview, '2,9 kW') && str_contains($overview, 'außen 8,7 °C') && str_contains($overview, 'Meldung vor'), $overview);
-check('Ohne Schlüssel: Bereiche Wärmepumpe, Warmwasser, Sensoren', array_keys(panels($f)) === ['ValuesHeat', 'ValuesDhw', 'ValuesSensors'], implode(',', array_keys(panels($f))));
-check('Titel Wärmepumpe', str_starts_with(panels($f)['ValuesHeat'], 'Wärmepumpe – 3 von 4 Werten angelegt'), panels($f)['ValuesHeat']);
-check('Hinweis auf weitere Werte', str_contains(findItem($f['elements'], 'ValuesInfo')['caption'], 'API-Schlüssel'), findItem($f['elements'], 'ValuesInfo')['caption']);
-check('Sensoren mit lesbarem Namen', row($f, 'ValuesSensors', 'temperaturesensor.28_2A14_4932_2603')['Name'] === 'Temperatur Gateway', row($f, 'ValuesSensors', 'temperaturesensor.28_2A14_4932_2603')['Name']);
-check('Eigener Sensorname bleibt', (function () {
-    $other = Stub::CreateInstance('EMSESPTest');
-    receive($other, 'ems-esp/analogsensor_data', ['33' => ['name' => 'Ruecklauf_Pool', 'value' => 1.5]]);
-    return row(form($other), 'ValuesSensors', 'analogsensor.33')['Name'] === 'Ruecklauf_Pool';
-})());
-check('Adresse automatisch', str_contains(findItem($f['elements'], 'HostInfo')['caption'], '192.168.0.105'));
-check('Systembereich', str_contains(findItem($f['elements'], 'SystemPanel')['caption'], '3.10.0-dev.32'), findItem($f['elements'], 'SystemPanel')['caption']);
-check('Keine langen Beschriftungen', longCaptions($f) === [], implode(' | ', longCaptions($f)));
-check('Alle-Bereiche-Knöpfe da', findItem($f['elements'], 'AllAreas') !== null);
-check('Ohne Daten keine Alle-Knöpfe', findItem(form(Stub::CreateInstance('EMSESPTest'))['elements'], 'AllAreas') === null);
+check('Bereichsliste ohne Schlüssel', array_column(rows($f, 'Areas'), 'Area') === ['Wärmepumpe', 'Warmwasser', 'Sensoren des Gateways'], implode(',', array_column(rows($f, 'Areas'), 'Area')));
+check('Noch keine Bereichs-Instanz', rows($f, 'Areas')[0]['Instance'] === '– noch keiner');
+check('Hinweis auf API-Schlüssel', str_contains(item($f, 'AreasInfo')['caption'], 'API-Schlüssel'));
+check('Adresse automatisch', str_contains(item($f, 'HostInfo')['caption'], '192.168.0.105'));
+check('Systembereich', str_contains(item($f, 'SystemPanel')['caption'], '3.10.0-dev.32'), item($f, 'SystemPanel')['caption']);
+check('Keine langen Beschriftungen (Gateway)', longCaptions($f) === [], implode(' | ', longCaptions($f)));
+check('Keine alten Variablen gemeldet', item($f, 'OldVariables') === null);
+
+$rowsCfg = configRows($cfg);
+check('Konfigurator: Bereiche', array_keys($rowsCfg) === ['Wärmepumpe', 'Warmwasser', 'Sensoren des Gateways'], implode(',', array_keys($rowsCfg)));
+check('Konfigurator: Anlegen mit Bereich, Name, Ort', ($rowsCfg['Wärmepumpe']['create'] ?? null) === ['moduleID' => '{EDF8C266-A6E2-4144-94D2-E099CAABADF3}', 'configuration' => ['Area' => 'Heat'], 'name' => 'Wärmepumpe', 'location' => ['Heizung']], json_encode($rowsCfg['Wärmepumpe'] ?? null));
+check('Konfigurator: noch nicht angelegt', $rowsCfg['Wärmepumpe']['instanceID'] === 0);
+
+$heat = area($gw, 'Heat');
+check('Bereich Status 102', Stub::$objects[$heat]['status'] === 102);
+check('Wärmepumpe: Grundwerte', vars($heat) === ['boiler_outdoortemp', 'boiler_curflowtemp', 'boiler_hpcurrpower'], implode(',', vars($heat)));
+check('Außentemperatur', val($heat, 'boiler_outdoortemp') === 8.7, var_export(val($heat, 'boiler_outdoortemp'), true));
+check('Leistungsaufnahme WP', val($heat, 'boiler_hpcurrpower') === 2903.0);
+check('Namen deutsch', IPS_GetName(vid($heat, 'boiler_hpcurrpower')) === 'Leistungsaufnahme');
+$dhw = area($gw, 'Dhw');
+check('Warmwasser: Grundwert', vars($dhw) === ['boiler_dhw_curtemp'] && val($dhw, 'boiler_dhw_curtemp') === 49.1);
+receive($gw, 'ems-esp/boiler_data', ['outdoortemp' => 9.1, 'dhw' => ['curtemp' => 49.5]]);
+check('Neue Werte kommen im Bereich an', val($heat, 'boiler_outdoortemp') === 9.1 && val($dhw, 'boiler_dhw_curtemp') === 49.5);
+$sensors = area($gw, 'Sensors');
+check('Sensoren ohne Grundauswahl', vars($sensors) === []);
+$f = form($sensors);
+check('Sensor mit lesbarem Namen', row($f, 'Values', 'temperaturesensor.28_2A14_4932_2603')['Name'] === 'Temperatur Gateway');
+check('Spannung ohne API mit V', row($f, 'Values', 'analogsensor.39')['Value'] === '3,37 V', (string) row($f, 'Values', 'analogsensor.39')['Value']);
+check('Hinweis Bereich ohne Schlüssel', str_contains(item($f, 'ValuesInfo')['caption'], 'Ohne API-Schlüssel'));
+check('Keine langen Beschriftungen (Bereich)', longCaptions($f) === [], implode(' | ', longCaptions($f)));
+check('Bereich: Versionszeile', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1'));
+$rowsCfg = configRows($cfg);
+check('Konfigurator erkennt angelegte Bereiche', $rowsCfg['Wärmepumpe']['instanceID'] === $heat && $rowsCfg['Warmwasser']['instanceID'] === $dhw);
+$f = form($gw);
+check('Gateway zeigt Bereichs-Instanz und Anzahl', rows($f, 'Areas')[0]['Instance'] === sprintf('EMSESPArea (%d)', $heat) && rows($f, 'Areas')[0]['Created'] === '3', json_encode(rows($f, 'Areas')[0]));
+$other = Stub::CreateInstance('EMSESPTest');
+receive($other, 'ems-esp/analogsensor_data', ['33' => ['name' => 'Ruecklauf_Pool', 'value' => 1.5]]);
+check('Eigener Sensorname bleibt', row(form(area($other, 'Sensors')), 'Values', 'analogsensor.33')['Name'] === 'Ruecklauf_Pool');
+check('Andere Gateways stören nicht', configRows($cfg)['Wärmepumpe']['instanceID'] === $heat);
 
 // ------------------------------------------------------------------ 3. API key → names and lists
-setProp($id, 'ApiKey', 'emsesp_0123456789abcdef0123456789abcdef01234567');
+setProp($gw, 'ApiKey', $key);
 check('Laden geplant', $m->__timers()['Load']['interval'] === 5000);
-Stub::FireTimer($id, 'Load');
+Stub::FireTimer($gw, 'Load');
 check('Laden-Timer wieder aus', $m->__timers()['Load']['interval'] === 0);
-check('Abfragen mit Bearer-Schlüssel', count(EMSESPTest::$requests) === 6 && EMSESPTest::$requests[0][1] === 'emsesp_0123456789abcdef0123456789abcdef01234567');
+check('Abfragen mit Bearer-Schlüssel', count(EMSESPTest::$requests) === 6 && EMSESPTest::$requests[0][1] === $key);
 check('Adresse aus info', str_starts_with(EMSESPTest::$requests[0][0], 'http://192.168.0.105/api/'), EMSESPTest::$requests[0][0]);
-$f = form($id);
-check('Ergebnis geladen', str_contains(findItem($f['elements'], 'LoadResult')['caption'], 'geladen (boiler, thermostat, mixer)'), findItem($f['elements'], 'LoadResult')['caption']);
-check('Bereiche mit Schlüssel', array_keys(panels($f)) === ['ValuesHeat', 'ValuesDhw', 'ValuesHc1', 'ValuesHc2', 'ValuesController', 'ValuesSensors'], implode(',', array_keys(panels($f))));
-check('Mischer in Heizkreis 2', row($f, 'ValuesHc2', 'mixer.hc2.flowtemphc') !== null);
-check('Warmwasser vom Regler im Bereich Warmwasser', row($f, 'ValuesDhw', 'thermostat.dhw.mode') !== null);
-check('Befehle (reset) nicht angeboten', row($f, 'ValuesHeat', 'boiler.reset') === null);
-check('Fehlende Werte nicht angeboten', row($f, 'ValuesHeat', 'boiler.hppowerlimit') === null);
-check('Name aus EMS-ESP', row($f, 'ValuesHc1', 'thermostat.hc1.mode')['Name'] === 'HK1 Betriebsart');
-check('Wert als Text', row($f, 'ValuesHc1', 'thermostat.hc1.mode')['Value'] === 'Manuell', row($f, 'ValuesHc1', 'thermostat.hc1.mode')['Value']);
-check('Änderbar markiert', row($f, 'ValuesHc1', 'thermostat.hc1.mode')['Access'] === 'ja');
-check('Basiswert bleibt angehakt', row($f, 'ValuesHeat', 'boiler.outdoortemp')['Show'] === true);
-check('Name der Basis bleibt', IPS_GetName(vid($id, 'boiler_curflowtemp')) === 'Vorlauftemperatur');
-check('Liste mit Auswahl-Ereignis (9.1)', str_contains(findItem($f['elements'], 'ValuesHc1')['onSelectionChanged'], "\$ValuesHc1['Key']"));
-check('Gerätenamen im Systembereich', str_contains(findItem($f['elements'], 'SystemInfo')['caption'], 'Buderus XCUMixer'));
-check('Keine langen Beschriftungen (mit Listen)', longCaptions($f) === []);
-check('Fenster neu geladen', $m->reloads > 0);
-check('Mit Namen kein Hinweis auf API-Schlüssel', !str_contains(findItem($f['elements'], 'ValuesInfo')['caption'], 'API-Schlüssel'), findItem($f['elements'], 'ValuesInfo')['caption']);
-check('Spannung mit Einheit V', row($f, 'ValuesSensors', 'analogsensor.36')['Value'] === '11,53 V', (string) row($f, 'ValuesSensors', 'analogsensor.36')['Value']);
-check('Versorgungsspannung lesbar', row($f, 'ValuesSensors', 'analogsensor.36')['Name'] === 'Versorgungsspannung Gateway');
-select($id, 'Sensors', ['analogsensor.36' => true, 'analogsensor.02' => true]);
-check('Spannung als Zahl mit V', val($id, 'analogsensor_36') === 11.53 && (Stub::$objects[vid($id, 'analogsensor_36')]['profile']['SUFFIX'] ?? '') === ' V');
-check('LED als Ein/Aus', val($id, 'analogsensor_02') === false, var_export(val($id, 'analogsensor_02'), true));
-select($id, 'Sensors', ['analogsensor.36' => false, 'analogsensor.02' => false]);
+$f = form($gw);
+check('Ergebnis geladen', str_contains(item($f, 'LoadResult')['caption'], 'geladen (boiler, thermostat, mixer)'), item($f, 'LoadResult')['caption']);
+check('Bereiche mit Schlüssel', array_column(rows($f, 'Areas'), 'Area') === ['Wärmepumpe', 'Warmwasser', 'Heizkreis 1', 'Heizkreis 2', 'Regler', 'Sensoren des Gateways'], implode(',', array_column(rows($f, 'Areas'), 'Area')));
+check('Gerätenamen im Systembereich', str_contains(item($f, 'SystemInfo')['caption'], 'Buderus XCUMixer'));
+check('Konfigurator mit Heizkreisen', isset(configRows($cfg)['Heizkreis 1'], configRows($cfg)['Regler']));
+check('Konfigurator: Anzahl änderbar', configRows($cfg)['Heizkreis 1']['writable'] > 10 && configRows($cfg)['Sensoren des Gateways']['writable'] === 0);
+$hc1 = area($gw, 'Hc1');
+$hc2 = area($gw, 'Hc2');
+$f = form($hc1);
+check('Heizkreis 1 ohne Grundauswahl', vars($hc1) === []);
+check('Name ohne „HK1 “', row($f, 'Values', 'thermostat.hc1.mode')['Name'] === 'Betriebsart', row($f, 'Values', 'thermostat.hc1.mode')['Name']);
+check('Wert als Text', row($f, 'Values', 'thermostat.hc1.mode')['Value'] === 'Manuell', row($f, 'Values', 'thermostat.hc1.mode')['Value']);
+check('Änderbar markiert', row($f, 'Values', 'thermostat.hc1.mode')['Access'] === 'ja');
+check('Liste mit Auswahl-Ereignis (9.1)', str_contains(item($f, 'Values')['onSelectionChanged'], "\$Values['Key']"));
+check('Infozeile Bereich', str_contains(item($f, 'Overview')['caption'], 'Heizkreis 1') && str_contains(item($f, 'Overview')['caption'], '0 von') && str_contains(item($f, 'Overview')['caption'], 'nur Anzeige'), item($f, 'Overview')['caption']);
+check('Mischer in Heizkreis 2', row(form($hc2), 'Values', 'mixer.hc2.flowtemphc') !== null);
+check('Warmwasser vom Regler im Bereich Warmwasser', row(form($dhw), 'Values', 'thermostat.dhw.mode') !== null);
+check('Befehle (reset) nicht angeboten', row(form($heat), 'Values', 'boiler.reset') === null);
+check('Basiswert bleibt angehakt', row(form($heat), 'Values', 'boiler.outdoortemp')['Show'] === true);
+check('Name der Basis bleibt', IPS_GetName(vid($heat, 'boiler_curflowtemp')) === 'Vorlauftemperatur');
+check('Mit Namen kein Hinweis auf API-Schlüssel', !str_contains(item(form($hc1), 'ValuesInfo')['caption'], 'API-Schlüssel'));
+check('Spannung mit Einheit V', row(form($sensors), 'Values', 'analogsensor.36')['Value'] === '11,53 V');
+check('Versorgungsspannung lesbar', row(form($sensors), 'Values', 'analogsensor.36')['Name'] === 'Versorgungsspannung Gateway');
+select($sensors, ['analogsensor.36' => true, 'analogsensor.02' => true]);
+check('Spannung als Zahl mit V', val($sensors, 'analogsensor_36') === 11.53 && (Stub::$objects[vid($sensors, 'analogsensor_36')]['profile']['SUFFIX'] ?? '') === ' V');
+check('LED als Ein/Aus', val($sensors, 'analogsensor_02') === false, var_export(val($sensors, 'analogsensor_02'), true));
+check('Fenster des Gateways neu geladen', $m->reloads > 0);
 
 // ------------------------------------------------------------------ 4. select values (read only)
-select($id, 'Hc1', ['thermostat.hc1.mode' => true, 'thermostat.hc1.seltemp' => true, 'thermostat.hc1.switchtime' => true]);
-select($id, 'Heat', ['boiler.outdoortemp' => true, 'boiler.curflowtemp' => true, 'boiler.hpcurrpower' => true, 'boiler.hpactivity' => true, 'boiler.heatingactive' => true, 'boiler.heatingactivated' => true, 'boiler.hptc1' => true, 'boiler.nrgconstotal' => true]);
-check('Betriebsart als Zahl 1', val($id, 'thermostat_hc1_mode') === 1, var_export(val($id, 'thermostat_hc1_mode'), true));
-check('Betriebsart ohne Aktion', Stub::$objects[vid($id, 'thermostat_hc1_mode')]['action'] === 0);
-check('Betriebsart als Text-Intervalle', isset(Stub::$objects[vid($id, 'thermostat_hc1_mode')]['profile']['INTERVALS']));
-check('Kompressoraktivität 3 (Warmwasser)', val($id, 'boiler_hpactivity') === 3);
-check('Heizen aktiv aus (Text „aus“)', val($id, 'boiler_heatingactive') === false);
-check('Heizbetrieb aktiviert an (Text „an“)', val($id, 'boiler_heatingactivated') === true);
-check('Wärmeträgervorlauf', val($id, 'boiler_hptc1') === 61.4);
-check('Schaltzeit auf Deutsch', val($id, 'thermostat_hc1_switchtime') === 'So 08:00 Uhr Komfort, 23:00 Uhr Eco', (string) val($id, 'thermostat_hc1_switchtime'));
-check('Schaltzeit in der Liste auf Deutsch', row(form($id), 'ValuesHc1', 'thermostat.hc1.switchtime')['Value'] === 'So 08:00 Uhr Komfort, 23:00 Uhr Eco');
-receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => 'we 05:30c 07:00e 16:00c 22:00e 23:00o']]);
-check('Kurzform ausgeschrieben', val($id, 'thermostat_hc1_switchtime') === 'Mi 05:30 Uhr Komfort, 07:00 Uhr Eco, 16:00 Uhr Komfort, 22:00 Uhr Eco, 23:00 Uhr aus', (string) val($id, 'thermostat_hc1_switchtime'));
-receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => 'mo 06:00 21.5, 22:00 eco+']]);
-check('Temperatur und Eco+', val($id, 'thermostat_hc1_switchtime') === 'Mo 06:00 Uhr 21.5, 22:00 Uhr Eco+', (string) val($id, 'thermostat_hc1_switchtime'));
-receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => 'fr not_set']]);
-check('Nicht gesetzt', val($id, 'thermostat_hc1_switchtime') === 'Fr nicht gesetzt');
-receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => '00 mo 06:00 on']]);
-check('Älteres Format mit Nummer', val($id, 'thermostat_hc1_switchtime') === '00 Mo 06:00 Uhr an');
-receive($id, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => 'su 08:00 boost']]);
-check('Unbekanntes bleibt', val($id, 'thermostat_hc1_switchtime') === 'So 08:00 Uhr boost');
-check('Solltemperatur 20', val($id, 'thermostat_hc1_seltemp') === 20.0);
-check('Solltemperatur ohne Schieberegler', (Stub::$objects[vid($id, 'thermostat_hc1_seltemp')]['profile']['SUFFIX'] ?? '') === ' °C');
-check('Zähler mit kWh', (Stub::$objects[vid($id, 'boiler_nrgconstotal')]['profile']['SUFFIX'] ?? '') === ' kWh');
-check('Abwahl der Basis entfernt Variable', (function () use ($id) {
-    select($id, 'Dhw', ['boiler.dhw.curtemp' => false]);
-    return vid($id, 'boiler_dhw_curtemp') === 0;
-})());
-Stub::$archived[vid($id, 'boiler_hptc1')] = true;
-select($id, 'Heat', ['boiler.outdoortemp' => true, 'boiler.curflowtemp' => false, 'boiler.hptc1' => false]);
-check('Archivierte Variable bleibt', vid($id, 'boiler_hptc1') !== 0);
-check('Andere abgewählt entfernt', vid($id, 'boiler_hpactivity') === 0 && vid($id, 'boiler_curflowtemp') === 0);
-$f = form($id);
-check('Archiv-Spalte', row($f, 'ValuesHeat', 'boiler.hptc1')['Archive'] === 'archiviert – bleibt erhalten');
-select($id, 'Heat', ['boiler.outdoortemp' => true, 'boiler.hpactivity' => true, 'boiler.heatingactivated' => true, 'boiler.hpcurrpower' => true]);
+select($hc1, ['thermostat.hc1.mode' => true, 'thermostat.hc1.seltemp' => true, 'thermostat.hc1.switchtime' => true]);
+select($heat, ['boiler.outdoortemp' => true, 'boiler.curflowtemp' => true, 'boiler.hpcurrpower' => true, 'boiler.hpactivity' => true, 'boiler.heatingactive' => true, 'boiler.heatingactivated' => true, 'boiler.hptc1' => true, 'boiler.nrgconstotal' => true]);
+check('Variablen direkt unter dem Bereich', Stub::$objects[vid($hc1, 'thermostat_hc1_mode')]['parent'] === $hc1);
+check('Neue Variable ohne „HK1 “', IPS_GetName(vid($hc1, 'thermostat_hc1_mode')) === 'Betriebsart');
+check('Betriebsart als Zahl 1', val($hc1, 'thermostat_hc1_mode') === 1, var_export(val($hc1, 'thermostat_hc1_mode'), true));
+check('Betriebsart ohne Aktion', Stub::$objects[vid($hc1, 'thermostat_hc1_mode')]['action'] === 0);
+check('Betriebsart als Text-Intervalle', isset(Stub::$objects[vid($hc1, 'thermostat_hc1_mode')]['profile']['INTERVALS']));
+check('Kompressoraktivität 3 (Warmwasser)', val($heat, 'boiler_hpactivity') === 3);
+check('Heizen aktiv aus (Text „aus“)', val($heat, 'boiler_heatingactive') === false);
+check('Heizbetrieb aktiviert an (Text „an“)', val($heat, 'boiler_heatingactivated') === true);
+check('Wärmeträgervorlauf', val($heat, 'boiler_hptc1') === 61.4);
+check('Schaltzeit auf Deutsch', val($hc1, 'thermostat_hc1_switchtime') === 'So 08:00 Uhr Komfort, 23:00 Uhr Eco', (string) val($hc1, 'thermostat_hc1_switchtime'));
+check('Schaltzeit in der Liste auf Deutsch', row(form($hc1), 'Values', 'thermostat.hc1.switchtime')['Value'] === 'So 08:00 Uhr Komfort, 23:00 Uhr Eco');
+foreach ([
+    'we 05:30c 07:00e 16:00c 22:00e 23:00o' => 'Mi 05:30 Uhr Komfort, 07:00 Uhr Eco, 16:00 Uhr Komfort, 22:00 Uhr Eco, 23:00 Uhr aus',
+    'mo 06:00 21.5, 22:00 eco+'              => 'Mo 06:00 Uhr 21.5, 22:00 Uhr Eco+',
+    'fr not_set'                             => 'Fr nicht gesetzt',
+    '00 mo 06:00 on'                         => '00 Mo 06:00 Uhr an',
+    'su 08:00 boost'                         => 'So 08:00 Uhr boost'
+] as $sent => $expected) {
+    receive($gw, 'ems-esp/thermostat_data', ['hc1' => ['switchtime' => $sent]]);
+    check('Schaltzeit „' . $sent . '“', val($hc1, 'thermostat_hc1_switchtime') === $expected, (string) val($hc1, 'thermostat_hc1_switchtime'));
+}
+check('Solltemperatur 20', val($hc1, 'thermostat_hc1_seltemp') === 20.0);
+check('Solltemperatur ohne Schieberegler', (Stub::$objects[vid($hc1, 'thermostat_hc1_seltemp')]['profile']['SUFFIX'] ?? '') === ' °C');
+check('Zähler mit kWh', (Stub::$objects[vid($heat, 'boiler_nrgconstotal')]['profile']['SUFFIX'] ?? '') === ' kWh');
+select($dhw, ['boiler.dhw.curtemp' => false]);
+check('Abwahl der Basis entfernt Variable', vid($dhw, 'boiler_dhw_curtemp') === 0);
+Stub::$archived[vid($heat, 'boiler_hptc1')] = true;
+select($heat, ['boiler.outdoortemp' => true, 'boiler.curflowtemp' => false, 'boiler.hptc1' => false]);
+check('Archivierte Variable bleibt', vid($heat, 'boiler_hptc1') !== 0);
+check('Andere abgewählt entfernt', vid($heat, 'boiler_hpactivity') === 0 && vid($heat, 'boiler_curflowtemp') === 0);
+check('Archiv-Spalte', row(form($heat), 'Values', 'boiler.hptc1')['Archive'] === 'archiviert – bleibt erhalten');
+select($heat, ['boiler.outdoortemp' => true, 'boiler.hpactivity' => true, 'boiler.heatingactivated' => true, 'boiler.hpcurrpower' => true]);
 
 // ------------------------------------------------------------------ 5. buttons and details (9.1)
-IPS_RequestAction($id, 'Select', 'Hc1|all');
-$fields = $m->__formFields();
-$hc1 = json_decode($fields['ValuesHc1']['values'] ?? '[]', true);
-check('Alle in Heizkreis 1', $hc1 !== [] && count(array_filter($hc1, fn($r) => $r['Show'])) === count($hc1));
-IPS_RequestAction($id, 'Select', '*|basic');
-$fields = $m->__formFields();
-$heat = json_decode($fields['ValuesHeat']['values'], true);
-check('Grundauswahl Wärmepumpe', array_column(array_filter($heat, fn($r) => $r['Show']), 'Key') === ['boiler.outdoortemp', 'boiler.curflowtemp', 'boiler.hpcurrpower'], implode(',', array_column(array_filter($heat, fn($r) => $r['Show']), 'Key')));
-check('Grundauswahl Heizkreis 1 leer', count(array_filter(json_decode($fields['ValuesHc1']['values'], true), fn($r) => $r['Show'])) === 0);
-IPS_RequestAction($id, 'Details', 'thermostat.hc1.mode');
-$details = $m->__formFields()['DetailsHc1']['caption'] ?? '';
+$a = Stub::$instances[$hc1];
+IPS_RequestAction($hc1, 'Select', 'all');
+$list = json_decode($a->__formFields()['Values']['values'] ?? '[]', true);
+check('Alle in Heizkreis 1', $list !== [] && count(array_filter($list, fn($r) => $r['Show'])) === count($list));
+IPS_RequestAction($heat, 'Select', 'basic');
+$list = json_decode(Stub::$instances[$heat]->__formFields()['Values']['values'], true);
+check('Grundauswahl Wärmepumpe', array_column(array_filter($list, fn($r) => $r['Show']), 'Key') === ['boiler.outdoortemp', 'boiler.curflowtemp', 'boiler.hpcurrpower'], implode(',', array_column(array_filter($list, fn($r) => $r['Show']), 'Key')));
+IPS_RequestAction($hc1, 'Details', 'thermostat.hc1.mode');
+$details = $a->__formFields()['Details']['caption'] ?? '';
 check('Details zum Wert', str_contains($details, 'thermostat/hc1/mode') && str_contains($details, 'aus, Manuell, auto') && str_contains($details, 'änderbar'), $details);
-IPS_RequestAction($id, 'Details', 'boiler.nrgconstotal');
-check('Details Zähler', str_contains($m->__formFields()['DetailsHeat']['caption'], 'number (kWh)'), $m->__formFields()['DetailsHeat']['caption']);
+IPS_RequestAction($heat, 'Details', 'boiler.nrgconstotal');
+check('Details Zähler', str_contains(Stub::$instances[$heat]->__formFields()['Details']['caption'], 'number (kWh)'));
 
 // ------------------------------------------------------------------ 6. control
 $threw = '';
 try {
-    IPS_RequestAction($id, 'thermostat_hc1_mode', 2); // without approval the variable has no action
+    IPS_RequestAction($hc1, 'thermostat_hc1_mode', 2); // without approval the variable has no action
 } catch (Exception $e) {
     $threw = $e->getMessage();
 }
 check('Ohne Freigabe abgelehnt', str_contains($threw, 'nicht freigegeben'), $threw);
-setProp($id, 'AllowControl', true);
-check('Betriebsart mit Aktion', Stub::$objects[vid($id, 'thermostat_hc1_mode')]['action'] === $id);
-check('Betriebsart als Aufzählung', (Stub::$objects[vid($id, 'thermostat_hc1_mode')]['profile']['PRESENTATION'] ?? '') === VARIABLE_PRESENTATION_ENUMERATION);
-check('Solltemperatur als Schieberegler 0–30', (Stub::$objects[vid($id, 'thermostat_hc1_seltemp')]['profile']['MAX'] ?? 0) === 30.0);
-check('Schalter für Heizbetrieb', (Stub::$objects[vid($id, 'boiler_heatingactivated')]['profile']['PRESENTATION'] ?? '') === VARIABLE_PRESENTATION_SWITCH);
-check('Nur-Lese-Wert ohne Aktion', Stub::$objects[vid($id, 'boiler_hpactivity')]['action'] === 0);
-check('Name bleibt bei neuer Darstellung', IPS_GetName(vid($id, 'thermostat_hc1_mode')) === 'HK1 Betriebsart');
-IPS_SetName(vid($id, 'thermostat_hc1_seltemp'), 'Wohnzimmer Soll');
-setProp($id, 'AllowControl', true);
+setProp($hc1, 'AllowControl', true);
+setProp($heat, 'AllowControl', true);
+check('Betriebsart mit Aktion des Bereichs', Stub::$objects[vid($hc1, 'thermostat_hc1_mode')]['action'] === $hc1);
+check('Betriebsart als Aufzählung', (Stub::$objects[vid($hc1, 'thermostat_hc1_mode')]['profile']['PRESENTATION'] ?? '') === VARIABLE_PRESENTATION_ENUMERATION);
+check('Solltemperatur als Schieberegler 0–30', (Stub::$objects[vid($hc1, 'thermostat_hc1_seltemp')]['profile']['MAX'] ?? 0) === 30.0);
+check('Schalter für Heizbetrieb', (Stub::$objects[vid($heat, 'boiler_heatingactivated')]['profile']['PRESENTATION'] ?? '') === VARIABLE_PRESENTATION_SWITCH);
+check('Nur-Lese-Wert ohne Aktion', Stub::$objects[vid($heat, 'boiler_hpactivity')]['action'] === 0);
+check('Warmwasser ohne Freigabe weiter nur Anzeige', Stub::$objects[vid($sensors, 'analogsensor_36')]['action'] === 0);
+IPS_SetName(vid($hc1, 'thermostat_hc1_seltemp'), 'Wohnzimmer Soll');
 
 $m->sentToParent = [];
-RequestAction(vid($id, 'thermostat_hc1_mode'), 2);
-$out = sent($id);
-check('Befehl Betriebsart', count($out) === 1 && $out[0]['Topic'] === 'ems-esp/thermostat/hc1/mode' && $out[0]['Payload'] === '2' && $out[0]['Retain'] === false, json_encode($out));
-check('Variable wartet auf Bestätigung', val($id, 'thermostat_hc1_mode') === 1);
+RequestAction(vid($hc1, 'thermostat_hc1_mode'), 2);
+$out = sent($gw);
+check('Befehl Betriebsart über das Gateway', count($out) === 1 && $out[0]['Topic'] === 'ems-esp/thermostat/hc1/mode' && $out[0]['Payload'] === '2' && $out[0]['Retain'] === false, json_encode($out));
+check('Variable wartet auf Bestätigung', val($hc1, 'thermostat_hc1_mode') === 1);
 check('Prüf-Timer an', $m->__timers()['Verify']['interval'] === 10000);
-receive($id, 'ems-esp/thermostat_data', ['hc1' => ['mode' => 'auto', 'seltemp' => 20]]);
-check('Bestätigt: auto = 2', val($id, 'thermostat_hc1_mode') === 2);
+receive($gw, 'ems-esp/thermostat_data', ['hc1' => ['mode' => 'auto', 'seltemp' => 20]]);
+check('Bestätigt: auto = 2', val($hc1, 'thermostat_hc1_mode') === 2);
 check('Prüf-Timer aus', $m->__timers()['Verify']['interval'] === 0);
-
-RequestAction(vid($id, 'thermostat_hc1_seltemp'), 21.5);
-check('Befehl Solltemperatur', end($m->sentToParent) !== false && json_decode(end($m->sentToParent), true)['Payload'] === '21.5');
-RequestAction(vid($id, 'boiler_heatingactivated'), false);
+RequestAction(vid($hc1, 'thermostat_hc1_seltemp'), 21.5);
+check('Befehl Solltemperatur', json_decode(end($m->sentToParent), true)['Payload'] === '21.5');
+RequestAction(vid($heat, 'boiler_heatingactivated'), false);
 check('Befehl Ein/Aus als 0', json_decode(end($m->sentToParent), true)['Payload'] === '0' && json_decode(end($m->sentToParent), true)['Topic'] === 'ems-esp/boiler/heatingactivated');
 $threw = '';
 try {
-    RequestAction(vid($id, 'thermostat_hc1_seltemp'), 35);
+    RequestAction(vid($hc1, 'thermostat_hc1_seltemp'), 35);
 } catch (Exception $e) {
     $threw = $e->getMessage();
 }
-check('Außerhalb des Bereichs abgelehnt', str_contains($threw, 'zwischen 0 und 30'), $threw);
-
-// not confirmed → warning after 90 s
+check('Außerhalb des Bereichs abgelehnt (Meldung vom Gateway)', str_contains($threw, 'zwischen 0 und 30'), $threw);
 $pending = json_decode($m->TestGetBuffer('Pending'), true);
 foreach ($pending as &$p) {
     $p['time'] -= 100;
 }
 unset($p);
 $m->TestBuffer('Pending', json_encode($pending));
-receive($id, 'ems-esp/boiler_data', ['heatingactivated' => 'aus']);
-Stub::FireTimer($id, 'Verify');
-check('Bestätigter Befehl ohne Warnung', logs('heatingactivated') === 0 && logs('Heizbetrieb aktiviert') === 0);
-check('Warnung: Soll nicht übernommen', logs('„Wohnzimmer Soll“ nicht übernommen: gesendet 21,5 °C, gemeldet 20,0 °C') === 1, implode("\n", array_slice(Stub::$log, -5)));
-
-// rate limit
+receive($gw, 'ems-esp/boiler_data', ['heatingactivated' => 'aus']);
+Stub::FireTimer($gw, 'Verify');
+check('Bestätigter Befehl ohne Warnung', logs('Heizbetrieb aktiviert') === 0);
+check('Warnung mit eigenem Namen', logs('„Wohnzimmer Soll“ nicht übernommen: gesendet 21,5 °C, gemeldet 20,0 °C') === 1, implode("\n", array_slice(Stub::$log, -5)));
 $m->TestBuffer('WriteTimes', json_encode(array_fill(0, 10, time())));
 $threw = '';
 try {
-    RequestAction(vid($id, 'thermostat_hc1_mode'), 1);
+    RequestAction(vid($hc1, 'thermostat_hc1_mode'), 1);
 } catch (Exception $e) {
     $threw = $e->getMessage();
 }
-check('Schreibbremse 10/min', str_contains($threw, 'höchstens 10 pro Minute'), $threw);
+check('Schreibbremse 10/min für alle Bereiche', str_contains($threw, 'höchstens 10 pro Minute'), $threw);
 $m->TestBuffer('WriteTimes', '[]');
 
 // ------------------------------------------------------------------ 7. other formats of EMS-ESP
-receive($id, 'ems-esp/thermostat_data_hc1', ['mode' => 1, 'seltemp' => 19.5]);
-check('Format je Kreis + Enum als Zahl', val($id, 'thermostat_hc1_mode') === 1 && val($id, 'thermostat_hc1_seltemp') === 19.5);
-receive($id, 'ems-esp/boiler_data', ['heatingactivated' => true, 'hpactivity' => 'Heizen']);
-check('Bool als true', val($id, 'boiler_heatingactivated') === true);
-receive($id, 'ems-esp/boiler_data', ['heatingactivated' => 0]);
-check('Bool als 0', val($id, 'boiler_heatingactivated') === false);
-receive($id, 'ems-esp/boiler_data', ['heatingactivated' => 'ON']);
-check('Bool als ON', val($id, 'boiler_heatingactivated') === true);
-receive($id, 'ems-esp/boiler_data', ['hpactivity' => 'gibtsnicht']);
-check('Unbekannter Text ändert nichts', val($id, 'boiler_hpactivity') === 1);
-receive($id, 'ems-esp/thermostat/hc1/mode', '2');
-check('Eigene Befehle werden ignoriert', val($id, 'thermostat_hc1_mode') === 1);
-receive($id, 'andere/boiler_data', ['outdoortemp' => 99]);
-check('Fremdes Basis-Topic ignoriert', val($id, 'boiler_outdoortemp') !== 99.0);
+receive($gw, 'ems-esp/thermostat_data_hc1', ['mode' => 1, 'seltemp' => 19.5]);
+check('Format je Kreis + Enum als Zahl', val($hc1, 'thermostat_hc1_mode') === 1 && val($hc1, 'thermostat_hc1_seltemp') === 19.5);
+receive($gw, 'ems-esp/boiler_data', ['heatingactivated' => true, 'hpactivity' => 'Heizen']);
+check('Bool als true', val($heat, 'boiler_heatingactivated') === true);
+receive($gw, 'ems-esp/boiler_data', ['heatingactivated' => 0]);
+check('Bool als 0', val($heat, 'boiler_heatingactivated') === false);
+receive($gw, 'ems-esp/boiler_data', ['heatingactivated' => 'ON']);
+check('Bool als ON', val($heat, 'boiler_heatingactivated') === true);
+receive($gw, 'ems-esp/boiler_data', ['hpactivity' => 'gibtsnicht']);
+check('Unbekannter Text ändert nichts', val($heat, 'boiler_hpactivity') === 1);
+receive($gw, 'ems-esp/thermostat/hc1/mode', '2');
+check('Eigene Befehle werden ignoriert', val($hc1, 'thermostat_hc1_mode') === 1);
+receive($gw, 'andere/boiler_data', ['outdoortemp' => 99]);
+check('Fremdes Basis-Topic ignoriert', val($heat, 'boiler_outdoortemp') !== 99.0);
+$hc1Updates = Stub::$objects[vid($hc1, 'thermostat_hc1_mode')]['updated'];
+receive($gw, 'ems-esp/boiler_data', ['outdoortemp' => 9.3]);
+check('Bereich bekommt nur seine Werte', val($heat, 'boiler_outdoortemp') === 9.3 && Stub::$objects[vid($hc1, 'thermostat_hc1_mode')]['updated'] === $hc1Updates);
 
 // ------------------------------------------------------------------ 8. offline, silence
 Stub::$log = [];
-receive($id, 'ems-esp/status', 'offline', true);
-check('Offline: Status 202', Stub::$objects[$id]['status'] === 202);
-check('Offline: Verbindung aus', val($id, 'Connection') === false);
+receive($gw, 'ems-esp/status', 'offline', true);
+check('Offline: Status 202', Stub::$objects[$gw]['status'] === 202);
+check('Offline: Verbindung aus', val($gw, 'Connection') === false);
 check('Offline gemeldet', logs('[WARNING] Das EMS-ESP ist offline.') === 1);
-check('Infozeile offline', str_contains(findItem(form($id)['elements'], 'Overview')['caption'], 'EMS-ESP offline seit'));
-receive($id, 'ems-esp/status', 'online', true);
-check('Wieder online', Stub::$objects[$id]['status'] === 102 && val($id, 'Connection') === true && logs('[NOTIFY] Das EMS-ESP ist wieder online.') === 1);
+check('Infozeile offline', str_contains(item(form($gw), 'Overview')['caption'], 'EMS-ESP offline seit'));
+check('Bereich zeigt: Gateway ohne Daten', str_contains(item(form($hc1), 'Overview')['caption'], 'bekommt keine Daten'), item(form($hc1), 'Overview')['caption']);
+receive($gw, 'ems-esp/status', 'online', true);
+check('Wieder online', Stub::$objects[$gw]['status'] === 102 && val($gw, 'Connection') === true && logs('[NOTIFY] Das EMS-ESP ist wieder online.') === 1);
 $m->TestBuffer('LastMessage', (string) (time() - 700));
-Stub::FireTimer($id, 'Watch');
-check('Stille: Status 203', Stub::$objects[$id]['status'] === 203 && logs('Seit 10 Minuten keine Meldungen') === 1);
-check('Stille: Verbindung aus', val($id, 'Connection') === false);
-receive($id, 'ems-esp/heartbeat', ['bus_status' => 'connected', 'writesskipped' => 2]);
-check('Daten wieder da', Stub::$objects[$id]['status'] === 102 && logs('[NOTIFY] Das EMS-ESP sendet wieder Daten.') === 1);
-check('Schreibschutz im Systembereich', str_contains(findItem(form($id)['elements'], 'SystemInfo')['caption'], 'Schreibschutz hat 2 Befehle'));
-check('Busstatus übersetzt', str_contains(findItem(form($id)['elements'], 'SystemInfo')['caption'], 'EMS-Bus: verbunden'), findItem(form($id)['elements'], 'SystemInfo')['caption']);
+Stub::FireTimer($gw, 'Watch');
+check('Stille: Status 203', Stub::$objects[$gw]['status'] === 203 && logs('Seit 10 Minuten keine Meldungen') === 1);
+receive($gw, 'ems-esp/heartbeat', ['bus_status' => 'connected', 'writesskipped' => 2]);
+check('Daten wieder da', Stub::$objects[$gw]['status'] === 102 && logs('[NOTIFY] Das EMS-ESP sendet wieder Daten.') === 1);
+check('Schreibschutz im Systembereich', str_contains(item(form($gw), 'SystemInfo')['caption'], 'Schreibschutz hat 2 Befehle'));
+check('Busstatus übersetzt', str_contains(item(form($gw), 'SystemInfo')['caption'], 'EMS-Bus: verbunden'));
 Stub::$parentActive = false;
-Stub::FireTimer($id, 'Watch');
-check('MQTT-Server aus: 201', Stub::$objects[$id]['status'] === 201);
+Stub::FireTimer($gw, 'Watch');
+check('MQTT-Server aus: 201', Stub::$objects[$gw]['status'] === 201);
+check('Bereich ohne Gateway: 201', (function () use ($gw) {
+    $x = area($gw, 'Controller');
+    return Stub::$objects[$x]['status'] === 201;
+})());
 Stub::$parentActive = true;
-Stub::FireTimer($id, 'Watch');
+Stub::FireTimer($gw, 'Watch');
 
 // ------------------------------------------------------------------ 9. API errors
 EMSESPTest::$api['/api/boiler/entities'] = [401, '{"message":"authentication failed"}'];
-check('Abgelehnter Schlüssel', EMSESP_LoadNames($id) === false && str_contains(findItem(form($id)['elements'], 'LoadResult')['caption'], 'abgelehnt'));
-check('Alte Namen bleiben', row(form($id), 'ValuesHc1', 'thermostat.hc1.mode')['Name'] === 'HK1 Betriebsart');
+check('Abgelehnter Schlüssel', EMSESP_LoadNames($gw) === false && str_contains(item(form($gw), 'LoadResult')['caption'], 'abgelehnt'));
+check('Alte Namen bleiben', row(form($hc1), 'Values', 'thermostat.hc1.mode')['Name'] === 'Betriebsart');
 EMSESPTest::$api['/api/boiler/entities'] = [0, ''];
-check('Keine Antwort', EMSESP_LoadNames($id) === false && str_contains(findItem(form($id)['elements'], 'LoadResult')['caption'], 'antwortet nicht'));
+check('Keine Antwort', EMSESP_LoadNames($gw) === false && str_contains(item(form($gw), 'LoadResult')['caption'], 'antwortet nicht'));
+EMSESPTest::$api['/api/boiler/entities'] = [200, file_get_contents("$data/entities_boiler.json")];
 
-// ------------------------------------------------------------------ 10. boiler instead of heat pump, empty topic
+// ------------------------------------------------------------------ 10. boiler instead of heat pump, empty topic, no area
 $b = Stub::CreateInstance('EMSESPTest');
 receive($b, 'ems-esp/boiler_data', ['outdoortemp' => 3.5, 'curflowtemp' => 55.2, 'curburnpow' => 40, 'heatingactive' => 'on', 'tapwateractive' => 'off', 'dhw' => ['curtemp' => 48.0]]);
-check('Kessel: Brennerleistung angelegt', val($b, 'boiler_curburnpow') === 40.0 && vid($b, 'boiler_hpcurrpower') === 0);
-$ov = findItem(form($b)['elements'], 'Overview')['caption'];
+$bh = area($b, 'Heat');
+check('Kessel: Brennerleistung angelegt', val($bh, 'boiler_curburnpow') === 40.0 && vid($bh, 'boiler_hpcurrpower') === 0);
+$ov = item(form($b), 'Overview')['caption'];
 check('Kessel: Infozeile', str_contains($ov, 'Kessel') && str_contains($ov, 'heizt') && str_contains($ov, 'Brenner 40 %'), $ov);
-check('Kessel: Bereichstitel', str_starts_with(panels(form($b))['ValuesHeat'], 'Kessel'));
+check('Kessel: Bereichsname', rows(form($b), 'Areas')[0]['Area'] === 'Kessel');
 receive($b, 'ems-esp/boiler_data', ['errorcode' => '-H(212)']);
-check('Störung in der Infozeile', str_contains(findItem(form($b)['elements'], 'Overview')['caption'], 'Störung -H(212)'));
+check('Störung in der Infozeile', str_contains(item(form($b), 'Overview')['caption'], 'Störung -H(212)'));
 setProp($b, 'BaseTopic', '');
 check('Leeres Basis-Topic: 104', Stub::$objects[$b]['status'] === 104);
+$none = Stub::CreateInstance('EMSESPArea', [], 0, $gw);
+check('Bereich ohne Auswahl: 104', Stub::$objects[$none]['status'] === 104);
+check('Bereich ohne Auswahl: keine Liste', item(form($none), 'Values') === null);
 
 // ------------------------------------------------------------------ 11. no retained info message (Stefan's system): version from the API
-EMSESPTest::$api['/api/boiler/entities'] = [200, file_get_contents("$data/entities_boiler.json")];
 $n = Stub::CreateInstance('EMSESPTest');
 stefan($n);
 setProp($n, 'Host', '192.168.0.105');
-setProp($n, 'ApiKey', 'emsesp_0123456789abcdef0123456789abcdef01234567');
+setProp($n, 'ApiKey', $key);
 Stub::FireTimer($n, 'Load');
-$caption = findItem(form($n)['elements'], 'SystemPanel')['caption'];
-check('Ohne info: Version aus der API', str_contains($caption, '3.10.0-dev.32'), $caption . ' / ' . findItem(form($n)['elements'], 'LoadResult')['caption']);
+$caption = item(form($n), 'SystemPanel')['caption'];
+check('Ohne info: Version aus der API', str_contains($caption, '3.10.0-dev.32'), $caption);
 
-// ------------------------------------------------------------------ 12. volts without API, names again after a module update
-$v = Stub::CreateInstance('EMSESPTest');
-stefan($v);
-check('Spannung ohne API mit V', row(form($v), 'ValuesSensors', 'analogsensor.39')['Value'] === '3,37 V', (string) row(form($v), 'ValuesSensors', 'analogsensor.39')['Value']);
-setProp($v, 'Host', '192.168.0.105');
-setProp($v, 'ApiKey', 'emsesp_0123456789abcdef0123456789abcdef01234567');
-Stub::FireTimer($v, 'Load');
-Stub::FireTimer($v, 'Watch');
-check('Kein erneutes Laden ohne Grund', Stub::$instances[$v]->__timers()['Load']['interval'] === 0);
-Stub::$instances[$v]->__setAttr('LoadSignature', 'Build 3');
-Stub::FireTimer($v, 'Watch');
-check('Nach Update Namen neu laden', Stub::$instances[$v]->__timers()['Load']['interval'] === 5000);
+// ------------------------------------------------------------------ 12. names again after a module update
+Stub::FireTimer($n, 'Watch');
+check('Kein erneutes Laden ohne Grund', Stub::$instances[$n]->__timers()['Load']['interval'] === 0);
+Stub::$instances[$n]->__setAttr('LoadSignature', 'Build 3');
+Stub::FireTimer($n, 'Watch');
+check('Nach Update Namen neu laden', Stub::$instances[$n]->__timers()['Load']['interval'] === 5000);
 
-// ------------------------------------------------------------------ 13. translations
+// ------------------------------------------------------------------ 13. update from version 1.0: variables lie under the gateway
+$old = Stub::CreateInstance('EMSESPTest', ['ValuesHeat' => json_encode([['Show' => true, 'Key' => 'boiler.hptc1'], ['Show' => false, 'Key' => 'boiler.curflowtemp']])]);
+stefan($old);
+$oldIds = [];
+foreach (['boiler_outdoortemp' => 2, 'boiler_hptc1' => 2, 'boiler_dhw_curtemp' => 2] as $ident => $type) {
+    $vid = Stub_CreateVariable($type, 1.0, $ident);
+    Stub::$objects[$vid]['parent'] = $old;
+    Stub::$objects[$vid]['ident'] = $ident;
+    Stub::$objects[$vid]['pos'] = 1007;
+    $oldIds[$ident] = $vid;
+}
+Stub::$archived[$oldIds['boiler_hptc1']] = true;
+check('Gateway meldet alte Variablen', str_contains((string) item(form($old), 'OldVariables')['caption'], '3 Variablen aus Version 1.0'));
+Stub::$log = [];
+$oh = area($old, 'Heat');
+check('Umzug: gleiche IDs im Bereich', Stub::$objects[$oldIds['boiler_outdoortemp']]['parent'] === $oh && Stub::$objects[$oldIds['boiler_hptc1']]['parent'] === $oh);
+check('Umzug: Warmwasser bleibt beim Gateway', Stub::$objects[$oldIds['boiler_dhw_curtemp']]['parent'] === $old);
+check('Umzug: keine doppelten Variablen', count(array_filter(vars($oh), fn($i) => $i === 'boiler_outdoortemp')) === 1);
+check('Umzug: Auswahl übernommen', vid($oh, 'boiler_hptc1') === $oldIds['boiler_hptc1'] && vid($oh, 'boiler_curflowtemp') === 0 && vid($oh, 'boiler_hpcurrpower') !== 0, implode(',', vars($oh)));
+check('Umzug: Name und Position bleiben', IPS_GetName($oldIds['boiler_outdoortemp']) === 'boiler_outdoortemp' && Stub::$objects[$oldIds['boiler_outdoortemp']]['pos'] === 1007);
+check('Umzug: Wert läuft weiter', val($oh, 'boiler_outdoortemp') === 8.7);
+check('Umzug gemeldet', logs('2 Variablen von „Wärmepumpe“ in die Bereichs-Instanz verschoben') === 1, implode("\n", Stub::$log));
+check('Umzug nur einmal', (function () use ($oh, $old) {
+    IPS_ApplyChanges($oh);
+    return logs('Variablen von') === 1;
+})());
+check('Gateway meldet Rest', str_contains((string) item(form($old), 'OldVariables')['caption'], '1 Variablen aus Version 1.0'));
+check('Warmwasser-Bereich übernimmt den Rest', (function () use ($old, $oldIds) {
+    $od = area($old, 'Dhw');
+    return Stub::$objects[$oldIds['boiler_dhw_curtemp']]['parent'] === $od && item(form($old), 'OldVariables') === null;
+})());
+
+// ------------------------------------------------------------------ 14. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;

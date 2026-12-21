@@ -50,6 +50,7 @@ final class Stub
     public static array $missingTranslations = [];
     public static bool $parentActive = true;
     public static array $archived = [];         // variable id => true
+    public static array $moduleGuids = [];      // class => module GUID (from module.json)
 
     /** Loads the "de" part of locale.json as system language (Chris = German) */
     public static function LoadLocale(string $dir, bool $german = true): void
@@ -67,6 +68,7 @@ final class Stub
         $info = json_decode(file_get_contents($dir . '/module.json'), true, 512, JSON_THROW_ON_ERROR);
         require_once $dir . '/module.php';
         $class = $info['name'];
+        self::$moduleGuids[$class] = $info['id'];
         $prefix = $info['prefix'];
         foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $m) {
             if ($m->getDeclaringClass()->getName() !== $class || str_starts_with($m->getName(), '__')) {
@@ -130,10 +132,11 @@ final class Stub
         return ++self::$nextID;
     }
 
-    public static function CreateInstance(string $class, array $properties = [], int $parentID = 0): int
+    /** $connection: instance this one is connected to (gateway of an area) – data flow is routed to it. */
+    public static function CreateInstance(string $class, array $properties = [], int $parentID = 0, int $connection = 0): int
     {
         $id = self::NewID();
-        self::$objects[$id] = ['type' => 'instance', 'class' => $class, 'parent' => $parentID, 'name' => $class, 'status' => 102];
+        self::$objects[$id] = ['type' => 'instance', 'class' => $class, 'parent' => $parentID, 'name' => $class, 'status' => 102, 'connection' => $connection];
         $module = new $class($id);
         self::$instances[$id] = $module;
         $module->Create();
@@ -142,6 +145,17 @@ final class Stub
         }
         $module->ApplyChanges();
         return $id;
+    }
+
+    /** Module GUID of an instance (subclasses of test variants count as their module). */
+    public static function ModuleOf(int $id): string
+    {
+        for ($class = self::$objects[$id]['class'] ?? ''; $class !== false && $class !== ''; $class = get_parent_class($class)) {
+            if (isset(self::$moduleGuids[$class])) {
+                return self::$moduleGuids[$class];
+            }
+        }
+        return '';
     }
 
     public static function Call(int $id, string $method, ...$args)
@@ -177,7 +191,25 @@ final class Stub
 
 // ---------------------------------------------------------------- Globale Funktionen
 function IPS_GetKernelRunlevel(): int { return KR_READY; }
-function IPS_GetInstanceListByModuleID(string $guid): array { return $guid === '{43192F0B-135B-4CE7-A0A7-1475603F3060}' ? [1] : []; }
+function IPS_GetInstanceListByModuleID(string $guid): array
+{
+    if ($guid === '{43192F0B-135B-4CE7-A0A7-1475603F3060}') {
+        return [1];
+    }
+    return array_values(array_filter(array_keys(Stub::$instances), fn(int $id): bool => isset(Stub::$objects[$id]) && Stub::ModuleOf($id) === $guid));
+}
+function IPS_SetParent(int $id, int $parent): bool { Stub::$objects[$id]['parent'] = $parent; return true; }
+function IPS_GetChildrenIDs(int $id): array { return array_keys(array_filter(Stub::$objects, fn($c) => ($c['parent'] ?? -1) === $id)); }
+function IPS_GetObjectIDByIdent(string $ident, int $parent)
+{
+    foreach (Stub::$objects as $id => $o) {
+        if (($o['parent'] ?? -1) === $parent && ($o['ident'] ?? '') === $ident) {
+            return $id;
+        }
+    }
+    trigger_error("Ident $ident nicht gefunden", E_USER_WARNING);
+    return false;
+}
 function AC_GetLoggingStatus(int $archive, int $id): bool { return Stub::$archived[$id] ?? false; }
 function IPS_ObjectExists(int $id): bool { return isset(Stub::$objects[$id]); }
 function IPS_VariableExists(int $id): bool { return (Stub::$objects[$id]['type'] ?? '') === 'variable'; }
@@ -201,7 +233,7 @@ function IPS_GetVariable(int $id): array
 function IPS_GetInstance(int $id): array
 {
     $o = Stub::$objects[$id];
-    return ['InstanceID' => $id, 'InstanceStatus' => $o['status'], 'ConnectionID' => $o['parent'], 'ModuleInfo' => ['ModuleName' => $o['class']]];
+    return ['InstanceID' => $id, 'InstanceStatus' => $o['status'], 'ConnectionID' => $o['connection'] ?? 0, 'ModuleInfo' => ['ModuleName' => $o['class'], 'ModuleID' => Stub::ModuleOf($id)]];
 }
 function IPS_GetProperty(int $id, string $name) { return Stub::$instances[$id]->__props()[$name] ?? null; }
 function IPS_SetProperty(int $id, string $name, $value): bool { Stub::$instances[$id]->__setProp($name, $value); return true; }
@@ -443,10 +475,37 @@ class IPSModule
         }
         return Stub::$translations[$text];
     }
-    protected function SetReceiveDataFilter($f) {}
+    private string $receiveFilter = '';
+    protected function SetReceiveDataFilter($f) { $this->receiveFilter = (string) $f; }
+    public function __receiveFilter(): string { return $this->receiveFilter; }
     protected function SetForwardDataFilter($f) {}
-    protected function SendDataToParent($json) { $this->sentToParent[] = $json; Stub::Log("[→PARENT] $json"); return ''; }
-    protected function SendDataToChildren($json) { $this->sentToChildren[] = $json; Stub::Log("[→CHILDREN] $json"); }
+    /** Routed to ForwardData of the connected instance, if there is one (else only recorded). */
+    protected function SendDataToParent($json)
+    {
+        $this->sentToParent[] = $json;
+        Stub::Log("[→PARENT] $json");
+        $parent = Stub::$objects[$this->InstanceID]['connection'] ?? 0;
+        if ($parent > 0 && isset(Stub::$instances[$parent])) {
+            return (string) Stub::$instances[$parent]->ForwardData($json);
+        }
+        return '';
+    }
+    /** Routed to ReceiveData of every connected instance whose receive filter matches. */
+    protected function SendDataToChildren($json)
+    {
+        $this->sentToChildren[] = $json;
+        Stub::Log("[→CHILDREN] $json");
+        foreach (Stub::$instances as $id => $child) {
+            if ((Stub::$objects[$id]['connection'] ?? 0) !== $this->InstanceID) {
+                continue;
+            }
+            $filter = $child->__receiveFilter();
+            if ($filter === '' || preg_match('/' . $filter . '/', $json)) {
+                $child->ReceiveData($json);
+            }
+        }
+    }
+    public function ForwardData($JSONString) { return ''; }
     protected function RegisterHook($hook) {}
     protected function SetVisualizationType($t) {}
     protected function UpdateVisualizationValue($v) { Stub::Log('[VISU] ' . (is_string($v) ? $v : json_encode($v))); }

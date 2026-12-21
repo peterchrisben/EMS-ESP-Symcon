@@ -6,18 +6,20 @@ declare(strict_types=1);
  * EMS-ESP – Symcon module for heating systems and heat pumps with an EMS-ESP gateway
  * Copyright (c) 2026 Peter Chrisben – CC BY-NC-SA 4.0
  *
- * Values arrive by MQTT (EMS-ESP sends them by itself, nothing is polled). The HTTP API of EMS-ESP is
- * only used once to fetch names, units and selection lists (needs an API key, reading is enough).
+ * Gateway: receives the values by MQTT (EMS-ESP sends them by itself, nothing is polled), fetches names,
+ * units and selection lists once from the HTTP API (API key, reading is enough) and hands everything to the
+ * areas ("EMS-ESP Bereich": heat pump, hot water, heating circuit 1 …). Commands of the areas go out here,
+ * so that confirmation and the limit of 10 commands per minute stay in one place.
  */
 
 require_once __DIR__ . '/../libs/EMSESPVersion.php';
 require_once __DIR__ . '/../libs/EMSESPCatalog.php';
+require_once __DIR__ . '/../libs/EMSESPGUID.php';
+require_once __DIR__ . '/../libs/EMSESPValues.php';
 
 class EMSESP extends IPSModule
 {
-    private const MQTT_SERVER = '{C6D2AEB3-6E1F-4B2E-8E69-3A1A00246850}';
-    private const MQTT_TX = '{043EA491-0325-4ADD-8FC2-A30C8EEB4D3F}';
-    private const ARCHIVE = '{43192F0B-135B-4CE7-A0A7-1475603F3060}';
+    use EMSESPValues;
 
     private const STATUS_NO_PARENT = 201;
     private const STATUS_OFFLINE = 202;
@@ -28,25 +30,23 @@ class EMSESP extends IPSModule
     private const VERIFY_AFTER = 90;         // seconds until a command must show up in the reported values
     private const WRITES_PER_MINUTE = 10;    // like the default write protection of EMS-ESP
     private const HTTP_TIMEOUT = 15;
-    private const LIST_ROWS = 15;
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
     private const LOAD_VERSION = 2;          // raise when LoadNames() fetches more – names are then loaded again after the update
 
     /** Values read once per call (they do not change during a call). */
     private ?array $known = null;
     private ?array $meta = null;
-    private ?array $selection = null;
     private ?array $values = null;
-    private ?int $archive = null;
 
     public function Create()
     {
         parent::Create();
-        $this->ConnectParent(self::MQTT_SERVER);
+        $this->ConnectParent(EMSESPGUID::MQTT_SERVER);
 
         $this->RegisterPropertyString('BaseTopic', 'ems-esp');
         $this->RegisterPropertyString('Host', '');
         $this->RegisterPropertyString('ApiKey', '');
+        // Up to version 1.0 the values were selected here. Kept, so that the areas can take over the selection.
         $this->RegisterPropertyBoolean('AllowControl', false);
         foreach (EMSESPCatalog::AREAS as $area) {
             $this->RegisterPropertyString('Values' . $area, '[]');
@@ -59,7 +59,6 @@ class EMSESP extends IPSModule
         $this->RegisterAttributeString('SensorUnits', '{}');   // key => unit of the sensor (from the API)
         $this->RegisterAttributeString('Devices', '{}');       // device type => brand and name (from the API)
         $this->RegisterAttributeString('Info', '{}');          // version, host name and address (topic "info")
-        $this->RegisterAttributeString('Signatures', '{}');    // ident => md5 of type and display, to update only on change
         $this->RegisterAttributeString('LoadSignature', '');
         $this->RegisterAttributeString('LoadResult', '');
 
@@ -81,7 +80,6 @@ class EMSESP extends IPSModule
         }
 
         $this->RegisterVariableBoolean('Connection', $this->Translate('Connection'), $this->BoolDisplay('disconnected', 'connected'), 0);
-        $this->MaintainValues();
 
         if ($base === '') {
             $this->SetTimerInterval('Watch', 0);
@@ -118,28 +116,19 @@ class EMSESP extends IPSModule
                 $this->SetTimerInterval('Load', 0);
                 $this->LoadNames();
                 return;
-            case 'Select':
-                [$area, $mode] = array_pad(explode('|', (string) $Value), 2, '');
-                $this->SelectValues($area, $mode);
-                return;
-            case 'Details':
-                $this->ShowDetails((string) $Value);
-                return;
         }
-        $key = $this->KeyForIdent((string) $Ident);
-        if ($key === null) {
-            throw new Exception('Invalid ident: ' . $Ident);
-        }
-        $this->WriteValue($key, $Value);
+        throw new Exception('Invalid ident: ' . $Ident);
     }
 
     public function GetConfigurationForm()
     {
         $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true);
         $form['elements'] = $this->FillForm($form['elements']);
+        $form['actions'] = $this->FillForm($form['actions']);
         return json_encode(EMSESPVersion::Append($form), self::JSON_FLAGS);
     }
 
+    /** Messages of the MQTT server. */
     public function ReceiveData($JSONString)
     {
         $data = json_decode($JSONString, true);
@@ -177,6 +166,31 @@ class EMSESP extends IPSModule
             $this->MarkMessage();
         }
         // Everything else (commands, also our own, "response", single value topics) is not needed
+        return '';
+    }
+
+    /** Requests of the areas and the configurator. */
+    public function ForwardData($JSONString)
+    {
+        $data = json_decode($JSONString, true);
+        if (!is_array($data)) {
+            return '';
+        }
+        switch ($data['Function'] ?? '') {
+            case 'Data':
+                return json_encode($this->AreaData((string) ($data['Area'] ?? '')), self::JSON_FLAGS);
+            case 'Areas':
+                return json_encode($this->AreaList(), self::JSON_FLAGS);
+            case 'Write':
+                try {
+                    $this->WriteValue((string) ($data['Key'] ?? ''), $data['Value'] ?? null, (string) ($data['Name'] ?? ''));
+                } catch (Exception $e) {
+                    return json_encode(['error' => $e->getMessage()], self::JSON_FLAGS);
+                }
+                return json_encode(['ok' => true]);
+            case 'Adopt':
+                return json_encode($this->Adopt((string) ($data['Area'] ?? ''), (int) ($data['Target'] ?? 0)), self::JSON_FLAGS);
+        }
         return '';
     }
 
@@ -232,7 +246,7 @@ class EMSESP extends IPSModule
         }
 
         $this->WriteAttributeString('Meta', json_encode($meta, self::JSON_FLAGS));
-        $this->WriteAttributeString('BoolWords', json_encode(array_merge($this->ReadJson('BoolWords'), $words), self::JSON_FLAGS));
+        $this->WriteAttributeString('BoolWords', json_encode(array_merge($this->BoolWords(), $words), self::JSON_FLAGS));
         $this->LoadSensorUnits($host, $key);
         $this->LoadDeviceNames($host, $key);
         $unknown = array_values(array_filter($this->Known(), function (string $known) use ($meta): bool {
@@ -245,7 +259,7 @@ class EMSESP extends IPSModule
         $this->WriteAttributeString('LoadSignature', $this->LoadSignature());
         $this->WriteAttributeString('LoadResult', sprintf($this->Translate('Names and lists of %d values loaded (%s) – %s'), count($meta), implode(', ', $loaded), date('d.m.Y H:i')));
         $this->ResetCache();
-        $this->MaintainValues();
+        $this->NotifyAreas();
         $this->ReloadForm();
         return true;
     }
@@ -299,9 +313,9 @@ class EMSESP extends IPSModule
             return;
         }
         $flat = [];
+        $namesChanged = false;
         if (in_array($device, EMSESPCatalog::SENSOR_DEVICES, true)) {
-            $names = $this->ReadJson('SensorNames');
-            $namesBefore = $names;
+            $names = $this->SensorNames();
             foreach ($payload as $id => $entry) {
                 if (is_array($entry)) {
                     $key = $this->Key($device, '', (string) $id);
@@ -311,8 +325,9 @@ class EMSESP extends IPSModule
                     }
                 }
             }
-            if ($names !== $namesBefore) {
+            if ($names !== $this->SensorNames()) {
                 $this->WriteAttributeString('SensorNames', json_encode($names, self::JSON_FLAGS));
+                $namesChanged = true;
             }
         } else {
             foreach ($payload as $name => $value) {
@@ -341,16 +356,26 @@ class EMSESP extends IPSModule
         $this->SetBuffer('Values', json_encode($values, self::JSON_FLAGS));
 
         $new = $this->AddKnown(array_keys($flat));
-        if ($new !== []) {
-            $this->MaintainValues();
+        if ($new !== [] || $namesChanged) {
+            $this->NotifyAreas();
             if (array_diff($this->DeviceTypes(), $this->LoadedDevices()) !== []) {
                 $this->ScheduleLoad();
             }
         }
+        $byArea = [];
         foreach ($flat as $key => $value) {
-            $this->StoreValue($key, $value);
+            $byArea[$this->Area($key)][$key] = $value;
+        }
+        foreach ($byArea as $area => $areaValues) {
+            $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $area, 'Event' => 'values', 'Values' => $areaValues], self::JSON_FLAGS));
         }
         $this->ConfirmPending($flat);
+    }
+
+    /** Tells areas and configurator that keys, names or lists changed – they fetch their data again. */
+    private function NotifyAreas(): void
+    {
+        $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => '*', 'Event' => 'refresh']));
     }
 
     private function MarkMessage(): void
@@ -364,7 +389,6 @@ class EMSESP extends IPSModule
         }
     }
 
-    /** Status of the instance and the variable "Connection" – every minute and after changes. */
     private function Watch(): void
     {
         $before = $this->GetStatus();
@@ -398,345 +422,112 @@ class EMSESP extends IPSModule
         }
     }
 
-    // ------------------------------------------------------------ values
+    // ------------------------------------------------------------ areas
 
-    /** Converts a reported value to the type of its variable and writes it, if the variable exists. */
-    private function StoreValue(string $key, $raw): void
+    /** Everything an area needs: its keys, names, lists and values. */
+    private function AreaData(string $area): array
     {
-        $ident = EMSESPCatalog::Ident($key);
-        $id = @$this->GetIDForIdent($ident);
-        if ($id === false) {
-            return;
-        }
-        $value = $this->Convert($key, $raw);
-        if ($value === null) {
-            if ($raw !== null && $raw !== '') {
-                $this->SendDebug('Unknown value', $key . ' = ' . json_encode($raw, self::JSON_FLAGS), 0);
-            }
-            return;
-        }
-        if (IPS_GetVariable($id)['VariableUpdated'] === 0 || $this->GetValue($ident) !== $value) {
-            $this->SetValue($ident, $value);
-        }
-    }
-
-    /** Value in the type of the variable, or null if it cannot be used. */
-    private function Convert(string $key, $raw)
-    {
-        if ($raw === null || (is_string($raw) && trim($raw) === '')) {
-            return null;
-        }
-        switch ($this->Definition($key)['type']) {
-            case 'boolean':
-                return $this->ToBool($raw);
-            case 'enum':
-                return $this->EnumIndex($key, $raw);
-            case 'number':
-                return is_numeric($raw) ? round((float) $raw, 4) : null;
-            default:
-                if (!is_scalar($raw)) {
-                    return null;
-                }
-                $text = is_bool($raw) ? ($raw ? 'true' : 'false') : (string) $raw;
-                return $this->IsSwitchTime($key) ? $this->SwitchTimeText($text) : $text;
-        }
-    }
-
-    private function IsSwitchTime(string $key): bool
-    {
-        return str_contains(EMSESPCatalog::Split($key)[2], 'switchtime');
-    }
-
-    /** "su 07:00 eco, 23:00 off" → "So 07:00 Eco, 23:00 aus" (only known words; also expands the short form). */
-    private function SwitchTimeText(string $text): string
-    {
-        // Short form of long programs: "su 07:00e 23:00o" → "su 07:00 eco, 23:00 off"
-        if (preg_match('/^(.*?)((?:\s\d{2}:\d{2}[oe+cn])+)$/', $text, $m)) {
-            preg_match_all('/(\d{2}:\d{2})([oe+cn])/', $m[2], $points, PREG_SET_ORDER);
-            $text = $m[1] . ' ' . implode(', ', array_map(fn(array $p): string => $p[1] . ' ' . EMSESPCatalog::SWITCH_SHORT[$p[2]], $points));
-        }
-        $text = (string) preg_replace_callback('/(?<![\w+])(eco\+|[a-z_]+)(?![\w+])/', function (array $m): string {
-            $word = $m[1];
-            if (isset(EMSESPCatalog::SWITCH_DAYS[$word])) {
-                return $this->Translate(EMSESPCatalog::SWITCH_DAYS[$word]);
-            }
-            if (isset(EMSESPCatalog::SWITCH_MODES[$word])) {
-                return $this->Translate(EMSESPCatalog::SWITCH_MODES[$word]);
-            }
-            return $word;
-        }, $text);
-        // German: "05:00 Uhr". The locale file only knows German, so the translated Sunday tells the language.
-        if ($this->Translate('Su') !== 'Su') {
-            $text = (string) preg_replace('/(?<!\d)(\d{2}:\d{2})(?!\d)/', '$1 Uhr', $text);
-        }
-        return $text;
-    }
-
-    private function ToBool($raw): ?bool
-    {
-        if (is_bool($raw)) {
-            return $raw;
-        }
-        if (is_int($raw) || is_float($raw)) {
-            return $raw != 0;
-        }
-        $text = mb_strtolower(trim((string) $raw));
-        $learned = $this->ReadJson('BoolWords');
-        if (array_key_exists($text, $learned)) {
-            return (bool) $learned[$text];
-        }
-        if (in_array($text, EMSESPCatalog::BOOL_TRUE, true)) {
-            return true;
-        }
-        if (in_array($text, EMSESPCatalog::BOOL_FALSE, true)) {
-            return false;
-        }
-        return null;
-    }
-
-    /** Number of an option: EMS-ESP sends the text or (format "index") the number. */
-    private function EnumIndex(string $key, $raw): ?int
-    {
-        $options = $this->Meta()[$key]['enum'] ?? [];
-        if (is_int($raw) || (is_string($raw) && ctype_digit($raw))) {
-            $index = (int) $raw;
-            return $index < count($options) ? $index : null;
-        }
-        $text = mb_strtolower(trim((string) $raw));
-        foreach ($options as $index => $option) {
-            if (mb_strtolower((string) $option) === $text) {
-                return $index;
-            }
-        }
-        return null;
-    }
-
-    /** Creates, updates or removes the variables according to the selection. */
-    private function MaintainValues(): void
-    {
-        $selection = $this->Selection();
-        $signatures = $this->ReadJson('Signatures');
-        $before = $signatures;
-        foreach ($this->Known() as $order => $key) {
-            if (!$this->Offered($key)) {
-                continue;
-            }
-            $ident = EMSESPCatalog::Ident($key);
-            $exists = @$this->GetIDForIdent($ident) !== false;
-            if ($selection[$key] ?? $this->IsBasic($key)) {
-                $this->EnsureVariable($key, $order, $signatures);
-            } elseif ($exists && !$this->IsArchived($ident)) {
-                $this->UnregisterVariable($ident);
-                unset($signatures[$ident]);
-            }
-        }
-        if ($signatures !== $before) {
-            $this->WriteAttributeString('Signatures', json_encode($signatures));
-        }
-    }
-
-    private function EnsureVariable(string $key, int $order, array &$signatures): void
-    {
-        $ident = EMSESPCatalog::Ident($key);
-        $definition = $this->Definition($key);
-        $signature = md5((string) json_encode($definition, self::JSON_FLAGS));
-        $id = @$this->GetIDForIdent($ident);
-        if ($id !== false && ($signatures[$ident] ?? '') === $signature) {
-            return;
-        }
-        $type = [
-            'boolean' => VARIABLETYPE_BOOLEAN,
-            'enum'    => VARIABLETYPE_INTEGER,
-            'number'  => VARIABLETYPE_FLOAT,
-            'string'  => VARIABLETYPE_STRING
-        ][$definition['type']];
-        if ($id !== false && IPS_GetVariable($id)['VariableType'] !== $type) {
-            // Never change the type of an existing variable (archive and links depend on it)
-            $this->SendDebug('Type differs', $key, 0);
-            return;
-        }
-        // An existing variable keeps the name and position the user gave it
-        $name = $id !== false ? IPS_GetName($id) : $this->DisplayName($key);
-        $position = $id !== false ? (int) IPS_GetObject($id)['ObjectPosition'] : 1000 * (array_search($this->Area($key), EMSESPCatalog::AREAS, true) + 1) + $order;
-        $this->MaintainVariable($ident, $name, $type, $this->Display($key, $definition), $position, true);
-        if ($definition['writable']) {
-            $this->EnableAction($ident);
-        } else {
-            $this->DisableAction($ident);
-        }
-        $signatures[$ident] = $signature;
-        if ($id === false && array_key_exists($key, $this->Values())) {
-            $this->StoreValue($key, $this->Values()[$key]);
-        }
-    }
-
-    /** Type, unit and whether the value can be switched from Symcon. */
-    private function Definition(string $key): array
-    {
-        [$device] = EMSESPCatalog::Split($key);
-        $meta = $this->Meta()[$key] ?? null;
-        if ($meta === null) {
-            if ($device === 'temperaturesensor') {
-                return ['type' => 'number', 'unit' => '°C', 'writable' => false, 'options' => [], 'min' => null, 'max' => null];
-            }
-            if (isset(EMSESPCatalog::BASIC[$key])) {
-                return ['type' => 'number', 'unit' => EMSESPCatalog::BASIC[$key][1], 'writable' => false, 'options' => [], 'min' => null, 'max' => null];
-            }
-            $raw = $this->Values()[$key] ?? null;
-            $type = 'string';
-            if (is_numeric($raw)) {
-                $type = 'number';
-            } elseif (is_bool($raw) || (is_string($raw) && $this->ToBool($raw) !== null)) {
-                $type = 'boolean'; // e.g. the LED of the gateway ("on"/"off")
-            }
-            $unit = '';
-            if ($type === 'number') {
-                $sensor = (string) ($this->ReadJson('SensorNames')[$key] ?? '');
-                $unit = (string) ($this->ReadJson('SensorUnits')[$key] ?? EMSESPCatalog::SYSTEM_SENSOR_UNITS[$sensor] ?? '');
-            }
-            return ['type' => $type, 'unit' => $unit, 'writable' => false, 'options' => [], 'min' => null, 'max' => null];
-        }
-        $type = in_array($meta['type'], ['boolean', 'enum', 'number'], true) ? $meta['type'] : 'string';
-        $writable = $meta['w'] && $this->ReadPropertyBoolean('AllowControl') && $type !== 'string'
-            && ($type !== 'enum' || $meta['enum'] !== [])
-            && ($type !== 'number' || ($meta['min'] !== null && $meta['max'] !== null));
-        return ['type' => $type, 'unit' => $meta['uom'], 'writable' => $writable, 'options' => $meta['enum'], 'min' => $meta['min'], 'max' => $meta['max']];
-    }
-
-    /** Display (presentation) of a value. */
-    private function Display(string $key, array $definition): array
-    {
-        switch ($definition['type']) {
-            case 'boolean':
-                return $definition['writable'] ? ['PRESENTATION' => VARIABLE_PRESENTATION_SWITCH] : $this->BoolDisplay('off', 'on');
-            case 'enum':
-                return $definition['writable'] ? $this->Enumeration($definition['options']) : $this->TextIntervals($definition['options']);
-            case 'number':
-                $unit = $definition['unit'];
-                $digits = EMSESPCatalog::DIGITS[$unit] ?? 0;
-                $suffix = $unit === '' ? '' : ' ' . $unit;
-                if ($definition['writable']) {
-                    return [
-                        'PRESENTATION' => VARIABLE_PRESENTATION_SLIDER,
-                        'MIN'          => (float) $definition['min'],
-                        'MAX'          => (float) $definition['max'],
-                        'STEP_SIZE'    => $unit === '°C' ? 0.5 : 1,
-                        'DIGITS'       => $unit === '°C' ? 1 : 0,
-                        'SUFFIX'       => $suffix,
-                        'USAGE_TYPE'   => $unit === '°C' ? 0 : 5 // 0 = temperature, 5 = none
-                    ];
-                }
-                return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'SUFFIX' => $suffix, 'DIGITS' => $digits];
-        }
-        return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION];
-    }
-
-    /** Boolean without action: text for false and true. */
-    private function BoolDisplay(string $false, string $true): array
-    {
-        $options = [];
-        foreach ([[false, $false], [true, $true]] as [$value, $caption]) {
-            $options[] = [
-                'Value' => $value, 'Caption' => $this->Translate($caption),
-                'IconActive' => false, 'IconValue' => '',
-                'ColorActive' => false, 'ColorValue' => -1
-            ];
-        }
-        return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'OPTIONS' => json_encode($options, self::JSON_FLAGS)];
-    }
-
-    /** Integer with action: one option per text of EMS-ESP. */
-    private function Enumeration(array $texts): array
-    {
-        $options = [];
-        foreach (array_values($texts) as $value => $text) {
-            $options[] = ['Value' => $value, 'Caption' => (string) $text, 'IconActive' => false, 'IconValue' => '', 'Color' => -1];
-        }
-        return ['PRESENTATION' => VARIABLE_PRESENTATION_ENUMERATION, 'OPTIONS' => json_encode($options, self::JSON_FLAGS)];
-    }
-
-    /** Integer without action: one interval per value with the text of EMS-ESP (shown as text, not as number). */
-    private function TextIntervals(array $texts): array
-    {
-        $intervals = [];
-        foreach (array_values($texts) as $value => $text) {
-            $intervals[] = [
-                'IntervalMinValue' => $value, 'IntervalMaxValue' => $value,
-                'ConstantActive' => true, 'ConstantValue' => (string) $text,
-                'ConversionFactor' => 1,
-                'PrefixActive' => false, 'PrefixValue' => '', 'SuffixActive' => false, 'SuffixValue' => '',
-                'DigitsActive' => false, 'DigitsValue' => 0,
-                'IconActive' => false, 'IconValue' => '',
-                'ColorActive' => false, 'ColorValue' => -1
-            ];
-        }
+        $keys = array_values(array_filter($this->Known(), function (string $key) use ($area): bool {
+            return $this->Area($key) === $area;
+        }));
+        $meta = array_intersect_key($this->Meta(), array_flip($keys));
         return [
-            'PRESENTATION'     => VARIABLE_PRESENTATION_VALUE_PRESENTATION,
-            'INTERVALS_ACTIVE' => true,
-            'INTERVALS'        => json_encode($intervals, self::JSON_FLAGS)
+            'Keys'        => $keys,
+            'Meta'        => (object) $meta,
+            'Values'      => (object) array_intersect_key($this->Values(), array_flip($keys)),
+            'BoolWords'   => (object) $this->BoolWords(),
+            'SensorNames' => (object) array_intersect_key($this->SensorNames(), array_flip($keys)),
+            'SensorUnits' => (object) array_intersect_key($this->SensorUnits(), array_flip($keys)),
+            'HeatPump'    => $this->IsHeatPump(),
+            'NamesLoaded' => $this->Meta() !== [],
+            'Connected'   => $this->GetStatus() === 102 && (int) $this->GetBuffer('LastMessage') > 0,
+            'Gateway'     => IPS_GetName($this->InstanceID)
         ];
     }
 
-    private function DisplayName(string $key): string
+    /** Areas the system reports values for (for the configurator). */
+    private function AreaList(): array
     {
-        if (isset(EMSESPCatalog::BASIC[$key])) {
-            return $this->Translate(EMSESPCatalog::BASIC[$key][0]);
+        $list = [];
+        foreach (EMSESPCatalog::AREAS as $area) {
+            $keys = $this->AreaKeys($area);
+            if ($keys === []) {
+                continue;
+            }
+            $list[] = [
+                'Area'     => $area,
+                'Caption'  => $this->AreaCaption($area),
+                'Count'    => count($keys),
+                'Writable' => count(array_filter($keys, fn(string $key): bool => (bool) ($this->Meta()[$key]['w'] ?? false)))
+            ];
         }
-        $sensor = $this->ReadJson('SensorNames')[$key] ?? null;
-        if ($sensor !== null) {
-            return isset(EMSESPCatalog::SYSTEM_SENSORS[$sensor]) ? $this->Translate(EMSESPCatalog::SYSTEM_SENSORS[$sensor]) : $sensor;
-        }
-        return $this->Meta()[$key]['full'] ?? EMSESPCatalog::Split($key)[2];
+        return $list;
     }
 
-    /** A value appears in the lists if the module knows what it is (names loaded, basic value or sensor). */
-    private function Offered(string $key): bool
+    /** Area instances connected to this gateway: area => instance ID. */
+    private function AreaInstances(): array
     {
-        $meta = $this->Meta()[$key] ?? null;
-        if ($meta !== null) {
-            return $meta['r'] && $meta['type'] !== 'command';
-        }
-        return isset(EMSESPCatalog::BASIC[$key]) || in_array(EMSESPCatalog::Split($key)[0], EMSESPCatalog::SENSOR_DEVICES, true);
-    }
-
-    /** Part of the basic selection – burner output only for boilers, consumption only for heat pumps. */
-    private function IsBasic(string $key): bool
-    {
-        if (!isset(EMSESPCatalog::BASIC[$key])) {
-            return false;
-        }
-        return $key !== 'boiler.curburnpow' || !in_array('boiler.hpcurrpower', $this->Known(), true);
-    }
-
-    private function IsHeatPump(): bool
-    {
-        foreach ($this->Known() as $key) {
-            if (strncmp($key, 'boiler.hp', 9) === 0) {
-                return true;
+        $result = [];
+        foreach (IPS_GetInstanceListByModuleID(EMSESPGUID::AREA) as $id) {
+            if (IPS_GetInstance($id)['ConnectionID'] === $this->InstanceID) {
+                $area = (string) IPS_GetProperty($id, 'Area');
+                $result[$area] ??= $id;
             }
         }
-        return false;
+        return $result;
     }
 
-    private function IsArchived(string $ident): bool
+    /**
+     * Up to version 1.0 the variables lay directly under the gateway. A new area takes over those of its area
+     * (same ID, archive stays) and the selection made here.
+     */
+    private function Adopt(string $area, int $target): array
     {
-        $id = @$this->GetIDForIdent($ident);
-        if ($id === false) {
-            return false;
+        $selection = [];
+        $rows = in_array($area, EMSESPCatalog::AREAS, true) ? json_decode($this->ReadPropertyString('Values' . $area), true) : [];
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            if (isset($row['Key']) && is_string($row['Key'])) {
+                $selection[$row['Key']] = (bool) ($row['Show'] ?? false);
+            }
         }
-        if ($this->archive === null) {
-            $archives = IPS_GetInstanceListByModuleID(self::ARCHIVE);
-            $this->archive = $archives === [] ? 0 : $archives[0];
+        $moved = 0;
+        if ($target > 0 && IPS_InstanceExists($target) && IPS_GetInstance($target)['ConnectionID'] === $this->InstanceID) {
+            foreach ($this->Known() as $key) {
+                if ($this->Area($key) !== $area) {
+                    continue;
+                }
+                $id = @IPS_GetObjectIDByIdent(EMSESPCatalog::Ident($key), $this->InstanceID);
+                if ($id !== false && IPS_VariableExists($id)) {
+                    IPS_SetParent($id, $target);
+                    $selection[$key] = true;
+                    $moved++;
+                }
+            }
         }
-        return $this->archive > 0 && AC_GetLoggingStatus($this->archive, $id);
+        if ($moved > 0) {
+            $this->LogMessage(sprintf($this->Translate('%d variables of "%s" moved to the area instance (same ID, archive stays).'), $moved, $this->AreaCaption($area)), KL_NOTIFY);
+        }
+        return ['Moved' => $moved, 'Selection' => (object) $selection];
+    }
+
+    /** Variables from version 1.0 that still lie under the gateway. */
+    private function OldVariables(): int
+    {
+        $count = 0;
+        foreach (IPS_GetChildrenIDs($this->InstanceID) as $id) {
+            if (IPS_VariableExists($id) && IPS_GetObject($id)['ObjectIdent'] !== 'Connection') {
+                $count++;
+            }
+        }
+        return $count;
     }
 
     // ------------------------------------------------------------ control
 
-    private function WriteValue(string $key, $value): void
+    private function WriteValue(string $key, $value, string $name): void
     {
-        if (!$this->ReadPropertyBoolean('AllowControl')) {
-            throw new Exception($this->Translate('Control is not allowed. Tick "Allow control" in the instance first.'));
+        if (!in_array($key, $this->Known(), true)) {
+            throw new Exception($this->Translate('This value cannot be changed.'));
         }
         $definition = $this->Definition($key);
         if (!$definition['writable']) {
@@ -758,15 +549,16 @@ class EMSESP extends IPSModule
             throw new Exception(sprintf($this->Translate('Too many commands: EMS-ESP accepts at most %d per minute. Try again in a moment.'), self::WRITES_PER_MINUTE));
         }
 
-        [$device, $circuit, $name] = EMSESPCatalog::Split($key);
-        $topic = $this->BaseTopic() . '/' . $device . ($circuit !== '' ? '/' . $circuit : '') . '/' . $name;
+        [$device, $circuit, $short] = EMSESPCatalog::Split($key);
+        $topic = $this->BaseTopic() . '/' . $device . ($circuit !== '' ? '/' . $circuit : '') . '/' . $short;
         $payload = EMSESPCatalog::CommandValue($definition['type'], $value);
         $this->Publish($topic, $payload);
         $times[] = time();
         $this->SetBuffer('WriteTimes', json_encode($times));
 
         $pending = $this->Pending();
-        $pending[$key] = ['expected' => $this->Convert($key, $payload), 'sent' => $this->FormatValue($key, $this->Convert($key, $payload)), 'time' => time()];
+        $expected = $this->Convert($key, $payload);
+        $pending[$key] = ['expected' => $expected, 'sent' => $this->FormatValue($key, $expected), 'name' => $name !== '' ? $name : $this->DisplayName($key), 'time' => time()];
         $this->SetBuffer('Pending', json_encode($pending, self::JSON_FLAGS));
         $this->SetTimerInterval('Verify', 10000);
     }
@@ -798,9 +590,7 @@ class EMSESP extends IPSModule
                 continue;
             }
             $now = array_key_exists($key, $this->Values()) ? $this->FormatValue($key, $this->Convert($key, $this->Values()[$key])) : '–';
-            $id = @$this->GetIDForIdent(EMSESPCatalog::Ident($key));
-            $name = $id !== false ? IPS_GetName($id) : $this->DisplayName($key);
-            $this->LogMessage(sprintf($this->Translate('EMS-ESP did not take over "%s": sent %s, reported %s.'), $name, $entry['sent'], $now), KL_WARNING);
+            $this->LogMessage(sprintf($this->Translate('EMS-ESP did not take over "%s": sent %s, reported %s.'), $entry['name'] ?? $key, $entry['sent'], $now), KL_WARNING);
             unset($pending[$key]);
         }
         $this->SetBuffer('Pending', json_encode($pending, self::JSON_FLAGS));
@@ -815,20 +605,12 @@ class EMSESP extends IPSModule
         return is_array($pending) ? $pending : [];
     }
 
-    private function SameValue($a, $b): bool
-    {
-        if (is_float($a) || is_float($b)) {
-            return $a !== null && $b !== null && abs((float) $a - (float) $b) < 0.001;
-        }
-        return $a === $b;
-    }
-
     private function Publish(string $topic, string $payload): void
     {
         $this->SendDebug('Send ' . $topic, $payload, 0);
         // Never retained: EMS-ESP ignores retained commands (they would run again on every reconnect)
         $this->SendDataToParent(json_encode([
-            'DataID'           => self::MQTT_TX,
+            'DataID'           => EMSESPGUID::MQTT_TX,
             'PacketType'       => 3,
             'QualityOfService' => 0,
             'Retain'           => false,
@@ -888,7 +670,7 @@ class EMSESP extends IPSModule
     private function LoadSensorUnits(string $host, string $key): void
     {
         $byName = [];
-        foreach ($this->ReadJson('SensorNames') as $sensorKey => $name) {
+        foreach ($this->SensorNames() as $sensorKey => $name) {
             $byName[EMSESPCatalog::Split($sensorKey)[0] . '|' . $name] = $sensorKey;
         }
         $units = [];
@@ -973,111 +755,7 @@ class EMSESP extends IPSModule
         return [$body === false ? 0 : $code, is_string($body) ? $body : ''];
     }
 
-    // ------------------------------------------------------------ selection and form
-
-    /** Saved selection of all areas: key => ticked. */
-    private function Selection(): array
-    {
-        if ($this->selection !== null) {
-            return $this->selection;
-        }
-        $selection = [];
-        foreach (EMSESPCatalog::AREAS as $area) {
-            $rows = json_decode($this->ReadPropertyString('Values' . $area), true);
-            foreach (is_array($rows) ? $rows : [] as $row) {
-                if (isset($row['Key']) && is_string($row['Key'])) {
-                    $selection[$row['Key']] = (bool) ($row['Show'] ?? false);
-                }
-            }
-        }
-        return $this->selection = $selection;
-    }
-
-    /** Offered keys of an area, in the order EMS-ESP reports them. */
-    private function AreaKeys(string $area): array
-    {
-        return array_values(array_filter($this->Known(), function (string $key) use ($area): bool {
-            return $this->Offered($key) && $this->Area($key) === $area;
-        }));
-    }
-
-    private function Area(string $key): string
-    {
-        [$device, $circuit] = EMSESPCatalog::Split($key);
-        return EMSESPCatalog::Area($device, $circuit);
-    }
-
-    private function SelectionRows(string $area, ?string $mode = null): array
-    {
-        $selection = $this->Selection();
-        $rows = [];
-        foreach ($this->AreaKeys($area) as $key) {
-            $ident = EMSESPCatalog::Ident($key);
-            $id = @$this->GetIDForIdent($ident);
-            switch ($mode) {
-                case 'all':
-                    $show = true;
-                    break;
-                case 'none':
-                    $show = false;
-                    break;
-                case 'basic':
-                    $show = $this->IsBasic($key);
-                    break;
-                default:
-                    $show = $selection[$key] ?? $this->IsBasic($key);
-            }
-            $rows[] = [
-                'Show'    => $show,
-                'Name'    => $id !== false ? IPS_GetName($id) : $this->DisplayName($key),
-                'Value'   => $id !== false ? GetValueFormatted($id) : $this->FormatValue($key, $this->Convert($key, $this->Values()[$key] ?? null)),
-                'Access'  => ($this->Meta()[$key]['w'] ?? false) ? $this->Translate('yes') : '',
-                'Archive' => $this->IsArchived($ident) ? $this->Translate('archived – stays') : '',
-                'Key'     => $key
-            ];
-        }
-        return $rows;
-    }
-
-    /** Buttons "Basic selection", "All", "None" – for one area or all ("*"); takes effect with "Apply changes". */
-    private function SelectValues(string $area, string $mode): void
-    {
-        if (!in_array($mode, ['basic', 'all', 'none'], true)) {
-            return;
-        }
-        foreach ($area === '*' ? EMSESPCatalog::AREAS : [$area] as $target) {
-            if (in_array($target, EMSESPCatalog::AREAS, true) && $this->AreaKeys($target) !== []) {
-                $this->UpdateFormField('Values' . $target, 'values', json_encode($this->SelectionRows($target, $mode), self::JSON_FLAGS));
-            }
-        }
-    }
-
-    /** Line under a list with details of the selected value (List "onSelectionChanged", Symcon 9.1). */
-    private function ShowDetails(string $key): void
-    {
-        if (!in_array($key, $this->Known(), true)) {
-            return;
-        }
-        [$device, $circuit, $name] = EMSESPCatalog::Split($key);
-        $meta = $this->Meta()[$key] ?? null;
-        $parts = [$device . '/' . ($circuit !== '' ? $circuit . '/' : '') . $name];
-        if ($meta !== null) {
-            $type = $meta['type'];
-            if ($meta['enum'] !== []) {
-                $type .= ': ' . implode(', ', $meta['enum']);
-            } elseif ($meta['uom'] !== '') {
-                $type .= ' (' . $meta['uom'] . ')';
-            }
-            $parts[] = $type;
-            if ($meta['w']) {
-                $parts[] = $meta['min'] !== null && $meta['max'] !== null
-                    ? sprintf($this->Translate('changeable %s … %s'), $meta['min'], $meta['max'])
-                    : $this->Translate('changeable');
-            }
-        }
-        $parts[] = sprintf($this->Translate('reported: %s'), json_encode($this->Values()[$key] ?? null, self::JSON_FLAGS));
-        $this->UpdateFormField('Details' . $this->Area($key), 'caption', implode('  ·  ', $parts));
-    }
+    // ------------------------------------------------------------ form
 
     private function FillForm(array $items): array
     {
@@ -1087,11 +765,6 @@ class EMSESP extends IPSModule
                 $item['items'] = $this->FillForm($item['items']);
             }
             switch ($item['name'] ?? '') {
-                case 'Areas':
-                    foreach ($this->AreaPanels() as $panel) {
-                        $result[] = $panel;
-                    }
-                    continue 2;
                 case 'Overview':
                     $item['caption'] = $this->OverviewText();
                     break;
@@ -1109,19 +782,22 @@ class EMSESP extends IPSModule
                 case 'LoadResult':
                     $item['caption'] = $this->ReadAttributeString('LoadResult');
                     break;
-                case 'ValuesInfo':
-                    $item['caption'] = $this->ValuesInfoText();
+                case 'AreasInfo':
+                    $item['caption'] = $this->AreasInfoText();
                     break;
-                case 'AllAreas':
-                    // Buttons for all areas only when there is more than one area
-                    if (count(array_filter(EMSESPCatalog::AREAS, function (string $area): bool {
-                        return $this->AreaKeys($area) !== [];
-                    })) < 2) {
+                case 'Areas':
+                    $item['values'] = $this->AreaRows();
+                    if ($item['values'] === []) {
                         continue 2;
                     }
+                    $item['rowCount'] = count($item['values']);
                     break;
-                case 'ControlPanel':
-                    $item['caption'] = $this->ReadPropertyBoolean('AllowControl') ? $this->Translate('Control – allowed') : $this->Translate('Control – not allowed');
+                case 'OldVariables':
+                    $old = $this->OldVariables();
+                    if ($old === 0) {
+                        continue 2;
+                    }
+                    $item['caption'] = sprintf($this->Translate('%d variables from version 1.0 still lie under the gateway. A newly created area takes over those of its area (same ID, archive stays).'), $old);
                     break;
                 case 'SystemPanel':
                     $item['caption'] = $this->SystemCaption();
@@ -1135,97 +811,38 @@ class EMSESP extends IPSModule
         return $result;
     }
 
-    private function AreaPanels(): array
+    private function AreasInfoText(): string
     {
-        $panels = [];
-        foreach (EMSESPCatalog::AREAS as $area) {
-            $keys = $this->AreaKeys($area);
-            if ($keys === []) {
-                continue;
-            }
-            $created = 0;
-            foreach ($keys as $key) {
-                if (@$this->GetIDForIdent(EMSESPCatalog::Ident($key)) !== false) {
-                    $created++;
-                }
-            }
-            $panels[] = [
-                'type'    => 'ExpansionPanel',
-                'caption' => sprintf($this->Translate('%s – %d of %d values created'), $this->AreaCaption($area), $created, count($keys)),
-                'items'   => [
-                    [
-                        'type'                        => 'List',
-                        'name'                        => 'Values' . $area,
-                        'rowCount'                    => min(max(count($keys), 3), self::LIST_ROWS),
-                        'add'                         => false,
-                        'delete'                      => false,
-                        'loadValuesFromConfiguration' => false,
-                        'onSelectionChanged'          => 'IPS_RequestAction($id, \'Details\', $Values' . $area . '[\'Key\']);',
-                        'columns'                     => [
-                            ['caption' => $this->Translate('Create'), 'name' => 'Show', 'width' => '90px', 'edit' => ['type' => 'CheckBox']],
-                            ['caption' => $this->Translate('Name'), 'name' => 'Name', 'width' => 'auto', 'quickFilter' => true],
-                            ['caption' => $this->Translate('Value'), 'name' => 'Value', 'width' => '200px'],
-                            ['caption' => $this->Translate('Changeable'), 'name' => 'Access', 'width' => '130px'],
-                            ['caption' => $this->Translate('Archive'), 'name' => 'Archive', 'width' => '190px'],
-                            ['caption' => 'Key', 'name' => 'Key', 'visible' => false, 'save' => true]
-                        ],
-                        'values'                      => $this->SelectionRows($area)
-                    ],
-                    ['type' => 'Label', 'name' => 'Details' . $area, 'caption' => $this->Translate('Click a value to see what EMS-ESP reports about it.'), 'italic' => true],
-                    [
-                        'type'  => 'RowLayout',
-                        'items' => [
-                            ['type' => 'Button', 'caption' => $this->Translate('Basic selection'), 'onClick' => 'IPS_RequestAction($id, \'Select\', \'' . $area . '|basic\');'],
-                            ['type' => 'Button', 'caption' => $this->Translate('All'), 'onClick' => 'IPS_RequestAction($id, \'Select\', \'' . $area . '|all\');'],
-                            ['type' => 'Button', 'caption' => $this->Translate('None'), 'onClick' => 'IPS_RequestAction($id, \'Select\', \'' . $area . '|none\');']
-                        ]
-                    ]
-                ]
-            ];
-        }
-        return $panels;
-    }
-
-    private function AreaCaption(string $area): string
-    {
-        if (preg_match('/^Hc(\d)$/', $area, $m)) {
-            return sprintf($this->Translate('Heating circuit %d'), (int) $m[1]);
-        }
-        switch ($area) {
-            case 'Heat':
-                return $this->IsHeatPump() ? $this->Translate('Heat pump') : $this->Translate('Boiler');
-            case 'Dhw':
-                return $this->Translate('Hot water');
-            case 'Solar':
-                return $this->Translate('Solar');
-            case 'Controller':
-                return $this->Translate('Controller');
-            case 'Sensors':
-                return $this->Translate('Sensors of the gateway');
-        }
-        return $this->Translate('Further values');
-    }
-
-    private function ValuesInfoText(): string
-    {
-        // Only without names from the API: then the API key is what is missing. With names, hidden values are
-        // commands or values EMS-ESP marks as not readable – nothing the user could do about them.
-        $hidden = 0;
-        if ($this->Meta() === []) {
-            foreach ($this->Known() as $key) {
-                if (!$this->Offered($key)) {
-                    $hidden++;
-                }
-            }
-        }
         if ($this->Known() === []) {
-            return $this->Translate('The values appear here as soon as EMS-ESP sends data.');
+            return $this->Translate('The areas appear here as soon as EMS-ESP sends data.');
         }
-        $text = $this->Translate('Only a few values are created from the start, so that one sees at once that data arrives. Tick what you need – only areas your system reports are shown.');
-        if ($hidden > 0) {
-            $text .= ' ' . sprintf($this->Translate('%d further values are reported: enter an API key under "Connection" to select them.'), $hidden);
+        $text = $this->Translate('The values are created by the areas (heat pump, hot water, heating circuits …). Create the areas with the "EMS-ESP Konfigurator" below this gateway.');
+        if ($this->Meta() === []) {
+            $text .= ' ' . $this->Translate('Without API key the areas only offer the basic values and the sensors – enter it under "Connection".');
         }
         return $text;
+    }
+
+    private function AreaRows(): array
+    {
+        $instances = $this->AreaInstances();
+        $rows = [];
+        foreach ($this->AreaList() as $entry) {
+            $id = $instances[$entry['Area']] ?? 0;
+            $created = 0;
+            if ($id > 0) {
+                foreach (IPS_GetChildrenIDs($id) as $child) {
+                    $created += IPS_VariableExists($child) ? 1 : 0;
+                }
+            }
+            $rows[] = [
+                'Area'     => $entry['Caption'],
+                'Count'    => $entry['Count'],
+                'Instance' => $id > 0 ? sprintf('%s (%d)', IPS_GetName($id), $id) : $this->Translate('– none yet'),
+                'Created'  => $id > 0 ? (string) $created : ''
+            ];
+        }
+        return $rows;
     }
 
     /** Status line at the top of the form. */
@@ -1348,7 +965,65 @@ class EMSESP extends IPSModule
         return $lines === [] ? $this->Translate('No information from EMS-ESP yet.') : implode("\n", $lines);
     }
 
-    // ------------------------------------------------------------ helpers
+    // ------------------------------------------------------------ data (EMSESPValues) and helpers
+
+    protected function Known(): array
+    {
+        if ($this->known === null) {
+            $known = json_decode($this->ReadAttributeString('Known'), true);
+            $this->known = is_array($known) ? $known : [];
+        }
+        return $this->known;
+    }
+
+    protected function Meta(): array
+    {
+        if ($this->meta === null) {
+            $this->meta = $this->ReadJson('Meta');
+        }
+        return $this->meta;
+    }
+
+    /** Last reported value of every key (lost on a restart; EMS-ESP sends its data topics retained). */
+    protected function Values(): array
+    {
+        if ($this->values === null) {
+            $values = json_decode($this->GetBuffer('Values'), true);
+            $this->values = is_array($values) ? $values : [];
+        }
+        return $this->values;
+    }
+
+    protected function BoolWords(): array
+    {
+        return $this->ReadJson('BoolWords');
+    }
+
+    protected function SensorNames(): array
+    {
+        return $this->ReadJson('SensorNames');
+    }
+
+    protected function SensorUnits(): array
+    {
+        return $this->ReadJson('SensorUnits');
+    }
+
+    /** The gateway checks only what EMS-ESP allows – the approval is given in each area. */
+    protected function ControlAllowed(): bool
+    {
+        return true;
+    }
+
+    protected function IsHeatPump(): bool
+    {
+        foreach ($this->Known() as $key) {
+            if (strncmp($key, 'boiler.hp', 9) === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** Device types EMS-ESP reports (without its own sensors). */
     private function DeviceTypes(): array
@@ -1363,15 +1038,6 @@ class EMSESP extends IPSModule
         return array_keys($devices);
     }
 
-    private function Known(): array
-    {
-        if ($this->known === null) {
-            $known = json_decode($this->ReadAttributeString('Known'), true);
-            $this->known = is_array($known) ? $known : [];
-        }
-        return $this->known;
-    }
-
     /** Remembers keys reported for the first time; returns them. */
     private function AddKnown(array $keys): array
     {
@@ -1384,60 +1050,9 @@ class EMSESP extends IPSModule
         return $new;
     }
 
-    private function Meta(): array
-    {
-        if ($this->meta === null) {
-            $this->meta = $this->ReadJson('Meta');
-        }
-        return $this->meta;
-    }
-
-    /** Last reported value of every key (lost on a restart; EMS-ESP sends its data topics retained). */
-    private function Values(): array
-    {
-        if ($this->values === null) {
-            $values = json_decode($this->GetBuffer('Values'), true);
-            $this->values = is_array($values) ? $values : [];
-        }
-        return $this->values;
-    }
-
-    private function KeyForIdent(string $ident): ?string
-    {
-        foreach ($this->Known() as $key) {
-            if (EMSESPCatalog::Ident($key) === $ident) {
-                return $key;
-            }
-        }
-        return null;
-    }
-
     private function Key(string $device, string $circuit, string $name): string
     {
         return $device . '.' . ($circuit !== '' ? $circuit . '.' : '') . $name;
-    }
-
-    private function FormatValue(string $key, $value): string
-    {
-        if ($value === null) {
-            return '';
-        }
-        $definition = $this->Definition($key);
-        switch ($definition['type']) {
-            case 'boolean':
-                return $value ? $this->Translate('on') : $this->Translate('off');
-            case 'enum':
-                return (string) ($definition['options'][$value] ?? $value);
-            case 'number':
-                $unit = $definition['unit'];
-                return $this->Number((float) $value, EMSESPCatalog::DIGITS[$unit] ?? (floor((float) $value) == $value ? 0 : 1)) . ($unit !== '' ? ' ' . $unit : '');
-        }
-        return (string) $value;
-    }
-
-    private function Number(float $value, int $digits): string
-    {
-        return number_format($value, $digits, $this->Translate('.'), '');
     }
 
     private function ReadJson(string $attribute): array
@@ -1476,7 +1091,6 @@ class EMSESP extends IPSModule
     {
         $this->known = null;
         $this->meta = null;
-        $this->selection = null;
         $this->values = null;
     }
 

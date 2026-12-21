@@ -1,0 +1,35 @@
+{
+    "elements": [],
+    "actions": [
+        {
+            "type": "Label",
+            "caption": "Areas your system reports values for. Select one and click \"Create\" – choose the place in the object tree when creating."
+        },
+        {
+            "type": "Configurator",
+            "name": "Areas",
+            "caption": "Areas",
+            "rowCount": 10,
+            "add": false,
+            "delete": true,
+            "columns": [
+                {
+                    "caption": "Area",
+                    "name": "area",
+                    "width": "auto"
+                },
+                {
+                    "caption": "Values",
+                    "name": "count",
+                    "width": "120px"
+                },
+                {
+                    "caption": "Changeable",
+                    "name": "writable",
+                    "width": "140px"
+                }
+            ],
+            "values": []
+        }
+    ]
+}

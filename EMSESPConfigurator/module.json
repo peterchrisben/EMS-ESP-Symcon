@@ -1,0 +1,18 @@
+{
+    "id": "{4D7C97C8-22CF-4D92-ABD0-64C124D79919}",
+    "name": "EMSESPConfigurator",
+    "type": 4,
+    "vendor": "EMS-ESP",
+    "aliases": [
+        "EMS-ESP Konfigurator"
+    ],
+    "parentRequirements": [
+        "{DB13D127-17EE-4FC9-B17F-B2F0F61509AC}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{D1926CDC-D2E8-4B81-B257-D84F09179716}"
+    ],
+    "prefix": "EMSESPC",
+    "url": "https://github.com/peterchrisben/EMS-ESP-Symcon"
+}

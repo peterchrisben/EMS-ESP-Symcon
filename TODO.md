@@ -16,3 +16,8 @@
 | Offline | EMS-ESP neu starten → Status 202 und Meldung, danach „wieder online“ | Build 1 | offen |
 | Darstellung in der App | Variablen in der Symcon-App ansehen (iOS/Android), nicht nur im Browser | Build 1 | offen |
 | Kessel statt Wärmepumpe | Rückmeldung eines Nutzers mit Gas-Kessel: Brennerleistung, Status-Zeile „heizt“ | später | offen |
+| Update 1.0 → 1.1 | Modul aktualisieren; Instanz „EMS-ESP“ wird Gateway (ggf. Symcon neu starten), Status weiter grün, Variable „Verbindung“ bleibt | Build 5 | offen |
+| Konfigurator | „EMS-ESP Konfigurator“ unter dem Gateway anlegen → Bereiche erscheinen; „Anlegen“ legt Instanz mit Namen an, Ort wählbar, verbunden mit dem richtigen Gateway | Build 5 | offen |
+| Umzug der Variablen | Bereich Wärmepumpe anlegen → bisherige Variablen wandern mit gleicher ID in den Bereich, Meldung „… verschoben“, Archiv bleibt | Build 5 | offen |
+| Schalten im Bereich | Bereich Heizkreis 1, Steuerung freigeben, Betriebsart umschalten → Befehl geht raus, Variable folgt | Build 5 | offen |
+| Bereich verschieben | Bereichs-Instanz in eine Kategorie ziehen → Werte laufen weiter, Schalten geht | Build 5 | offen |

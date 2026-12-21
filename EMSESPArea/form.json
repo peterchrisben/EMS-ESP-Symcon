@@ -1,0 +1,141 @@
+{
+    "elements": [
+        {
+            "type": "Label",
+            "name": "Overview",
+            "caption": ""
+        },
+        {
+            "type": "RowLayout",
+            "valign": "bottom",
+            "items": [
+                {
+                    "type": "Select",
+                    "name": "Area",
+                    "caption": "Area",
+                    "width": "260px",
+                    "options": []
+                },
+                {
+                    "type": "Label",
+                    "caption": "Usually set by the configurator."
+                }
+            ]
+        },
+        {
+            "type": "Label",
+            "name": "ValuesInfo",
+            "caption": ""
+        },
+        {
+            "type": "List",
+            "name": "Values",
+            "caption": "",
+            "rowCount": 3,
+            "add": false,
+            "delete": false,
+            "loadValuesFromConfiguration": false,
+            "onSelectionChanged": "IPS_RequestAction($id, 'Details', $Values['Key']);",
+            "columns": [
+                {
+                    "caption": "Create",
+                    "name": "Show",
+                    "width": "90px",
+                    "edit": {
+                        "type": "CheckBox"
+                    }
+                },
+                {
+                    "caption": "Name",
+                    "name": "Name",
+                    "width": "auto",
+                    "quickFilter": true
+                },
+                {
+                    "caption": "Value",
+                    "name": "Value",
+                    "width": "260px"
+                },
+                {
+                    "caption": "Changeable",
+                    "name": "Access",
+                    "width": "130px"
+                },
+                {
+                    "caption": "Archive",
+                    "name": "Archive",
+                    "width": "190px"
+                },
+                {
+                    "caption": "Key",
+                    "name": "Key",
+                    "visible": false,
+                    "save": true
+                }
+            ],
+            "values": []
+        },
+        {
+            "type": "Label",
+            "name": "Details",
+            "caption": "Click a value to see what EMS-ESP reports about it.",
+            "italic": true
+        },
+        {
+            "type": "RowLayout",
+            "name": "Buttons",
+            "items": [
+                {
+                    "type": "Button",
+                    "caption": "Basic selection",
+                    "onClick": "IPS_RequestAction($id, 'Select', 'basic');"
+                },
+                {
+                    "type": "Button",
+                    "caption": "All",
+                    "onClick": "IPS_RequestAction($id, 'Select', 'all');"
+                },
+                {
+                    "type": "Button",
+                    "caption": "None",
+                    "onClick": "IPS_RequestAction($id, 'Select', 'none');"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "ControlPanel",
+            "caption": "Control",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Without approval all values are only displayed. Values that can be changed are marked in the list (column \"Changeable\")."
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "AllowControl",
+                    "caption": "Allow control (change values from Symcon)",
+                    "items": [
+                        {
+                            "type": "Label",
+                            "caption": "Changes go out via the gateway: at most 10 commands per minute for all areas together. A change counts as done when EMS-ESP reports the new value – otherwise a warning appears in the messages."
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "actions": [],
+    "status": [
+        {
+            "code": 104,
+            "icon": "inactive",
+            "caption": "Select the area"
+        },
+        {
+            "code": 201,
+            "icon": "error",
+            "caption": "No connection to the EMS-ESP gateway"
+        }
+    ]
+}

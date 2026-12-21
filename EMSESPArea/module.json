@@ -1,0 +1,18 @@
+{
+    "id": "{EDF8C266-A6E2-4144-94D2-E099CAABADF3}",
+    "name": "EMSESPArea",
+    "type": 3,
+    "vendor": "EMS-ESP",
+    "aliases": [
+        "EMS-ESP Bereich"
+    ],
+    "parentRequirements": [
+        "{DB13D127-17EE-4FC9-B17F-B2F0F61509AC}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{D1926CDC-D2E8-4B81-B257-D84F09179716}"
+    ],
+    "prefix": "EMSESPA",
+    "url": "https://github.com/peterchrisben/EMS-ESP-Symcon"
+}
