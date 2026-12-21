@@ -13,7 +13,7 @@ require __DIR__ . '/SymconStubs.php';
 $root = dirname(__DIR__);
 Stub::$echoDebug = in_array('-v', $argv, true);
 $german = [];
-foreach (['EMSESP', 'EMSESPArea', 'EMSESPConfigurator'] as $module) {
+foreach (['EMSESPGateway', 'EMSESPArea', 'EMSESPConfigurator'] as $module) {
     Stub::LoadLocale("$root/$module");
     $german += Stub::$translations;
     Stub::LoadModule("$root/$module");
@@ -21,7 +21,7 @@ foreach (['EMSESP', 'EMSESPArea', 'EMSESPConfigurator'] as $module) {
 Stub::$translations = $german;
 
 /** Test variant: the API answers come from tests/data instead of the network. */
-class EMSESPTest extends EMSESP
+class EMSESPTest extends EMSESPGateway
 {
     public static array $api = [];      // path => [code, body]
     public static array $requests = [];
@@ -215,7 +215,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 5)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 6)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 $cfg = Stub::CreateInstance('EMSESPConfigurator', [], 0, $gw);
 check('Konfigurator ohne Daten: Hinweis', str_contains(form($cfg)['actions'][0]['caption'], 'noch keine Daten'), form($cfg)['actions'][0]['caption']);

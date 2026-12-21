@@ -1,0 +1,21 @@
+{
+    "id": "{6E9E382F-A3D1-48B2-8D47-C673ED92BE9B}",
+    "name": "EMSESP Gateway",
+    "type": 2,
+    "vendor": "EMS-ESP",
+    "aliases": [
+        "EMS-ESP Gateway"
+    ],
+    "parentRequirements": [
+        "{043EA491-0325-4ADD-8FC2-A30C8EEB4D3F}"
+    ],
+    "childRequirements": [
+        "{D1926CDC-D2E8-4B81-B257-D84F09179716}"
+    ],
+    "implemented": [
+        "{7F7632D9-FA40-4F38-8DEA-C83CD4325A32}",
+        "{DB13D127-17EE-4FC9-B17F-B2F0F61509AC}"
+    ],
+    "prefix": "EMSESP",
+    "url": "https://github.com/peterchrisben/EMS-ESP-Symcon"
+}

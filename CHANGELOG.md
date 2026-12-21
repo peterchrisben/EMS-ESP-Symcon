@@ -2,6 +2,11 @@
 
 ## Version 1.1
 
+### Build 6 (21.12.2026)
+
+#### Geändert
+- Lesbare Modulnamen in der Spalte „Typ“ des Objektbaums: „EMSESP Gateway“, „EMSESP Area“, „EMSESP Configurator“ (vorher „EMSESP“, „EMSESPArea“, „EMSESPConfigurator“). Der Modulordner des Gateways heißt jetzt `EMSESPGateway`; GUIDs und Befehle (`EMSESP_…`) bleiben, bestehende Instanzen laufen weiter.
+
 ### Build 5 (21.12.2026)
 
 #### Neu

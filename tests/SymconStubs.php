@@ -67,7 +67,7 @@ final class Stub
     {
         $info = json_decode(file_get_contents($dir . '/module.json'), true, 512, JSON_THROW_ON_ERROR);
         require_once $dir . '/module.php';
-        $class = $info['name'];
+        $class = str_replace(' ', '', $info['name']); // Symcon: class name = module name without spaces
         self::$moduleGuids[$class] = $info['id'];
         $prefix = $info['prefix'];
         foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $m) {
