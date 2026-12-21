@@ -215,7 +215,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 9)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 10)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -676,6 +676,42 @@ check('Neuer Tag: Erledigt-Meldung', logs('[NOTIFY] Kompressor: neuer Tag, die S
 check('Neuer Tag: Arbeitszahl heute „–“', val($heat, 'calc_cop_day') === 0.0);
 receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 24]);
 check('Erledigt nur einmal', logs('neuer Tag') === 1);
+
+// Push messages: targets in the gateway, switch and own text at the warning (Build 10)
+$visu = Stub::NewID();
+Stub::$objects[$visu] = ['type' => 'instance', 'parent' => 0, 'name' => 'ERICHips (Kachel)', 'class' => 'Visualization', 'module' => '{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}', 'status' => 102];
+$wf = Stub::NewID();
+Stub::$objects[$wf] = ['type' => 'instance', 'parent' => 0, 'name' => 'ERICHips', 'class' => 'WebFront', 'module' => '{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}', 'status' => 102];
+$f = form($gw);
+check('Gateway: Abschnitt Benachrichtigungen', item($f, 'PushVisu1') !== null && item($f, 'PushVisu2') !== null && item($f, 'PushResult') !== null);
+check('Bereich: Hinweis ohne Ziel', item(form($heat), 'PushTargetInfo')['caption'] === 'Im Gateway ist noch keine Visualisierung eingestellt („Benachrichtigungen“).', item(form($heat), 'PushTargetInfo')['caption']);
+check('Push-Schalter ab Werk aus, Standardtext', IPS_GetProperty($heat, 'StartsPush') === false && IPS_GetProperty($heat, 'StartsPushTitle') === 'Wärmepumpe taktet');
+Stub::$instances[$gw]->RequestAction('PushTest', json_encode([0, 0]));
+check('Test-Push ohne Ziel: Hinweis', str_contains(Stub::$instances[$gw]->__formFields()['PushResult']['caption'] ?? '', 'keine Visualisierung'));
+Stub::$instances[$gw]->RequestAction('PushTest', json_encode([$visu, $wf]));
+check('Test-Push an beide (Feldwerte vor dem Übernehmen)', count(Stub::$pushes) === 2 && Stub::$pushes[0][0] === 'visu' && Stub::$pushes[1][0] === 'webfront', json_encode(Stub::$pushes));
+check('Ergebniszeile', str_starts_with(Stub::$instances[$gw]->__formFields()['PushResult']['caption'], 'Test gesendet an ERICHips (Kachel), ERICHips – '));
+IPS_SetProperty($gw, 'PushVisu1', $visu);
+IPS_ApplyChanges($gw);
+check('Ziel als Referenz angemeldet', in_array($visu, Stub::$instances[$gw]->__references(), true));
+check('Bereich nennt das Ziel', item(form($heat), 'PushTargetInfo')['caption'] === 'Ziel einstellen im Gateway unter „Benachrichtigungen“ – zurzeit: ERICHips (Kachel).', item(form($heat), 'PushTargetInfo')['caption']);
+check('Dialog mit Titel und Text', findItem(item(form($heat), 'StatsPanel')['items'], 'StartsPushText') !== null || str_contains(json_encode(item(form($heat), 'StatsPanel')), '"StartsPushText"'));
+Stub::$pushes = [];
+Stub::$instances[$heat]->RequestAction('PushPreview', json_encode(['Takt!', '{Starts} Starts, Schwelle {Schwelle}, {Laufzeit}, AZ {Arbeitszahl}']));
+check('Vorschau mit Platzhaltern', (Stub::$instances[$heat]->__formFields()['PushPreview']['caption'] ?? '') === 'Vorschau: Takt! – 1 Starts, Schwelle 5, –, AZ –', Stub::$instances[$heat]->__formFields()['PushPreview']['caption'] ?? '');
+Stub::$instances[$heat]->RequestAction('PushDefault', '');
+check('Standardtext zurück', (Stub::$instances[$heat]->__formFields()['StartsPushText']['value'] ?? '') === 'Heute schon {Starts} Kompressorstarts (Warnung ab {Schwelle}), im Schnitt {Laufzeit} je Start.');
+Stub::$instances[$heat]->RequestAction('PushTest', json_encode(['Test Takt', 'Heute {Starts}']));
+check('Test aus dem Dialog über das Gateway', Stub::$pushes === [['visu', $visu, 'Test Takt', 'Heute 1']], json_encode(Stub::$pushes));
+check('Test-Ergebnis im Dialog', str_starts_with(Stub::$instances[$heat]->__formFields()['PushTestResult']['caption'] ?? '', 'Test gesendet an ERICHips (Kachel)'));
+Stub::$pushes = [];
+IPS_SetProperty($heat, 'StartsPush', true);
+IPS_SetProperty($heat, 'StartsPushTitle', '');
+IPS_ApplyChanges($heat);
+receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 30]);
+check('Warnung als Push (leerer Titel → Standard)', Stub::$pushes === [['visu', $visu, 'Wärmepumpe taktet', 'Heute schon 7 Kompressorstarts (Warnung ab 5), im Schnitt – je Start.']], json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
+receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 31]);
+check('Push nur einmal am Tag', count(Stub::$pushes) === 1);
 
 // Switch off: the rows and (not archived) variables go
 setProp($heat, 'EvalCop', false);

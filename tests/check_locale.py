@@ -28,6 +28,10 @@ def unescape(s):
 
 def php_texts(php):
     texts = set(unescape(m) for m in re.findall(r"->Translate\(" + STR + r"\)", php))
+    for name in re.findall(r"->Translate\(self::([A-Z_]+)\)", php):
+        m = re.search(r"const " + name + r"\s*=\s*" + STR + ";", php)
+        if m:
+            texts.add(unescape(m.group(1)))
     for m in re.finditer(r"BoolDisplay\(" + STR + r",\s*" + STR + r"\)", php):
         texts.update(unescape(x) for x in m.groups())
     return texts

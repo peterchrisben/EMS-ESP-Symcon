@@ -26,3 +26,8 @@
 | Tageswechsel | Am nächsten Morgen: „heute“-Werte neu ab Mitternacht, „Monat“/„Jahr“ laufen weiter | Build 9 | offen |
 | Warnung Takt | Schwelle unter die heutigen Starts setzen → eine Warnung; am nächsten Tag Erledigt-Meldung | Build 9 | offen |
 | Monats-/Jahreswechsel | 1.1.2027: „Monat“ und „Jahr“ beginnen neu | 01.01.2027 | offen |
+| Test-Push | Gateway → Benachrichtigungen: Kachel-Visu wählen, „Test-Push senden“ → Nachricht auf dem Handy, Ergebniszeile | Build 10 | offen |
+| WebFront als Ziel | WebFront wählen, Test-Push → kommt an | Build 10 | offen |
+| Dialog speichert | Bereich Wärmepumpe → „Text bearbeiten …“, Titel ändern, Dialog schließen, „Änderungen übernehmen“, Formular neu öffnen → geänderter Titel steht noch drin | Build 10 | offen |
+| Vorschau | Im Dialog tippen → Vorschau folgt | Build 10 | offen |
+| Takt-Push | Schwelle unter die heutigen Starts, Push an → genau eine Nachricht mit ersetzten Platzhaltern | Build 10 | offen |

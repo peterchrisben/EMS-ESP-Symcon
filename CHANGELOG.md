@@ -2,6 +2,12 @@
 
 ## Version 1.1
 
+### Build 10 (21.12.2026)
+
+#### Neu
+- Push-Nachrichten: Im Gateway unter „Benachrichtigungen“ bis zu zwei Visualisierungen (Kachel-Visualisierung oder WebFront) als Ziel, mit „Test-Push senden“. Die Ziele werden als Referenz angemeldet.
+- Takt-Warnung auch als Push-Nachricht (Schalter im Bereich Wärmepumpe, ab Werk aus). „Text bearbeiten …“ öffnet einen Dialog mit Titel und Text (vorbelegt), Platzhaltern {Starts}, {Schwelle}, {Laufzeit}, {Arbeitszahl}, Vorschau, „Standardtext“ und „Test senden“. Die Erledigt-Meldung am nächsten Tag bleibt im Meldungsfenster.
+
 ### Build 9 (21.12.2026)
 
 #### Neu

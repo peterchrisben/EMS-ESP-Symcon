@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 9)
+**Aktuelle Version:** 1.1 (Build 10)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -97,9 +97,13 @@ Im Bereich „Wärmepumpe“ einer Wärmepumpe gibt es den Abschnitt „Auswertu
 
 - **Rechnung:** Arbeitszahl = abgegebene Wärme ÷ aufgenommener Strom im Zeitraum. Das Modul nimmt die Zähler mit zwei Nachkommastellen („Gesamtenergie“, „Gesamtmessung“, „Energie Heizen“, „Messung Heizen“, Warmwasser „Energie“/„Messung“, jeweils mit Messung E-Heizer), sonst die ganzen kWh („gesamte Energieabgabe“, „Gesamtenergieverbrauch“ …). „heute“ ab Mitternacht, „Monat“ ab dem 1., „Jahr“ ab 1. Januar, „gesamt“ seit Inbetriebnahme. Unter 0,2 kWh Strom im Zeitraum zeigt die Arbeitszahl „–“.
 - **Zählbeginn:** Die Zähler des EMS-ESP laufen seit Inbetriebnahme, die Stände am Anfang von Tag, Monat und Jahr kennt das Modul aber erst ab dem Einrichten. „heute“, „Monat“ und „Jahr“ zählen deshalb ab dann, nicht rückwirkend – nur „gesamt“ stimmt sofort. Die Stände werden immer mitgeführt, auch für ausgeschaltete Gruppen.
-- **Takt:** Starts aus „Gesamtkompressorstarts“, Laufzeit je Start = Kompressorlaufzeit heute ÷ Starts heute. „Warnung ab Starts pro Tag“ (ab Werk 0 = aus): darüber einmal am Tag eine Warnung in den Meldungen, am nächsten Tag die Erledigt-Meldung.
+- **Takt:** Starts aus „Gesamtkompressorstarts“, Laufzeit je Start = Kompressorlaufzeit heute ÷ Starts heute. „Warnung ab Starts pro Tag“ (ab Werk 0 = aus): darüber einmal am Tag eine Warnung in den Meldungen, am nächsten Tag die Erledigt-Meldung. Mit „Warnung auch als Push-Nachricht senden“ kommt die Warnung zusätzlich aufs Handy (Ziele siehe „Push-Nachrichten“). „Text bearbeiten …“ öffnet Titel und Text der Nachricht, mit den Platzhaltern {Starts}, {Schwelle}, {Laufzeit} und {Arbeitszahl}, Vorschau, „Standardtext“ und „Test senden“. Ein leeres Feld nimmt den Standardtext.
 - **Archiv:** Die Werte „heute“, „Monat“ und „Jahr“ fangen am Periodenbeginn wieder bei 0 an – als Standard archivieren, nicht als Zähler. Für eigene Tages- und Monatsgrafiken die Zähler (z. B. „Gesamtenergie“ und „Gesamtmessung“) anlegen und als Zähler archivieren.
 - Schalter, deren Zähler die Anlage nicht meldet, sind gesperrt („meldet die Anlage nicht“).
+
+### Push-Nachrichten
+
+Die Ziele stellt man einmal im Gateway unter „Benachrichtigungen“ ein: bis zu zwei Visualisierungen (Kachel-Visualisierung oder WebFront), „Test-Push senden“ prüft sie. Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen (zurzeit: Takt-Warnung im Bereich Wärmepumpe). Symcon schickt eine Push-Nachricht an alle Geräte, die in der Visualisierung „Empfange Nachrichten“ angehakt haben – ein einzelnes Gerät lässt sich nicht wählen. Titel werden nach 32, Texte nach 256 Zeichen abgeschnitten.
 
 ## 5. Steuern
 

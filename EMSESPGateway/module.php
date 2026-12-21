@@ -33,6 +33,9 @@ class EMSESPGateway extends IPSModule
     private const HTTP_TIMEOUT = 15;
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
     private const LOAD_VERSION = 2;          // raise when LoadNames() fetches more – names are then loaded again after the update
+    private const WEBFRONT = '{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}';
+    private const PUSH_TITLE_MAX = 32;       // longer titles and texts are cut by Symcon (VISU_PostNotification)
+    private const PUSH_TEXT_MAX = 256;
 
     /** Values read once per call (they do not change during a call). */
     private ?array $known = null;
@@ -48,6 +51,8 @@ class EMSESPGateway extends IPSModule
         $this->RegisterPropertyString('Host', '');
         $this->RegisterPropertyString('ApiKey', '');
         $this->RegisterPropertyBoolean('TimeText', false);   // operating times also as text in the areas
+        $this->RegisterPropertyInteger('PushVisu1', 0);       // targets of push messages (tile visualization or WebFront)
+        $this->RegisterPropertyInteger('PushVisu2', 0);
         // Up to version 1.0 the values were selected here. Kept, so that the areas can take over the selection.
         $this->RegisterPropertyBoolean('AllowControl', false);
         foreach (EMSESPCatalog::AREAS as $area) {
@@ -75,6 +80,8 @@ class EMSESPGateway extends IPSModule
         parent::ApplyChanges();
         $this->ResetCache();
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
+
+        $this->SyncReferences();
 
         $base = $this->BaseTopic();
         $this->SetReceiveDataFilter($base === '' ? '.*"Topic":"-nothing-".*' : '.*' . preg_quote($base, '/') . '.*');
@@ -119,6 +126,9 @@ class EMSESPGateway extends IPSModule
             case 'Load':
                 $this->SetTimerInterval('Load', 0);
                 $this->LoadNames();
+                return;
+            case 'PushTest':
+                $this->PushTest((string) $Value);
                 return;
         }
         throw new Exception('Invalid ident: ' . $Ident);
@@ -194,6 +204,8 @@ class EMSESPGateway extends IPSModule
                 return json_encode(['ok' => true]);
             case 'Adopt':
                 return json_encode($this->Adopt((string) ($data['Area'] ?? ''), (int) ($data['Target'] ?? 0)), self::JSON_FLAGS);
+            case 'Push':
+                return json_encode($this->SendPush((string) ($data['Title'] ?? ''), (string) ($data['Text'] ?? '')), self::JSON_FLAGS);
         }
         return '';
     }
@@ -474,8 +486,92 @@ class EMSESPGateway extends IPSModule
             'Connected'   => $this->GetStatus() === 102 && (int) $this->GetBuffer('LastMessage') > 0,
             'Gateway'     => IPS_GetName($this->InstanceID),
             'TimeText'    => $this->ReadPropertyBoolean('TimeText'),
-            'Stats'       => $area === 'Heat' && $this->IsHeatPump() ? $this->StatsData() : null
+            'Stats'       => $area === 'Heat' && $this->IsHeatPump() ? $this->StatsData() : null,
+            'PushTargets' => array_map('IPS_GetName', $this->PushTargets())
         ];
+    }
+
+    // ------------------------------------------------------------ push messages
+
+    /** Selected visualizations that exist. */
+    private function PushTargets(?array $ids = null): array
+    {
+        $ids = $ids ?? [$this->ReadPropertyInteger('PushVisu1'), $this->ReadPropertyInteger('PushVisu2')];
+        return array_values(array_unique(array_filter($ids, static function ($id): bool {
+            return is_int($id) && $id >= 10000 && IPS_InstanceExists($id);
+        })));
+    }
+
+    /**
+     * Sends a push message to the visualizations set here (for every area). Symcon sends it to all devices of a
+     * visualization that have "Receive notifications" ticked – a single device cannot be chosen.
+     * Returns the names it went to and the errors.
+     */
+    private function SendPush(string $title, string $text, ?array $targets = null): array
+    {
+        $title = mb_substr(trim($title), 0, self::PUSH_TITLE_MAX);
+        $text = mb_substr(trim($text), 0, self::PUSH_TEXT_MAX);
+        $result = ['sent' => [], 'errors' => []];
+        $targets = $this->PushTargets($targets);
+        if ($targets === []) {
+            $result['errors'][] = $this->Translate('No visualization is set in the gateway (section "Notifications").');
+            return $result;
+        }
+        foreach ($targets as $id) {
+            $name = IPS_GetName($id);
+            try {
+                $module = IPS_GetInstance($id)['ModuleInfo'];
+                if ($module['ModuleID'] === self::WEBFRONT || stripos((string) $module['ModuleName'], 'WebFront') !== false) {
+                    $ok = WFC_PushNotification($id, $title, $text, '', 0);
+                } else {
+                    $ok = VISU_PostNotification($id, $title, $text, 'Info', 0);
+                }
+            } catch (Throwable $e) {
+                $ok = false;
+                $this->SendDebug('Push ' . $name, $e->getMessage(), 0);
+            }
+            if ($ok === false) {
+                $result['errors'][] = sprintf($this->Translate('Push to "%s" failed.'), $name);
+            } else {
+                $result['sent'][] = $name;
+            }
+        }
+        return $result;
+    }
+
+    /** Button "Send test push" – with the visualizations as they are in the form (also before "Apply changes"). */
+    private function PushTest(string $selection): void
+    {
+        $ids = json_decode($selection, true);
+        $result = $this->SendPush('EMS-ESP Test', $this->Translate('Test message of the EMS-ESP gateway – push messages arrive.'), is_array($ids) ? array_map('intval', $ids) : null);
+        $this->UpdateFormField('PushResult', 'caption', $this->PushResultText($result));
+    }
+
+    private function PushResultText(array $result): string
+    {
+        $parts = [];
+        if ($result['sent'] !== []) {
+            $parts[] = sprintf($this->Translate('Test sent to %s – %s'), implode(', ', $result['sent']), date('H:i'));
+        }
+        return implode(' · ', array_merge($parts, $result['errors']));
+    }
+
+    /** The visualizations are objects outside this instance: register them, so that Symcon warns before deleting them. */
+    private function SyncReferences(): void
+    {
+        $wanted = array_filter([$this->ReadPropertyInteger('PushVisu1'), $this->ReadPropertyInteger('PushVisu2')], static function (int $id): bool {
+            return $id >= 10000;
+        });
+        foreach ($this->GetReferenceList() as $id) {
+            if (!in_array($id, $wanted, true)) {
+                $this->UnregisterReference($id);
+            }
+        }
+        foreach ($wanted as $id) {
+            if (!in_array($id, $this->GetReferenceList(), true)) {
+                $this->RegisterReference($id);
+            }
+        }
     }
 
     /**

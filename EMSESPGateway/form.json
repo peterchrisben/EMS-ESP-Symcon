@@ -98,6 +98,50 @@
                     "caption": ""
                 }
             ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "NotifyPanel",
+            "caption": "Notifications",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Where push messages of the module go. Which messages are sent as push is set where they arise (e.g. area heat pump → Evaluation)."
+                },
+                {
+                    "type": "RowLayout",
+                    "valign": "bottom",
+                    "items": [
+                        {
+                            "type": "SelectInstance",
+                            "name": "PushVisu1",
+                            "caption": "Visualization",
+                            "width": "320px"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "Send test push",
+                            "onClick": "IPS_RequestAction($id, 'PushTest', json_encode([$PushVisu1, $PushVisu2]));"
+                        }
+                    ]
+                },
+                {
+                    "type": "SelectInstance",
+                    "name": "PushVisu2",
+                    "caption": "Further visualization (optional)",
+                    "width": "320px"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Push goes to all devices that have \"Receive notifications\" ticked in the visualization.",
+                    "italic": true
+                },
+                {
+                    "type": "Label",
+                    "name": "PushResult",
+                    "caption": ""
+                }
+            ]
         }
     ],
     "actions": [

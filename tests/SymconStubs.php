@@ -50,6 +50,7 @@ final class Stub
     public static array $missingTranslations = [];
     public static bool $parentActive = true;
     public static array $archived = [];         // variable id => true
+    public static array $pushes = [];           // sent push messages [kind, instance, title, text]
     public static array $moduleGuids = [];      // class => module GUID (from module.json)
     public static array $autoConnect = [];      // module GUID => instance IPS_CreateInstance connects to (like ConnectParent)
 
@@ -151,6 +152,9 @@ final class Stub
     /** Module GUID of an instance (subclasses of test variants count as their module). */
     public static function ModuleOf(int $id): string
     {
+        if (isset(self::$objects[$id]['module'])) {
+            return self::$objects[$id]['module']; // foreign instance (e.g. a visualization)
+        }
         for ($class = self::$objects[$id]['class'] ?? ''; $class !== false && $class !== ''; $class = get_parent_class($class)) {
             if (isset(self::$moduleGuids[$class])) {
                 return self::$moduleGuids[$class];
@@ -225,6 +229,9 @@ function IPS_GetObjectIDByIdent(string $ident, int $parent)
 function AC_GetLoggingStatus(int $archive, int $id): bool { return Stub::$archived[$id] ?? false; }
 function IPS_ObjectExists(int $id): bool { return isset(Stub::$objects[$id]); }
 function IPS_VariableExists(int $id): bool { return (Stub::$objects[$id]['type'] ?? '') === 'variable'; }
+/** Push messages of visualizations (tile visualization and WebFront): recorded in Stub::$pushes. */
+function VISU_PostNotification(int $id, string $title, string $text, string $icon, int $target): bool { Stub::$pushes[] = ['visu', $id, $title, $text]; return true; }
+function WFC_PushNotification(int $id, string $title, string $text, string $sound, int $target): bool { Stub::$pushes[] = ['webfront', $id, $title, $text]; return true; }
 function IPS_InstanceExists(int $id): bool { return (Stub::$objects[$id]['type'] ?? '') === 'instance'; }
 function IPS_GetName(int $id): string { return Stub::$objects[$id]['name'] ?? ''; }
 function IPS_SetName(int $id, string $name): bool { Stub::$objects[$id]['name'] = $name; return true; }
@@ -333,6 +340,7 @@ class IPSModule
     public function __setAttr(string $n, $v): void { $this->attrs[$n] = $v; }
     public function __getAttr(string $n) { return $this->attrs[$n] ?? null; }
     public function __formFields(): array { return $this->formFields; }
+    public function __references(): array { return array_keys($this->references); }
 
     // Properties / Attribute
     protected function RegisterPropertyString($n, $d) { $this->props[$n] ??= (string) $d; }

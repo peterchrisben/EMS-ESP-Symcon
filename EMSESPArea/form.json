@@ -71,6 +71,91 @@
                     ]
                 },
                 {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "CheckBox",
+                            "name": "StartsPush",
+                            "caption": "Also send the warning as push message"
+                        },
+                        {
+                            "type": "PopupButton",
+                            "caption": "Edit text …",
+                            "popup": {
+                                "caption": "Push message for the cycling warning",
+                                "items": [
+                                    {
+                                        "type": "RowLayout",
+                                        "valign": "bottom",
+                                        "items": [
+                                            {
+                                                "type": "ValidationTextBox",
+                                                "name": "StartsPushTitle",
+                                                "caption": "Title",
+                                                "width": "420px",
+                                                "onChange": "IPS_RequestAction($id, 'PushPreview', json_encode([$StartsPushTitle, $StartsPushText]));"
+                                            },
+                                            {
+                                                "type": "Label",
+                                                "caption": "at most 32 characters",
+                                                "italic": true
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "ValidationTextBox",
+                                        "name": "StartsPushText",
+                                        "caption": "Text",
+                                        "width": "820px",
+                                        "onChange": "IPS_RequestAction($id, 'PushPreview', json_encode([$StartsPushTitle, $StartsPushText]));"
+                                    },
+                                    {
+                                        "type": "Label",
+                                        "caption": "Placeholders: {Starts} = starts today, {Schwelle} = warning threshold, {Laufzeit} = running time per start (e.g. \"12 min\"), {Arbeitszahl} = performance factor today. At most 256 characters.",
+                                        "italic": true
+                                    },
+                                    {
+                                        "type": "Label",
+                                        "name": "PushPreview",
+                                        "caption": ""
+                                    },
+                                    {
+                                        "type": "RowLayout",
+                                        "items": [
+                                            {
+                                                "type": "Button",
+                                                "caption": "Default text",
+                                                "onClick": "IPS_RequestAction($id, 'PushDefault', '');"
+                                            },
+                                            {
+                                                "type": "Button",
+                                                "caption": "Send test",
+                                                "onClick": "IPS_RequestAction($id, 'PushTest', json_encode([$StartsPushTitle, $StartsPushText]));"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "Label",
+                                        "name": "PushTestResult",
+                                        "caption": ""
+                                    },
+                                    {
+                                        "type": "Label",
+                                        "caption": "Takes effect after \"Apply changes\".",
+                                        "italic": true
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "name": "PushTargetInfo",
+                    "caption": "",
+                    "italic": true
+                },
+                {
                     "type": "Label",
                     "caption": "How it is calculated",
                     "bold": true
