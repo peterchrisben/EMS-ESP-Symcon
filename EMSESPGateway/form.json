@@ -85,9 +85,28 @@
             "caption": ""
         },
         {
+            "type": "RowLayout",
+            "name": "ConfiguratorRow",
+            "items": [
+                {
+                    "type": "Button",
+                    "name": "CreateConfigurator",
+                    "caption": "Create configurator",
+                    "confirm": "Create the instance \"EMS-ESP Konfigurator\" at this gateway? Symcon puts it under \"Konfigurator Instanzen\".",
+                    "onClick": "EMSESP_CreateConfigurator($id);"
+                },
+                {
+                    "type": "OpenObjectButton",
+                    "name": "OpenConfigurator",
+                    "caption": "Open configurator",
+                    "objectID": 0
+                }
+            ]
+        },
+        {
             "type": "List",
             "name": "Areas",
-            "caption": "",
+            "caption": "Overview of the areas",
             "rowCount": 3,
             "add": false,
             "delete": false,

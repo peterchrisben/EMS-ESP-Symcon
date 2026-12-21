@@ -52,29 +52,33 @@ class EMSESPArea extends IPSModule
         $this->data = null;
         $this->selection = null;
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
+        // Created by the configurator, the instance is often connected to the gateway only after ApplyChanges:
+        // react to connecting and to the gateway becoming active, not only to "Apply changes"
+        $this->RegisterMessage($this->InstanceID, FM_CONNECT);
+        $this->RegisterMessage($this->InstanceID, FM_DISCONNECT);
+        $this->WatchGateway();
 
         $area = $this->AreaName();
         $this->SetReceiveDataFilter($area === '' ? '.*"Area":"-none-".*' : '.*"Area":"(' . $area . '|\*)".*');
         if (IPS_GetKernelRunlevel() !== KR_READY) {
             return;
         }
-        if ($area === '') {
-            $this->SetStatusIfChanged(104);
-            return;
-        }
-        if (!$this->Refresh()) {
-            $this->SetStatusIfChanged(self::STATUS_NO_GATEWAY);
-            return;
-        }
-        $this->AdoptOnce();
-        $this->MaintainValues();
-        $this->SetStatusIfChanged(102);
+        $this->Activate();
     }
 
     public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
     {
-        if ($Message === IPS_KERNELSTARTED) {
-            $this->ApplyChanges();
+        switch ($Message) {
+            case IPS_KERNELSTARTED:
+            case FM_CONNECT:
+            case FM_DISCONNECT:
+                $this->ApplyChanges();
+                break;
+            case IM_CHANGESTATUS:
+                if ($SenderID === (int) $this->GetBuffer('Gateway') && (int) ($Data[0] ?? 0) === 102) {
+                    $this->Activate();
+                }
+                break;
         }
     }
 
@@ -88,14 +92,14 @@ class EMSESPArea extends IPSModule
         }
         switch ($data['Event'] ?? '') {
             case 'refresh':
-                if ($this->Refresh()) {
-                    $this->AdoptOnce();
-                    $this->MaintainValues();
-                    $this->SetStatusIfChanged(102);
-                }
+                $this->Activate();
                 break;
             case 'values':
                 if (!is_array($data['Values'] ?? null)) {
+                    break;
+                }
+                if ($this->GetStatus() !== 102) {
+                    $this->Activate(); // values arrive, but the area was not ready yet: fetch everything
                     break;
                 }
                 $this->MergeValues($data['Values']);
@@ -135,6 +139,39 @@ class EMSESPArea extends IPSModule
     }
 
     // ------------------------------------------------------------ data of the gateway
+
+    /** Fetches the data of the gateway, takes over old variables once, creates the variables and sets the status. */
+    private function Activate(): void
+    {
+        if ($this->AreaName() === '') {
+            $this->SetStatusIfChanged(104);
+            return;
+        }
+        if (!$this->Refresh()) {
+            $this->SetStatusIfChanged(self::STATUS_NO_GATEWAY);
+            return;
+        }
+        $this->AdoptOnce();
+        $this->MaintainValues();
+        $this->SetStatusIfChanged(102);
+    }
+
+    /** Status changes of the connected gateway (it becomes active after a restart or a new connection). */
+    private function WatchGateway(): void
+    {
+        $before = (int) $this->GetBuffer('Gateway');
+        $now = IPS_GetInstance($this->InstanceID)['ConnectionID'];
+        if ($before === $now) {
+            return;
+        }
+        if ($before > 0) {
+            $this->UnregisterMessage($before, IM_CHANGESTATUS);
+        }
+        if ($now > 0) {
+            $this->RegisterMessage($now, IM_CHANGESTATUS);
+        }
+        $this->SetBuffer('Gateway', (string) $now);
+    }
 
     /** Fetches keys, names, lists and values of this area from the gateway. */
     private function Refresh(): bool

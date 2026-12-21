@@ -215,9 +215,12 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 6)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 7)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
+check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
+check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
 $cfg = Stub::CreateInstance('EMSESPConfigurator', [], 0, $gw);
+check('Mit Konfigurator: Öffnen statt Anlegen', item(form($gw), 'CreateConfigurator')['visible'] === false && item(form($gw), 'OpenConfigurator')['objectID'] === $cfg);
 check('Konfigurator ohne Daten: Hinweis', str_contains(form($cfg)['actions'][0]['caption'], 'noch keine Daten'), form($cfg)['actions'][0]['caption']);
 
 // ------------------------------------------------------------------ 2. Stefan's messages arrive (without API key)
@@ -531,7 +534,35 @@ check('Warmwasser-Bereich übernimmt den Rest', (function () use ($old, $oldIds)
     return Stub::$objects[$oldIds['boiler_dhw_curtemp']]['parent'] === $od && item(form($old), 'OldVariables') === null;
 })());
 
-// ------------------------------------------------------------------ 14. translations
+// ------------------------------------------------------------------ 14. configurator from the gateway (button)
+$g2 = Stub::CreateInstance('EMSESPTest');
+stefan($g2);
+Stub::$autoConnect['{4D7C97C8-22CF-4D92-ABD0-64C124D79919}'] = $gw; // Symcon could pick another gateway
+Stub::$log = [];
+$c2 = EMSESP_CreateConfigurator($g2);
+check('Konfigurator angelegt und mit diesem Gateway verbunden', IPS_GetInstance($c2)['ConnectionID'] === $g2, (string) IPS_GetInstance($c2)['ConnectionID']);
+check('Konfigurator heißt „EMS-ESP Konfigurator“', IPS_GetName($c2) === 'EMS-ESP Konfigurator');
+check('Anlegen gemeldet', logs('Konfigurator angelegt') === 1);
+check('Kein zweiter Konfigurator', EMSESP_CreateConfigurator($g2) === $c2);
+check('Formular: Öffnen-Knopf', item(form($g2), 'OpenConfigurator')['objectID'] === $c2 && item(form($g2), 'CreateConfigurator')['visible'] === false);
+check('Neuer Konfigurator zeigt die Bereiche', isset(configRows($c2)['Wärmepumpe']));
+check('Übersicht heißt so (form.json, Symcon übersetzt)', item(form($g2), 'Areas')['caption'] === 'Overview of the areas');
+
+// ------------------------------------------------------------------ 15. area connected only after creating (configurator, Stefan 21.12.)
+$late = Stub::CreateInstance('EMSESPArea', ['Area' => 'Hc2'], 0, 0);
+check('Ohne Verbindung: 201', Stub::$objects[$late]['status'] === 201);
+IPS_ConnectInstance($late, $gw);
+Stub::$instances[$late]->MessageSink(time(), $late, FM_CONNECT, []);
+check('Nach dem Verbinden aktiv, ohne „Übernehmen“', Stub::$objects[$late]['status'] === 102);
+check('Gateway-Status wird beobachtet', in_array(IM_CHANGESTATUS, Stub::$instances[$late]->GetMessageList()[$gw] ?? [], true));
+Stub::$objects[$late]['status'] = 201;
+receive($gw, 'ems-esp/mixer_data', ['hc2' => ['flowtemphc' => 30.5]]);
+check('Werte kommen an: Bereich wird aktiv', Stub::$objects[$late]['status'] === 102);
+Stub::$objects[$late]['status'] = 201;
+Stub::$instances[$late]->MessageSink(time(), $gw, IM_CHANGESTATUS, [102, 0]);
+check('Gateway wird aktiv: Bereich auch', Stub::$objects[$late]['status'] === 102);
+
+// ------------------------------------------------------------------ 16. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;

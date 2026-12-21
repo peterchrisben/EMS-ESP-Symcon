@@ -22,7 +22,7 @@ declare(strict_types=1);
 foreach ([
     'KR_CREATE' => 10101, 'KR_INIT' => 10102, 'KR_READY' => 10103, 'KR_UNINIT' => 10104, 'KR_SHUTDOWN' => 10105,
     'IPS_KERNELSTARTED' => 10001, 'IPS_KERNELSHUTDOWN' => 10002,
-    'IM_CHANGESTATUS' => 10505, 'IM_CHANGESETTINGS' => 10506,
+    'IM_CHANGESTATUS' => 10505, 'IM_CHANGESETTINGS' => 10506, 'FM_CONNECT' => 11101, 'FM_DISCONNECT' => 11102,
     'VM_UPDATE' => 10603, 'VM_DELETE' => 10602,
     'KL_MESSAGE' => 10201, 'KL_SUCCESS' => 10202, 'KL_NOTIFY' => 10203, 'KL_WARNING' => 10204, 'KL_ERROR' => 10206, 'KL_DEBUG' => 10207,
     'VARIABLETYPE_BOOLEAN' => 0, 'VARIABLETYPE_INTEGER' => 1, 'VARIABLETYPE_FLOAT' => 2, 'VARIABLETYPE_STRING' => 3,
@@ -51,6 +51,7 @@ final class Stub
     public static bool $parentActive = true;
     public static array $archived = [];         // variable id => true
     public static array $moduleGuids = [];      // class => module GUID (from module.json)
+    public static array $autoConnect = [];      // module GUID => instance IPS_CreateInstance connects to (like ConnectParent)
 
     /** Loads the "de" part of locale.json as system language (Chris = German) */
     public static function LoadLocale(string $dir, bool $german = true): void
@@ -198,6 +199,17 @@ function IPS_GetInstanceListByModuleID(string $guid): array
     }
     return array_values(array_filter(array_keys(Stub::$instances), fn(int $id): bool => isset(Stub::$objects[$id]) && Stub::ModuleOf($id) === $guid));
 }
+function IPS_CreateInstance(string $guid): int
+{
+    $class = array_search($guid, Stub::$moduleGuids, true);
+    if ($class === false) {
+        throw new Exception("IPS_CreateInstance: Modul $guid nicht geladen");
+    }
+    // Like Symcon: Create() connects to a parent of the required kind (here: the first matching instance)
+    return Stub::CreateInstance($class, [], 0, Stub::$autoConnect[$guid] ?? 0);
+}
+function IPS_ConnectInstance(int $id, int $parent): bool { Stub::$objects[$id]['connection'] = $parent; return true; }
+function IPS_DisconnectInstance(int $id): bool { Stub::$objects[$id]['connection'] = 0; return true; }
 function IPS_SetParent(int $id, int $parent): bool { Stub::$objects[$id]['parent'] = $parent; return true; }
 function IPS_GetChildrenIDs(int $id): array { return array_keys(array_filter(Stub::$objects, fn($c) => ($c['parent'] ?? -1) === $id)); }
 function IPS_GetObjectIDByIdent(string $ident, int $parent)

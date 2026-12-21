@@ -264,6 +264,30 @@ class EMSESPGateway extends IPSModule
         return true;
     }
 
+    /**
+     * Creates the "EMS-ESP Konfigurator" at this gateway (button with confirmation in the form) and returns its ID.
+     * If there is one already, returns that one. Symcon puts it under "Konfigurator Instanzen" by itself.
+     */
+    public function CreateConfigurator(): int
+    {
+        $existing = $this->ConfiguratorID();
+        if ($existing > 0) {
+            return $existing;
+        }
+        $id = IPS_CreateInstance(EMSESPGUID::CONFIGURATOR);
+        // Connect to this gateway – with several gateways Symcon could otherwise pick another one
+        if (IPS_GetInstance($id)['ConnectionID'] !== $this->InstanceID) {
+            if (IPS_GetInstance($id)['ConnectionID'] > 0) {
+                IPS_DisconnectInstance($id);
+            }
+            IPS_ConnectInstance($id, $this->InstanceID);
+        }
+        IPS_SetName($id, $this->Translate('EMS-ESP Configurator'));
+        $this->LogMessage(sprintf($this->Translate('Configurator created (%d).'), $id), KL_NOTIFY);
+        $this->ReloadForm();
+        return $id;
+    }
+
     // ------------------------------------------------------------ messages
 
     private function HandleStatus(string $state): void
@@ -508,6 +532,17 @@ class EMSESPGateway extends IPSModule
             $this->LogMessage(sprintf($this->Translate('%d variables of "%s" moved to the area instance (same ID, archive stays).'), $moved, $this->AreaCaption($area)), KL_NOTIFY);
         }
         return ['Moved' => $moved, 'Selection' => (object) $selection];
+    }
+
+    /** Configurator connected to this gateway, 0 = none. */
+    private function ConfiguratorID(): int
+    {
+        foreach (IPS_GetInstanceListByModuleID(EMSESPGUID::CONFIGURATOR) as $id) {
+            if (IPS_GetInstance($id)['ConnectionID'] === $this->InstanceID) {
+                return $id;
+            }
+        }
+        return 0;
     }
 
     /** Variables from version 1.0 that still lie under the gateway. */
@@ -785,6 +820,16 @@ class EMSESPGateway extends IPSModule
                 case 'AreasInfo':
                     $item['caption'] = $this->AreasInfoText();
                     break;
+                case 'CreateConfigurator':
+                    $item['visible'] = $this->ConfiguratorID() === 0;
+                    break;
+                case 'OpenConfigurator':
+                    $id = $this->ConfiguratorID();
+                    if ($id === 0) {
+                        continue 2;
+                    }
+                    $item['objectID'] = $id;
+                    break;
                 case 'Areas':
                     $item['values'] = $this->AreaRows();
                     if ($item['values'] === []) {
@@ -816,7 +861,7 @@ class EMSESPGateway extends IPSModule
         if ($this->Known() === []) {
             return $this->Translate('The areas appear here as soon as EMS-ESP sends data.');
         }
-        $text = $this->Translate('The values are created by the areas (heat pump, hot water, heating circuits …). Create the areas with the "EMS-ESP Konfigurator" below this gateway.');
+        $text = $this->Translate('The values are created by the areas (heat pump, hot water, heating circuits …). The areas are created in the EMS-ESP Konfigurator – the list below is only an overview.');
         if ($this->Meta() === []) {
             $text .= ' ' . $this->Translate('Without API key the areas only offer the basic values and the sensors – enter it under "Connection".');
         }

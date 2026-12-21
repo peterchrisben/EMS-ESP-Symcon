@@ -2,6 +2,17 @@
 
 ## Version 1.1
 
+### Build 7 (21.12.2026)
+
+#### Neu
+- Knopf „Konfigurator anlegen“ im Gateway (mit Sicherheitsabfrage): legt den EMS-ESP Konfigurator an und verbindet ihn mit diesem Gateway. Gibt es ihn schon, steht dort „Konfigurator öffnen“.
+
+#### Geändert
+- Die Liste im Gateway heißt „Übersicht der Bereiche“, der Hinweis darüber sagt, dass die Bereiche im Konfigurator angelegt werden.
+
+#### Behoben
+- Ein über den Konfigurator angelegter Bereich blieb auf „Keine Verbindung zum EMS-ESP Gateway“, bis man einmal „Änderungen übernehmen“ drückte. Der Bereich wird jetzt aktiv, sobald er mit dem Gateway verbunden ist, das Gateway aktiv wird oder Werte ankommen.
+
 ### Build 6 (21.12.2026)
 
 #### Geändert
