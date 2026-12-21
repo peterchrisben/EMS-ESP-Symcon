@@ -16,6 +16,7 @@ require_once __DIR__ . '/../libs/EMSESPVersion.php';
 require_once __DIR__ . '/../libs/EMSESPCatalog.php';
 require_once __DIR__ . '/../libs/EMSESPGUID.php';
 require_once __DIR__ . '/../libs/EMSESPValues.php';
+require_once __DIR__ . '/../libs/EMSESPStats.php';
 
 class EMSESPGateway extends IPSModule
 {
@@ -62,6 +63,7 @@ class EMSESPGateway extends IPSModule
         $this->RegisterAttributeString('Info', '{}');          // version, host name and address (topic "info")
         $this->RegisterAttributeString('LoadSignature', '');
         $this->RegisterAttributeString('LoadResult', '');
+        $this->RegisterAttributeString('Stats', '{}');         // counter readings at the start of day, month and year (evaluation)
 
         $this->RegisterTimer('Watch', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Watch\', \'\');');
         $this->RegisterTimer('Verify', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Verify\', \'\');');
@@ -395,6 +397,9 @@ class EMSESPGateway extends IPSModule
         foreach ($byArea as $area => $areaValues) {
             $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $area, 'Event' => 'values', 'Values' => $areaValues], self::JSON_FLAGS));
         }
+        if ($device === 'boiler' && $this->IsHeatPump()) {
+            $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => 'Heat', 'Event' => 'stats', 'Stats' => $this->StatsData()], self::JSON_FLAGS));
+        }
         $this->ConfirmPending($flat);
     }
 
@@ -468,7 +473,30 @@ class EMSESPGateway extends IPSModule
             'NamesLoaded' => $this->Meta() !== [],
             'Connected'   => $this->GetStatus() === 102 && (int) $this->GetBuffer('LastMessage') > 0,
             'Gateway'     => IPS_GetName($this->InstanceID),
-            'TimeText'    => $this->ReadPropertyBoolean('TimeText')
+            'TimeText'    => $this->ReadPropertyBoolean('TimeText'),
+            'Stats'       => $area === 'Heat' && $this->IsHeatPump() ? $this->StatsData() : null
+        ];
+    }
+
+    /**
+     * Evaluation of the heat pump for the area "Wärmepumpe": brings the counter readings at the start of day,
+     * month and year up to date (saved only when they change) and returns the results.
+     * Readings are kept from the first message on, whatever the area shows – switching a group on later
+     * still gives "today", "month" and "year" since then.
+     */
+    private function StatsData(): array
+    {
+        $values = $this->Values();
+        $state = $this->ReadJson('Stats');
+        $updated = EMSESPStats::Update($state, $values, time());
+        if ($updated !== $state) {
+            $this->WriteAttributeString('Stats', json_encode($updated));
+        }
+        return [
+            'Results'   => (object) EMSESPStats::Compute($updated, $values),
+            'Available' => EMSESPStats::Available($values),
+            'Since'     => (int) ($updated['since'] ?? 0),
+            'Day'       => (string) ($updated['day']['id'] ?? '')
         ];
     }
 

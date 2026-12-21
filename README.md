@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 8)
+**Aktuelle Version:** 1.1 (Build 9)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -33,6 +33,7 @@ Das Modul besteht aus drei Instanzen:
 - Namen, Einheiten und Auswahllisten (z. B. die Betriebsarten) holt das Modul einmal über die API des EMS-ESP – in der Sprache, die im EMS-ESP eingestellt ist.
 - Steuern aus Symcon nach Freigabe: Betriebsarten, Solltemperaturen, Ein/Aus-Werte. Angezeigt wird immer, was das EMS-ESP zurückmeldet.
 - Status-Zeile oben im Formular: Verbindung, Gerät, was gerade läuft, Leistung, Außentemperatur, Störung, letzte Meldung.
+- Bei Wärmepumpen: Arbeitszahl (heute, Monat, Jahr, gesamt, auf Wunsch Heizen und Warmwasser getrennt), Wärme und Strom je Zeitraum, Kompressorstarts und Laufzeit je Start mit Warnung bei Takten.
 
 ## 2. Voraussetzungen
 
@@ -82,6 +83,23 @@ Jeder Bereich hat im Formular eine Liste: Haken = Variable anlegen. Die Knöpfe 
 - Auswahlwerte (z. B. Betriebsart) werden als Zahl mit Text gespeichert, unabhängig von der Sprache des EMS-ESP.
 - Namen und Position angelegter Variablen lassen sich frei ändern, das Modul überschreibt sie nicht.
 - Archivierte Variablen bleiben beim Abwählen erhalten. Erst die Archivierung abschalten, dann lassen sie sich entfernen.
+
+### Auswertung (Wärmepumpe)
+
+Im Bereich „Wärmepumpe“ einer Wärmepumpe gibt es den Abschnitt „Auswertung“. Das Modul rechnet aus den Zählern der Wärmepumpe zusätzliche Werte. Vier Schalter legen fest, welche Gruppen in der Liste erscheinen – angelegt wird erst, was man dort anhakt (ab Werk nichts):
+
+| Schalter | Werte | ab Werk |
+|---|---|---|
+| Arbeitszahl (Wärme ÷ Strom) | heute, Monat, Jahr, gesamt | an |
+| Arbeitszahl Heizen und Warmwasser getrennt | je heute, Monat, Jahr, gesamt | aus |
+| Wärme und Strom | je heute, Monat, Jahr (kWh) | aus |
+| Takt | Kompressorstarts heute, Laufzeit je Start heute | an |
+
+- **Rechnung:** Arbeitszahl = abgegebene Wärme ÷ aufgenommener Strom im Zeitraum. Das Modul nimmt die Zähler mit zwei Nachkommastellen („Gesamtenergie“, „Gesamtmessung“, „Energie Heizen“, „Messung Heizen“, Warmwasser „Energie“/„Messung“, jeweils mit Messung E-Heizer), sonst die ganzen kWh („gesamte Energieabgabe“, „Gesamtenergieverbrauch“ …). „heute“ ab Mitternacht, „Monat“ ab dem 1., „Jahr“ ab 1. Januar, „gesamt“ seit Inbetriebnahme. Unter 0,2 kWh Strom im Zeitraum zeigt die Arbeitszahl „–“.
+- **Zählbeginn:** Die Zähler des EMS-ESP laufen seit Inbetriebnahme, die Stände am Anfang von Tag, Monat und Jahr kennt das Modul aber erst ab dem Einrichten. „heute“, „Monat“ und „Jahr“ zählen deshalb ab dann, nicht rückwirkend – nur „gesamt“ stimmt sofort. Die Stände werden immer mitgeführt, auch für ausgeschaltete Gruppen.
+- **Takt:** Starts aus „Gesamtkompressorstarts“, Laufzeit je Start = Kompressorlaufzeit heute ÷ Starts heute. „Warnung ab Starts pro Tag“ (ab Werk 0 = aus): darüber einmal am Tag eine Warnung in den Meldungen, am nächsten Tag die Erledigt-Meldung.
+- **Archiv:** Die Werte „heute“, „Monat“ und „Jahr“ fangen am Periodenbeginn wieder bei 0 an – als Standard archivieren, nicht als Zähler. Für eigene Tages- und Monatsgrafiken die Zähler (z. B. „Gesamtenergie“ und „Gesamtmessung“) anlegen und als Zähler archivieren.
+- Schalter, deren Zähler die Anlage nicht meldet, sind gesperrt („meldet die Anlage nicht“).
 
 ## 5. Steuern
 

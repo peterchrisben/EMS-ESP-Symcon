@@ -2,6 +2,14 @@
 
 ## Version 1.1
 
+### Build 9 (21.12.2026)
+
+#### Neu
+- Auswertung für Wärmepumpen im Bereich „Wärmepumpe“: Arbeitszahl heute, Monat, Jahr und gesamt, auf Wunsch Heizen und Warmwasser getrennt, Wärme und Strom je Zeitraum, Kompressorstarts und Laufzeit je Start heute. Vier Schalter legen fest, welche Gruppen in der Liste erscheinen (ab Werk Arbeitszahl und Takt); angelegt wird nur, was man dort anhakt („… · berechnet“). Gerechnet wird im Gateway aus den Zählern der Wärmepumpe, gezählt ab dem Einrichten.
+- Warnung bei Takten: „Warnung ab Starts pro Tag“ (ab Werk aus), Warnung einmal am Tag, am nächsten Tag die Erledigt-Meldung.
+- Überblickszeile des Bereichs Wärmepumpe: Starts und Arbeitszahl von heute.
+- Im Formular: Rechenweg, Zählbeginn und Hinweise zum Archivieren.
+
 ### Build 8 (21.12.2026)
 
 #### Neu

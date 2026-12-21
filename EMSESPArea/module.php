@@ -16,6 +16,7 @@ require_once __DIR__ . '/../libs/EMSESPVersion.php';
 require_once __DIR__ . '/../libs/EMSESPCatalog.php';
 require_once __DIR__ . '/../libs/EMSESPGUID.php';
 require_once __DIR__ . '/../libs/EMSESPValues.php';
+require_once __DIR__ . '/../libs/EMSESPStats.php';
 
 class EMSESPArea extends IPSModule
 {
@@ -26,6 +27,8 @@ class EMSESPArea extends IPSModule
     private const STATUS_NO_GATEWAY = 201;
     private const LIST_ROWS = 15;
     private const TEXT_SUFFIX = '#text';   // list key of the text row of an operating time
+    private const STATS_IDENT = 'calc_';   // ident prefix of the evaluation variables
+    private const STATS_POSITION = 9000;   // evaluation variables after the reported values
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
 
     /** Data of the gateway, read once per call. */
@@ -41,10 +44,16 @@ class EMSESPArea extends IPSModule
         $this->RegisterPropertyString('Area', '');
         $this->RegisterPropertyBoolean('AllowControl', false);
         $this->RegisterPropertyString('Values', '[]');
+        // Evaluation (only area "Wärmepumpe" of a heat pump): which groups are offered in the list
+        foreach (EMSESPStats::GROUPS_ON as $group => $on) {
+            $this->RegisterPropertyBoolean('Eval' . $group, $on);
+        }
+        $this->RegisterPropertyInteger('StartsWarning', 0);  // warning from this many compressor starts per day, 0 = off
 
         $this->RegisterAttributeString('Signatures', '{}');   // ident => md5 of type and display, to update only on change
         $this->RegisterAttributeString('Defaults', '{}');     // selection taken over from the gateway (version 1.0)
         $this->RegisterAttributeBoolean('Adopted', false);
+        $this->RegisterAttributeString('StartsWarned', '{}'); // day and starts of the last warning (for the all-clear)
     }
 
     public function ApplyChanges()
@@ -108,6 +117,17 @@ class EMSESPArea extends IPSModule
                     $this->StoreValue((string) $key, $value);
                     $this->StoreTimeText((string) $key, $value);
                 }
+                break;
+            case 'stats':
+                if (!is_array($data['Stats'] ?? null) || $this->GetStatus() !== 102) {
+                    break;
+                }
+                $known = $this->Data();
+                $known['Stats'] = $data['Stats'];
+                $this->data = $known;
+                $this->SetBuffer('Data', json_encode($known, self::JSON_FLAGS));
+                $this->StoreStats();
+                $this->CheckStarts();
                 break;
         }
         return '';
@@ -246,6 +266,7 @@ class EMSESPArea extends IPSModule
                 $this->MaintainTimeText($key, ($order + 1) * 10, $signatures);
             }
         }
+        $this->MaintainStats($signatures);
         if ($signatures !== $before) {
             $this->WriteAttributeString('Signatures', json_encode($signatures));
         }
@@ -355,6 +376,166 @@ class EMSESPArea extends IPSModule
         return !empty($this->Data()['TimeText']);
     }
 
+    // ------------------------------------------------------------ evaluation (heat pump)
+
+    /** Data of the evaluation from the gateway – only in the area "Wärmepumpe" of a heat pump. */
+    private function Stats(): ?array
+    {
+        $stats = $this->Data()['Stats'] ?? null;
+        return $this->AreaName() === 'Heat' && is_array($stats) ? $stats : null;
+    }
+
+    /** Group switched on in this area and deliverable by the system. */
+    private function GroupOn(string $group): bool
+    {
+        $stats = $this->Stats();
+        return $stats !== null && !empty($stats['Available'][$group]) && $this->ReadPropertyBoolean('Eval' . $group);
+    }
+
+    /** Results offered in the list (groups switched on), in their fixed order. */
+    private function StatsKeys(): array
+    {
+        $keys = [];
+        foreach (EMSESPStats::RESULTS as $result => [$group]) {
+            if ($this->GroupOn($group)) {
+                $keys[] = $result;
+            }
+        }
+        return $keys;
+    }
+
+    private function StatsResult(string $result)
+    {
+        return $this->Stats()['Results'][$result] ?? null;
+    }
+
+    /** Creates or removes the evaluation variables; archived ones stay (like the reported values). */
+    private function MaintainStats(array &$signatures): void
+    {
+        $offered = $this->StatsKeys();
+        $order = 0;
+        foreach (EMSESPStats::RESULTS as $result => [, $name, $kind]) {
+            $order++;
+            $ident = self::STATS_IDENT . $result;
+            $id = @$this->GetIDForIdent($ident);
+            if (!in_array($result, $offered, true) || !$this->IsShown(EMSESPStats::LIST_PREFIX . $result)) {
+                if ($id !== false && !$this->IsArchived($ident)) {
+                    $this->UnregisterVariable($ident);
+                    unset($signatures[$ident]);
+                }
+                continue;
+            }
+            if ($id === false) {
+                $type = $kind === 'count' ? VARIABLETYPE_INTEGER : VARIABLETYPE_FLOAT;
+                $this->MaintainVariable($ident, $this->Translate($name), $type, $this->StatsDisplay($kind), self::STATS_POSITION + $order, true);
+                $signatures[$ident] = 'stats';
+            }
+            $this->StoreStat($result);
+        }
+    }
+
+    private function StoreStats(): void
+    {
+        foreach (array_keys(EMSESPStats::RESULTS) as $result) {
+            $this->StoreStat($result);
+        }
+    }
+
+    private function StoreStat(string $result): void
+    {
+        $ident = self::STATS_IDENT . $result;
+        $id = @$this->GetIDForIdent($ident);
+        $value = $this->StatsResult($result);
+        if ($id === false || !is_numeric($value)) {
+            return;
+        }
+        $value = IPS_GetVariable($id)['VariableType'] === VARIABLETYPE_INTEGER ? (int) $value : (float) $value;
+        if (IPS_GetVariable($id)['VariableUpdated'] === 0 || $this->GetValue($ident) !== $value) {
+            $this->SetValue($ident, $value);
+        }
+    }
+
+    /** Factor and running time show "–" for 0 (no electricity or no start yet in the period). */
+    private function StatsDisplay(string $kind): array
+    {
+        switch ($kind) {
+            case 'cop':
+                return $this->DashDisplay('', 2);
+            case 'minutes':
+                return $this->DashDisplay(' min', 0);
+            case 'kwh':
+                return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'SUFFIX' => ' kWh', 'DIGITS' => 2];
+        }
+        return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION];
+    }
+
+    private function DashDisplay(string $suffix, int $digits): array
+    {
+        $dash = [
+            'IntervalMinValue' => 0, 'IntervalMaxValue' => 0,
+            'ConstantActive' => true, 'ConstantValue' => '–',
+            'ConversionFactor' => 1,
+            'PrefixActive' => false, 'PrefixValue' => '', 'SuffixActive' => false, 'SuffixValue' => '',
+            'DigitsActive' => false, 'DigitsValue' => 0,
+            'IconActive' => false, 'IconValue' => '',
+            'ColorActive' => false, 'ColorValue' => -1
+        ];
+        return [
+            'PRESENTATION'     => VARIABLE_PRESENTATION_VALUE_PRESENTATION,
+            'SUFFIX'           => $suffix,
+            'DIGITS'           => $digits,
+            'INTERVALS_ACTIVE' => true,
+            'INTERVALS'        => json_encode([$dash], JSON_UNESCAPED_UNICODE)
+        ];
+    }
+
+    /** Text of a result for list and overview ("4,21", "38,40 kWh", "7", "52 min", "–"). */
+    private function StatsText(string $result): string
+    {
+        $value = $this->StatsResult($result);
+        if (!is_numeric($value)) {
+            return '';
+        }
+        $kind = EMSESPStats::RESULTS[$result][2];
+        if ((float) $value === 0.0 && in_array($kind, ['cop', 'minutes'], true)) {
+            return '–';
+        }
+        $digits = ['cop' => 2, 'kwh' => 2, 'count' => 0, 'minutes' => 0][$kind];
+        $text = number_format((float) $value, $digits, $this->Translate('.'), '');
+        return $text . ['cop' => '', 'kwh' => ' kWh', 'count' => '', 'minutes' => ' min'][$kind];
+    }
+
+    /**
+     * Warning when the compressor starts more often per day than set (once a day), and the all-clear
+     * on the next day if a warning was given.
+     */
+    private function CheckStarts(): void
+    {
+        $stats = $this->Stats();
+        $starts = $this->StatsResult('starts_day');
+        if ($stats === null || !is_numeric($starts) || ($stats['Day'] ?? '') === '') {
+            return;
+        }
+        $day = (string) $stats['Day'];
+        $warned = $this->ReadJson('StartsWarned');
+        if (isset($warned['day']) && $warned['day'] !== $day) {
+            $this->LogMessage(sprintf($this->Translate('Compressor: new day, the count of starts begins again (yesterday %d starts).'), (int) $warned['starts']), KL_NOTIFY);
+            $this->WriteAttributeString('StartsWarned', '{}');
+            $warned = [];
+        }
+        $limit = $this->ReadPropertyInteger('StartsWarning');
+        if ($limit > 0 && (int) $starts >= $limit) {
+            if (!isset($warned['day'])) {
+                $runtime = $this->StatsText('runtime_day');
+                $this->LogMessage(sprintf($this->Translate('Compressor started %d times today (warning from %d) – on average %s per start. Many short runs point to cycling.'), (int) $starts, $limit, $runtime), KL_WARNING);
+            }
+            $now = ['day' => $day, 'starts' => (int) $starts];
+            if ($now !== $warned) {
+                $this->WriteAttributeString('StartsWarned', json_encode($now)); // starts of the day for the all-clear
+            }
+        }
+    }
+
     /** Converts a reported value to the type of its variable and writes it, if the variable exists. */
     private function StoreValue(string $key, $raw): void
     {
@@ -438,6 +619,9 @@ class EMSESPArea extends IPSModule
     /** Ticked in the list – or, never saved, as taken over from the gateway or in the basic selection. */
     private function IsShown(string $key): bool
     {
+        if (strncmp($key, EMSESPStats::LIST_PREFIX, strlen(EMSESPStats::LIST_PREFIX)) === 0) {
+            return $this->Selection()[$key] ?? false; // evaluation: offered, but nothing ticked from the start
+        }
         if (str_ends_with($key, self::TEXT_SUFFIX)) {
             // Text row: ticked for every operating time that is created, until changed in the list
             return $this->Selection()[$key] ?? $this->IsShown(substr($key, 0, -strlen(self::TEXT_SUFFIX)));
@@ -448,6 +632,19 @@ class EMSESPArea extends IPSModule
     private function SelectionRows(?string $mode = null): array
     {
         $rows = [];
+        foreach ($this->StatsKeys() as $result) {
+            $key = EMSESPStats::LIST_PREFIX . $result;
+            $ident = self::STATS_IDENT . $result;
+            $id = @$this->GetIDForIdent($ident);
+            $rows[] = [
+                'Show'    => ['all' => true, 'none' => false, 'basic' => false][$mode] ?? $this->IsShown($key),
+                'Name'    => sprintf($this->Translate('%s · calculated'), $id !== false ? IPS_GetName($id) : $this->Translate(EMSESPStats::RESULTS[$result][1])),
+                'Value'   => $this->StatsText($result),
+                'Access'  => '',
+                'Archive' => $this->IsArchived($ident) ? $this->Translate('archived – stays') : '',
+                'Key'     => $key
+            ];
+        }
         foreach ($this->AreaKeys($this->AreaName()) as $key) {
             $ident = EMSESPCatalog::Ident($key);
             $id = @$this->GetIDForIdent($ident);
@@ -499,6 +696,10 @@ class EMSESPArea extends IPSModule
     /** Line under the list with details of the selected value (List "onSelectionChanged", Symcon 9.1). */
     private function ShowDetails(string $key): void
     {
+        if (strncmp($key, EMSESPStats::LIST_PREFIX, strlen(EMSESPStats::LIST_PREFIX)) === 0) {
+            $this->UpdateFormField('Details', 'caption', $this->Translate('Calculated by the module from the counters of the heat pump – see "Evaluation" above.'));
+            return;
+        }
         if (!in_array($key, $this->Known(), true)) {
             return;
         }
@@ -554,6 +755,23 @@ class EMSESPArea extends IPSModule
                         continue 2;
                     }
                     break;
+                case 'StatsPanel':
+                    if ($this->Stats() === null) {
+                        continue 2;
+                    }
+                    break;
+                case 'EvalCop':
+                case 'EvalSplit':
+                case 'EvalEnergy':
+                case 'EvalCycles':
+                    if (empty($this->Stats()['Available'][substr($item['name'], 4)])) {
+                        $item['enabled'] = false;
+                        $item['caption'] = sprintf($this->Translate('%s – not reported by the system'), $this->Translate($item['caption']));
+                    }
+                    break;
+                case 'StatsSince':
+                    $item['caption'] = $this->StatsSinceText();
+                    break;
                 case 'ControlPanel':
                     $item['caption'] = $this->ReadPropertyBoolean('AllowControl') ? $this->Translate('Control – allowed') : $this->Translate('Control – not allowed');
                     break;
@@ -592,7 +810,26 @@ class EMSESPArea extends IPSModule
         if (empty($data['Connected'])) {
             $parts[] = sprintf($this->Translate('gateway "%s" receives no data'), (string) ($data['Gateway'] ?? ''));
         }
+        $today = [];
+        if ($this->GroupOn('Cycles') && $this->StatsText('starts_day') !== '') {
+            $today[] = sprintf($this->Translate('%s starts'), $this->StatsText('starts_day'));
+        }
+        if ($this->GroupOn('Cop') && $this->StatsText('cop_day') !== '') {
+            $today[] = sprintf($this->Translate('performance factor %s'), $this->StatsText('cop_day'));
+        }
+        if ($today !== []) {
+            $parts[] = $this->Translate('today') . ' ' . implode(', ', $today);
+        }
         return implode('  ·  ', $parts);
+    }
+
+    private function StatsSinceText(): string
+    {
+        $since = (int) ($this->Stats()['Since'] ?? 0);
+        if ($since <= 0) {
+            return '';
+        }
+        return sprintf($this->Translate('Counted since %s – "today", "month" and "year" begin with the setup, not retroactively. Only "total" is right at once.'), date('d.m.Y H:i', $since));
     }
 
     private function ValuesInfoText(): string

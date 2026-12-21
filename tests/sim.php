@@ -215,7 +215,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 8)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 9)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -597,7 +597,92 @@ setProp($gw, 'TimeText', false);
 check('Schalter aus: Text-Variablen weg', vid($heat, 'boiler_uptimecompheating_text') === 0 && row(form($heat), 'Values', 'boiler.uptimecompheating#text') === null);
 check('Minuten-Variablen bleiben', vid($heat, 'boiler_uptimetotal') !== 0 && vid($heat, 'boiler_uptimecompheating') !== 0);
 
-// ------------------------------------------------------------------ 17. translations
+// ------------------------------------------------------------------ 17. evaluation: performance factor and cycling (Build 9)
+// Pure functions first: periods, counter reset, too little electricity, alternatives of the counters
+$base = ['boiler.nrgtotal' => 100.0, 'boiler.metertotal' => 30.0, 'boiler.totalcompstarts' => 10, 'boiler.uptimecompheating' => 600];
+$t1 = mktime(12, 0, 0, 3, 31, 2027);
+$st = EMSESPStats::Update([], $base, $t1);
+check('Zählbeginn gemerkt', $st['since'] === $t1 && $st['day']['id'] === '2027-03-31' && $st['month']['id'] === '2027-03' && $st['year']['id'] === '2027');
+$later = ['boiler.nrgtotal' => 112.0, 'boiler.metertotal' => 33.0, 'boiler.totalcompstarts' => 13, 'boiler.uptimecompheating' => 690];
+$r = EMSESPStats::Compute(EMSESPStats::Update($st, $later, $t1 + 3600), $later);
+check('Arbeitszahl Tag 12 ÷ 3', $r['cop_day'] === 4.0 && $r['cop_year'] === 4.0, json_encode($r));
+check('Arbeitszahl gesamt aus den Zählerständen', $r['cop_total'] === round(112 / 33, 2));
+check('Starts und Laufzeit je Start', $r['starts_day'] === 3 && $r['runtime_day'] === 30.0, json_encode($r));
+check('Wärme/Strom Tag', $r['heat_day'] === 12.0 && $r['power_day'] === 3.0);
+check('Ohne Zähler für Heizen kein Ergebnis', !isset($r['copheat_day']));
+$st2 = EMSESPStats::Update($st, $later, mktime(0, 0, 10, 4, 1, 2027));
+check('Neuer Tag und Monat: Basis = aktueller Stand', $st2['day']['id'] === '2027-04-01' && $st2['month']['base']['boiler.nrgtotal'] === 112.0 && $st2['year']['base']['boiler.nrgtotal'] === 100.0);
+$r = EMSESPStats::Compute($st2, $later);
+check('Neuer Tag: zu wenig Strom → 0 („–“), keine Starts → Laufzeit 0', $r['cop_day'] === 0.0 && $r['starts_day'] === 0 && $r['runtime_day'] === 0.0);
+$reset = EMSESPStats::Update($st, ['boiler.nrgtotal' => 5.0] + $base, $t1 + 60);
+check('Zähler zurückgesetzt: neue Basis', $reset['day']['base']['boiler.nrgtotal'] === 5.0);
+$whole = ['boiler.nrgsupptotal' => 471, 'boiler.nrgconstotal' => 145];
+check('Ersatzzähler (ganze kWh)', EMSESPStats::Compute(EMSESPStats::Update([], $whole, $t1), $whole)['cop_total'] === round(471 / 145, 2));
+check('Getrennt nicht verfügbar ohne Warmwasser-Zähler', EMSESPStats::Available($base) === ['Cop' => true, 'Split' => false, 'Energy' => true, 'Cycles' => true], json_encode(EMSESPStats::Available($base)));
+
+// In the modules: Stefan's heat pump
+$f = form($heat);
+check('Abschnitt Auswertung im Bereich Wärmepumpe', item($f, 'StatsPanel') !== null && findItem(item($f, 'StatsPanel')['items'], 'EvalCop') !== null);
+check('Kein Abschnitt in anderen Bereichen', item(form(area($gw, 'Hc1')), 'StatsPanel') === null);
+check('Getrennt freigegeben (Anlage meldet die Zähler)', (item($f, 'EvalSplit')['enabled'] ?? true) === true);
+check('Gezählt seit …', str_starts_with(item($f, 'StatsSince')['caption'], 'Gezählt seit '), item($f, 'StatsSince')['caption']);
+$calc = array_values(array_filter(rows($f, 'Values'), fn($r) => str_starts_with($r['Key'], 'calc.')));
+check('Ab Werk: Arbeitszahl (4) und Takt (2) in der Liste', array_column($calc, 'Key') === ['calc.cop_day', 'calc.cop_month', 'calc.cop_year', 'calc.cop_total', 'calc.starts_day', 'calc.runtime_day'], json_encode(array_column($calc, 'Key')));
+check('Berechnete Zeilen ganz oben', rows($f, 'Values')[0]['Key'] === 'calc.cop_day');
+check('Nicht angehakt, Name „· berechnet“', $calc[0]['Show'] === false && $calc[0]['Name'] === 'Arbeitszahl heute · berechnet', json_encode($calc[0]));
+check('Nichts angelegt', array_filter(vars($heat), fn($i) => str_starts_with($i, 'calc_')) === []);
+check('Arbeitszahl gesamt sofort', row($f, 'Values', 'calc.cop_total')['Value'] === '3,23', row($f, 'Values', 'calc.cop_total')['Value']);
+check('Heute noch nichts: „–“', row($f, 'Values', 'calc.cop_day')['Value'] === '–');
+
+receive($gw, 'ems-esp/boiler_data', [
+    'nrgtotal' => 509.49, 'metertotal' => 154.94, 'nrgheat' => 449.02, 'meterheat' => 135.07,
+    'totalcompstarts' => 21, 'uptimecompheating' => 2389,
+    'dhw' => ['nrg' => 60.46, 'meter' => 19.86, 'uptimecomp' => 627]
+]);
+$selection = [];
+foreach (rows(form($heat), 'Values') as $r) {
+    $selection[$r['Key']] = $r['Show'];
+}
+select($heat, ['calc.cop_day' => true, 'calc.starts_day' => true, 'calc.runtime_day' => true] + $selection);
+check('Angehakt: Variablen angelegt', vid($heat, 'calc_cop_day') !== 0 && vid($heat, 'calc_starts_day') !== 0 && vid($heat, 'calc_runtime_day') !== 0 && vid($heat, 'calc_cop_year') === 0);
+check('Arbeitszahl heute 38,4 ÷ 9,1', val($heat, 'calc_cop_day') === 4.22, var_export(val($heat, 'calc_cop_day'), true));
+check('Starts heute (Integer)', val($heat, 'calc_starts_day') === 7 && Stub::$objects[vid($heat, 'calc_starts_day')]['vtype'] === 1);
+check('Laufzeit je Start 364 ÷ 7', val($heat, 'calc_runtime_day') === 52.0, var_export(val($heat, 'calc_runtime_day'), true));
+check('Name ohne „berechnet“', IPS_GetName(vid($heat, 'calc_cop_day')) === 'Arbeitszahl heute');
+check('0 wird als „–“ angezeigt', str_contains(Stub::$objects[vid($heat, 'calc_cop_day')]['profile']['INTERVALS'] ?? '', '"ConstantValue":"–"'));
+check('Hinter den gemeldeten Werten', Stub::$objects[vid($heat, 'calc_cop_day')]['pos'] > 9000);
+check('Überblick: heute Starts und Arbeitszahl', str_contains(item(form($heat), 'Overview')['caption'], 'heute 7 Starts, Arbeitszahl 4,22'), item(form($heat), 'Overview')['caption']);
+$f = form($heat);
+check('Getrennt aus: keine Heizen-Zeilen', row($f, 'Values', 'calc.copheat_day') === null);
+setProp($heat, 'EvalSplit', true);
+check('Getrennt an: Heizen 30 ÷ 7, Warmwasser 8,4 ÷ 2,1', row(form($heat), 'Values', 'calc.copheat_day')['Value'] === '4,29' && row(form($heat), 'Values', 'calc.copdhw_day')['Value'] === '4,00', json_encode(row(form($heat), 'Values', 'calc.copdhw_day')));
+Stub::$instances[$heat]->RequestAction('Details', 'calc.cop_day');
+check('Details: berechnet', str_contains(Stub::$instances[$heat]->__formFields()['Details']['caption'] ?? '', 'berechnet'));
+
+// Warning about cycling: once a day, all-clear on the next day
+check('Warnschwelle ab Werk aus', IPS_GetProperty($heat, 'StartsWarning') === 0 && logs('gestartet') === 0);
+setProp($heat, 'StartsWarning', 5);
+receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 22]);
+check('Warnung über der Schwelle', logs('[WARNING] Kompressor heute schon 8-mal gestartet (Warnung ab 5)') === 1, implode(' | ', array_slice(Stub::$log, -3)));
+receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 23]);
+check('Nur einmal am Tag', logs('gestartet') === 1);
+// Next day: the gateway starts a new day (its state says yesterday), the area warned yesterday
+$state = json_decode(Stub::$instances[$gw]->__getAttr('Stats'), true);
+$state['day']['id'] = '2000-01-01';
+Stub::$instances[$gw]->__setAttr('Stats', json_encode($state));
+Stub::$instances[$heat]->__setAttr('StartsWarned', json_encode(['day' => '2000-01-01', 'starts' => 9]));
+receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 23]);
+check('Neuer Tag: Erledigt-Meldung', logs('[NOTIFY] Kompressor: neuer Tag, die Starts werden wieder neu gezählt (gestern 9 Starts)') === 1 && val($heat, 'calc_starts_day') === 0, implode(' | ', array_slice(Stub::$log, -3)));
+check('Neuer Tag: Arbeitszahl heute „–“', val($heat, 'calc_cop_day') === 0.0);
+receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 24]);
+check('Erledigt nur einmal', logs('neuer Tag') === 1);
+
+// Switch off: the rows and (not archived) variables go
+setProp($heat, 'EvalCop', false);
+check('Arbeitszahl aus: Variable und Zeilen weg', vid($heat, 'calc_cop_day') === 0 && row(form($heat), 'Values', 'calc.cop_day') === null);
+check('Takt bleibt', vid($heat, 'calc_starts_day') !== 0);
+
+// ------------------------------------------------------------------ 18. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;

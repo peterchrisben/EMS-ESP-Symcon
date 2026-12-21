@@ -5,6 +5,7 @@ Texts are collected from:
 - <module>/module.php: ->Translate('…') and BoolDisplay('…', '…')
 - modules that use the trait EMSESPValues: libs/EMSESPValues.php and the texts of libs/EMSESPCatalog.php
   (basic selection, system sensors, bus states, switch-time words)
+- modules that use EMSESPStats::RESULTS: the names of the evaluation results
 - <module>/form.json: caption / confirm / label
 Call: python3 tests/check_locale.py
 """
@@ -16,6 +17,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 catalog = (root / "libs" / "EMSESPCatalog.php").read_text(encoding="utf-8")
 values = (root / "libs" / "EMSESPValues.php").read_text(encoding="utf-8")
+stats = (root / "libs" / "EMSESPStats.php").read_text(encoding="utf-8")
 
 STR = r"'((?:[^'\\]|\\.)*)'"
 
@@ -43,6 +45,12 @@ def catalog_texts():
     return texts
 
 
+def stats_texts():
+    """Names of the evaluation results (translated with Translate($name))."""
+    block = re.search(r"const RESULTS\s*=\s*\[(.*?)\];", stats, re.S).group(1)
+    return set(unescape(m) for m in re.findall(r"=>\s*\[" + STR + r",\s*" + STR, block) for m in [m[1]])
+
+
 def walk(node, texts):
     if isinstance(node, dict):
         for key in ("caption", "confirm", "label"):
@@ -62,6 +70,8 @@ for module in sorted(p.parent for p in root.glob("*/module.json")):
     texts = php_texts(php)
     if "use EMSESPValues" in php:
         texts |= php_texts(values) | catalog_texts()
+    if "EMSESPStats::RESULTS" in php:
+        texts |= stats_texts()
     walk(json.loads((module / "form.json").read_text(encoding="utf-8")), texts)
     total += len(texts)
 

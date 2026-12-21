@@ -21,3 +21,8 @@
 | Umzug der Variablen | Bereich Wärmepumpe anlegen → bisherige Variablen wandern mit gleicher ID in den Bereich, Meldung „… verschoben“, Archiv bleibt | Build 5 | offen |
 | Schalten im Bereich | Bereich Heizkreis 1, Steuerung freigeben, Betriebsart umschalten → Befehl geht raus, Variable folgt | Build 5 | offen |
 | Bereich verschieben | Bereichs-Instanz in eine Kategorie ziehen → Werte laufen weiter, Schalten geht | Build 5 | offen |
+| Auswertung sichtbar | Bereich Wärmepumpe öffnen → Abschnitt „Auswertung“, oben in der Liste 6 Zeilen „… · berechnet“ (nicht angehakt), „Arbeitszahl gesamt“ hat sofort einen Wert | Build 9 | offen |
+| Arbeitszahl heute | Arbeitszahl heute, Starts heute anhaken → nach einigen Stunden plausibel (Vergleich mit der Weboberfläche: Energie ÷ Messung) | Build 9 | offen |
+| Tageswechsel | Am nächsten Morgen: „heute“-Werte neu ab Mitternacht, „Monat“/„Jahr“ laufen weiter | Build 9 | offen |
+| Warnung Takt | Schwelle unter die heutigen Starts setzen → eine Warnung; am nächsten Tag Erledigt-Meldung | Build 9 | offen |
+| Monats-/Jahreswechsel | 1.1.2027: „Monat“ und „Jahr“ beginnen neu | 01.01.2027 | offen |

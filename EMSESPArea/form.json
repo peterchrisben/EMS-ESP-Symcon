@@ -23,6 +23,79 @@
             ]
         },
         {
+            "type": "ExpansionPanel",
+            "name": "StatsPanel",
+            "caption": "Evaluation",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "The module calculates further values from the counters of the heat pump. Evaluations switched on appear at the top of the list (after \"Apply changes\") and can be created there one by one."
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "EvalCop",
+                    "caption": "Performance factor (heat ÷ electricity) – today, month, year, total"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "EvalSplit",
+                    "caption": "Performance factor heating and hot water separately"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "EvalEnergy",
+                    "caption": "Heat and electricity – today, month, year"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "EvalCycles",
+                    "caption": "Cycling – compressor starts and running time per start"
+                },
+                {
+                    "type": "RowLayout",
+                    "valign": "bottom",
+                    "items": [
+                        {
+                            "type": "NumberSpinner",
+                            "name": "StartsWarning",
+                            "caption": "Warning from starts per day",
+                            "minimum": 0,
+                            "width": "260px"
+                        },
+                        {
+                            "type": "Label",
+                            "caption": "0 = off. Above it a warning in the messages, once a day.",
+                            "italic": true
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "How it is calculated",
+                    "bold": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "Performance factor = heat given off ÷ electricity taken in during the period, from the counters of the heat pump for heat and measured electricity (electric heater included). \"today\" from midnight, \"month\" from the 1st, \"year\" from 1 January, \"total\" since commissioning of the heat pump. Running time per start = compressor running time today ÷ starts today."
+                },
+                {
+                    "type": "Label",
+                    "name": "StatsSince",
+                    "caption": ""
+                },
+                {
+                    "type": "Label",
+                    "caption": "Archive",
+                    "bold": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "Values for \"today\", \"month\" and \"year\" start again at 0 at the beginning of the period – archive them as standard, not as counter. For your own daily and monthly charts create the counters of the heat pump for heat and electricity (e.g. \"Gesamtenergie\" and \"Gesamtmessung\") and archive them as counter – Symcon then calculates every day from the start of the archive."
+                }
+            ]
+        },
+        {
             "type": "Label",
             "name": "ValuesInfo",
             "caption": ""
