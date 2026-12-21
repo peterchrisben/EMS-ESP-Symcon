@@ -2,6 +2,16 @@
 
 ## Version 1.1
 
+### Build 8 (21.12.2026)
+
+#### Neu
+- Betriebszeiten zusätzlich als Text: Schalter im Gateway (Abschnitt „Anzeige“, ab Werk aus). Zu jeder angelegten Betriebszeit in Minuten kommt eine zweite Variable mit gleichem Namen dazu, z. B. „51 Tage 9 Std 36 Min“, direkt darunter. Die Minuten-Variable bleibt unverändert (Archiv, Diagramme). In der Liste des Bereichs steht die Text-Zeile als „… · als Text“ und lässt sich einzeln abwählen. Einstellungen in Minuten (Verzögerungen, Startzeiten) bekommen keinen Text.
+- Das Gateway zeigt, wie viele Werte der Schalter betrifft.
+
+#### Geändert
+- Der Konfigurator schlägt keine Kategorie „Heizung“ mehr vor: Die Bereiche landen dort, wo man oben „Erstelle neue Instanzen in“ wählt, ohne Auswahl in der Hauptkategorie.
+- Neue Variablen eines Bereichs bekommen Positionen in Zehnerschritten (Platz für die Text-Variablen).
+
 ### Build 7 (21.12.2026)
 
 #### Neu

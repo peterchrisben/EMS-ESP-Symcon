@@ -25,6 +25,7 @@ class EMSESPArea extends IPSModule
 
     private const STATUS_NO_GATEWAY = 201;
     private const LIST_ROWS = 15;
+    private const TEXT_SUFFIX = '#text';   // list key of the text row of an operating time
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
 
     /** Data of the gateway, read once per call. */
@@ -105,6 +106,7 @@ class EMSESPArea extends IPSModule
                 $this->MergeValues($data['Values']);
                 foreach ($data['Values'] as $key => $value) {
                     $this->StoreValue((string) $key, $value);
+                    $this->StoreTimeText((string) $key, $value);
                 }
                 break;
         }
@@ -235,10 +237,13 @@ class EMSESPArea extends IPSModule
         foreach ($this->AreaKeys($this->AreaName()) as $order => $key) {
             $ident = EMSESPCatalog::Ident($key);
             if ($this->IsShown($key)) {
-                $this->EnsureVariable($key, $order + 1, $signatures);
+                $this->EnsureVariable($key, ($order + 1) * 10, $signatures);
             } elseif (@$this->GetIDForIdent($ident) !== false && !$this->IsArchived($ident)) {
                 $this->UnregisterVariable($ident);
                 unset($signatures[$ident]);
+            }
+            if ($this->IsOperatingTime($key)) {
+                $this->MaintainTimeText($key, ($order + 1) * 10, $signatures);
             }
         }
         if ($signatures !== $before) {
@@ -280,6 +285,74 @@ class EMSESPArea extends IPSModule
         if (array_key_exists($key, $this->Values())) {
             $this->StoreValue($key, $this->Values()[$key]);
         }
+    }
+
+    /**
+     * Operating time also as text ("51 Tage 9 Std 36 Min"): a second variable with the same name directly below
+     * the one in minutes (a neighbour, not a child). The variable in minutes stays as it is (archive, charts).
+     */
+    private function MaintainTimeText(string $key, int $position, array &$signatures): void
+    {
+        $textKey = $key . self::TEXT_SUFFIX;
+        $ident = EMSESPCatalog::Ident($key) . '_text';
+        $id = @$this->GetIDForIdent($ident);
+        if (!$this->TimeTextEnabled() || !$this->IsShown($textKey)) {
+            if ($id !== false && !$this->IsArchived($ident)) {
+                $this->UnregisterVariable($ident);
+                unset($signatures[$ident]);
+            }
+            return;
+        }
+        if ($id === false) {
+            $minutes = @$this->GetIDForIdent(EMSESPCatalog::Ident($key));
+            $name = $minutes !== false ? IPS_GetName($minutes) : $this->DisplayName($key);
+            $position = ($minutes !== false ? (int) IPS_GetObject($minutes)['ObjectPosition'] : $position) + 1;
+            $this->MaintainVariable($ident, $name, VARIABLETYPE_STRING, ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION], $position, true);
+            $signatures[$ident] = 'text';
+        }
+        $this->StoreTimeText($key, $this->Values()[$key] ?? null);
+    }
+
+    private function StoreTimeText(string $key, $raw): void
+    {
+        $ident = EMSESPCatalog::Ident($key) . '_text';
+        if (!is_numeric($raw) || @$this->GetIDForIdent($ident) === false) {
+            return;
+        }
+        $text = $this->TimeText((float) $raw);
+        if (IPS_GetVariable($this->GetIDForIdent($ident))['VariableUpdated'] === 0 || $this->GetValue($ident) !== $text) {
+            $this->SetValue($ident, $text);
+        }
+    }
+
+    /** Minutes as "51 Tage 9 Std 36 Min", "9 Std 36 Min" or "36 Min". */
+    private function TimeText(float $minutes): string
+    {
+        $total = (int) round(max(0.0, $minutes));
+        $days = intdiv($total, 1440);
+        $hours = intdiv($total % 1440, 60);
+        $rest = $total % 60;
+        $parts = [];
+        if ($days > 0) {
+            $parts[] = sprintf($days === 1 ? $this->Translate('%d day') : $this->Translate('%d days'), $days);
+        }
+        if ($days > 0 || $hours > 0) {
+            $parts[] = sprintf($this->Translate('%d h'), $hours);
+        }
+        $parts[] = sprintf($this->Translate('%d min'), $rest);
+        return implode(' ', $parts);
+    }
+
+    /** Operating times: values EMS-ESP reports in minutes and that cannot be changed (settings in minutes stay as they are). */
+    private function IsOperatingTime(string $key): bool
+    {
+        $meta = $this->Meta()[$key] ?? null;
+        return $meta !== null && $meta['type'] === 'number' && !$meta['w'] && in_array(mb_strtolower((string) $meta['uom']), ['min', 'minutes', 'minuten'], true);
+    }
+
+    private function TimeTextEnabled(): bool
+    {
+        return !empty($this->Data()['TimeText']);
     }
 
     /** Converts a reported value to the type of its variable and writes it, if the variable exists. */
@@ -365,6 +438,10 @@ class EMSESPArea extends IPSModule
     /** Ticked in the list – or, never saved, as taken over from the gateway or in the basic selection. */
     private function IsShown(string $key): bool
     {
+        if (str_ends_with($key, self::TEXT_SUFFIX)) {
+            // Text row: ticked for every operating time that is created, until changed in the list
+            return $this->Selection()[$key] ?? $this->IsShown(substr($key, 0, -strlen(self::TEXT_SUFFIX)));
+        }
         return $this->Selection()[$key] ?? $this->ReadJson('Defaults')[$key] ?? $this->IsBasic($key);
     }
 
@@ -395,6 +472,18 @@ class EMSESPArea extends IPSModule
                 'Archive' => $this->IsArchived($ident) ? $this->Translate('archived – stays') : '',
                 'Key'     => $key
             ];
+            if ($this->TimeTextEnabled() && $this->IsOperatingTime($key)) {
+                $textKey = $key . self::TEXT_SUFFIX;
+                $raw = $this->Values()[$key] ?? null;
+                $rows[] = [
+                    'Show'    => ['all' => true, 'none' => false, 'basic' => false][$mode] ?? $this->IsShown($textKey),
+                    'Name'    => sprintf($this->Translate('%s · as text'), $id !== false ? IPS_GetName($id) : $this->DisplayName($key)),
+                    'Value'   => is_numeric($raw) ? $this->TimeText((float) $raw) : '',
+                    'Access'  => '',
+                    'Archive' => $this->IsArchived($ident . '_text') ? $this->Translate('archived – stays') : '',
+                    'Key'     => $textKey
+                ];
+            }
         }
         return $rows;
     }

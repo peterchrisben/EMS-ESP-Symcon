@@ -1,7 +1,12 @@
 {
     "translations": {
         "de": {
+            "%d day": "%d Tag",
+            "%d days": "%d Tage",
+            "%d h": "%d Std",
+            "%d min": "%d Min",
             "%d of %d values created": "%d von %d Werten angelegt",
+            "%s · as text": "%s · als Text",
             ".": ",",
             "All": "Alle",
             "Allow control (change values from Symcon)": "Steuerung freigeben (Werte aus Symcon ändern)",

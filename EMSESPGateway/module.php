@@ -46,6 +46,7 @@ class EMSESPGateway extends IPSModule
         $this->RegisterPropertyString('BaseTopic', 'ems-esp');
         $this->RegisterPropertyString('Host', '');
         $this->RegisterPropertyString('ApiKey', '');
+        $this->RegisterPropertyBoolean('TimeText', false);   // operating times also as text in the areas
         // Up to version 1.0 the values were selected here. Kept, so that the areas can take over the selection.
         $this->RegisterPropertyBoolean('AllowControl', false);
         foreach (EMSESPCatalog::AREAS as $area) {
@@ -94,6 +95,7 @@ class EMSESPGateway extends IPSModule
         $this->SetTimerInterval('Watch', self::WATCH_MS);
         $this->Watch();
         $this->ScheduleLoad();
+        $this->NotifyAreas(); // settings such as "operating times as text" apply to the areas at once
     }
 
     public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
@@ -465,7 +467,8 @@ class EMSESPGateway extends IPSModule
             'HeatPump'    => $this->IsHeatPump(),
             'NamesLoaded' => $this->Meta() !== [],
             'Connected'   => $this->GetStatus() === 102 && (int) $this->GetBuffer('LastMessage') > 0,
-            'Gateway'     => IPS_GetName($this->InstanceID)
+            'Gateway'     => IPS_GetName($this->InstanceID),
+            'TimeText'    => $this->ReadPropertyBoolean('TimeText')
         ];
     }
 
@@ -837,6 +840,9 @@ class EMSESPGateway extends IPSModule
                     }
                     $item['rowCount'] = count($item['values']);
                     break;
+                case 'TimeTextInfo':
+                    $item['caption'] = $this->TimeTextInfo();
+                    break;
                 case 'OldVariables':
                     $old = $this->OldVariables();
                     if ($old === 0) {
@@ -854,6 +860,41 @@ class EMSESPGateway extends IPSModule
             $result[] = $item;
         }
         return $result;
+    }
+
+    /** How many text variables the switch "operating times as text" concerns (created operating times per area). */
+    private function TimeTextInfo(): string
+    {
+        $parts = [];
+        $total = 0;
+        foreach ($this->AreaInstances() as $area => $id) {
+            $count = 0;
+            foreach (IPS_GetChildrenIDs($id) as $child) {
+                $key = $this->KeyForIdent(IPS_GetObject($child)['ObjectIdent']);
+                $meta = $key !== null ? ($this->Meta()[$key] ?? null) : null;
+                if ($meta !== null && $meta['type'] === 'number' && !$meta['w'] && in_array(mb_strtolower((string) $meta['uom']), ['min', 'minutes', 'minuten'], true)) {
+                    $count++;
+                }
+            }
+            if ($count > 0) {
+                $parts[] = $this->AreaCaption($area) . ' ' . $count;
+                $total += $count;
+            }
+        }
+        if ($total === 0) {
+            return $this->Translate('No operating times created yet – tick them in the areas (e.g. heat pump: total operating time).');
+        }
+        return sprintf($this->Translate('Concerns currently %d created values: %s.'), $total, implode(', ', $parts));
+    }
+
+    private function KeyForIdent(string $ident): ?string
+    {
+        foreach ($this->Known() as $key) {
+            if (EMSESPCatalog::Ident($key) === $ident) {
+                return $key;
+            }
+        }
+        return null;
     }
 
     private function AreasInfoText(): string

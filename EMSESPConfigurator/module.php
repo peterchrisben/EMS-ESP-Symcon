@@ -68,8 +68,7 @@ class EMSESPConfigurator extends IPSModule
                 'create'     => [
                     'moduleID'      => EMSESPGUID::AREA,
                     'configuration' => ['Area' => $area],
-                    'name'          => $caption,
-                    'location'      => [$this->Translate('Heating')]
+                    'name'          => $caption
                 ]
             ];
             unset($existing[$area]);

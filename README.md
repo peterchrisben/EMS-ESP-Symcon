@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 7)
+**Aktuelle Version:** 1.1 (Build 8)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -55,7 +55,7 @@ Das Modul besteht aus drei Instanzen:
 
 1. Instanz „EMS-ESP Gateway“ anlegen (Suche nach „EMS-ESP“), als Gateway den MQTT-Server wählen, Formular ausfüllen (siehe Tabelle).
 2. Im Gateway „Konfigurator anlegen“ drücken (oder *Instanz hinzufügen* → „EMS-ESP Konfigurator“, als Gateway das EMS-ESP Gateway wählen). Symcon legt ihn unter „Konfigurator Instanzen“ ab, „Konfigurator öffnen“ im Gateway führt hin.
-3. Im Konfigurator die gewünschten Bereiche markieren und „Anlegen“ – den Ort im Objektbaum wählt man dabei (Vorschlag: Kategorie „Heizung“).
+3. Im Konfigurator die gewünschten Bereiche markieren und „Anlegen“ – den Ort im Objektbaum wählt man oben unter „Erstelle neue Instanzen in“ (ohne Auswahl: Hauptkategorie).
 
 Formular des Gateways:
 
@@ -75,6 +75,7 @@ Jeder Bereich hat im Formular eine Liste: Haken = Variable anlegen. Die Knöpfe 
 
 - In Heizkreisen und Warmwasser fehlt der Kreis vor dem Namen („Betriebsart“ statt „HK1 Betriebsart“) – die Instanz sagt schon, welcher Kreis es ist.
 - Schaltzeiten zeigt das Modul auf Deutsch („Mo 05:00 Uhr an, 23:00 Uhr aus“), das EMS-ESP sendet sie immer englisch.
+- **Betriebszeiten als Text:** Im Gateway unter „Anzeige“ lässt sich einschalten, dass zu jeder angelegten Betriebszeit (in Minuten) eine zweite Variable mit gleichem Namen dazukommt, z. B. „51 Tage 9 Std 36 Min“. Sie steht direkt unter der Minuten-Variable, die unverändert bleibt (Archiv, Diagramme). In der Liste des Bereichs heißt die Zeile „… · als Text“ und lässt sich einzeln abwählen. Einstellungen in Minuten (Verzögerungen, Startzeiten) bekommen keinen Text.
 
 - Es erscheinen nur Werte, die die Anlage wirklich meldet. Das EMS-ESP kennt für viele Geräte mehr Werte, als die einzelne Anlage liefert.
 - Werte vom Mischer stehen im passenden Heizkreis, Warmwasser-Werte von Wärmepumpe und Regler zusammen unter „Warmwasser“.

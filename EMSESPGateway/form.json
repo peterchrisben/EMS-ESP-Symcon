@@ -76,6 +76,28 @@
                     ]
                 }
             ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "DisplayPanel",
+            "caption": "Display",
+            "items": [
+                {
+                    "type": "CheckBox",
+                    "name": "TimeText",
+                    "caption": "Operating times also as text (days, hours, minutes)"
+                },
+                {
+                    "type": "Label",
+                    "caption": "For every created operating time (in minutes) a second variable with the same name is added, e.g. \"51 days 9 h 36 min\", \"9 h 36 min\", \"36 min\". It lies directly below. The variable in minutes stays as it is (archive, charts). In the lists of the areas the text rows can be deselected one by one.",
+                    "italic": true
+                },
+                {
+                    "type": "Label",
+                    "name": "TimeTextInfo",
+                    "caption": ""
+                }
+            ]
         }
     ],
     "actions": [

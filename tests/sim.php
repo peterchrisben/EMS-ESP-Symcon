@@ -215,7 +215,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 7)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 8)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -243,7 +243,7 @@ check('Keine alten Variablen gemeldet', item($f, 'OldVariables') === null);
 
 $rowsCfg = configRows($cfg);
 check('Konfigurator: Bereiche', array_keys($rowsCfg) === ['Wärmepumpe', 'Warmwasser', 'Sensoren des Gateways'], implode(',', array_keys($rowsCfg)));
-check('Konfigurator: Anlegen mit Bereich, Name, Ort', ($rowsCfg['Wärmepumpe']['create'] ?? null) === ['moduleID' => '{EDF8C266-A6E2-4144-94D2-E099CAABADF3}', 'configuration' => ['Area' => 'Heat'], 'name' => 'Wärmepumpe', 'location' => ['Heizung']], json_encode($rowsCfg['Wärmepumpe'] ?? null));
+check('Konfigurator: Anlegen mit Bereich und Name, ohne Ort-Vorschlag', ($rowsCfg['Wärmepumpe']['create'] ?? null) === ['moduleID' => '{EDF8C266-A6E2-4144-94D2-E099CAABADF3}', 'configuration' => ['Area' => 'Heat'], 'name' => 'Wärmepumpe'], json_encode($rowsCfg['Wärmepumpe'] ?? null));
 check('Konfigurator: noch nicht angelegt', $rowsCfg['Wärmepumpe']['instanceID'] === 0);
 
 $heat = area($gw, 'Heat');
@@ -562,7 +562,42 @@ Stub::$objects[$late]['status'] = 201;
 Stub::$instances[$late]->MessageSink(time(), $gw, IM_CHANGESTATUS, [102, 0]);
 check('Gateway wird aktiv: Bereich auch', Stub::$objects[$late]['status'] === 102);
 
-// ------------------------------------------------------------------ 16. translations
+// ------------------------------------------------------------------ 16. operating times also as text (Stefan's wish 21.12.)
+$f = form($gw);
+check('Abschnitt Anzeige im oberen Teil', findItem($f['elements'], 'TimeText') !== null);
+check('Ohne Schalter keine Text-Zeilen', row(form($heat), 'Values', 'boiler.uptimetotal#text') === null);
+check('Hinweis ohne angelegte Betriebszeiten', str_contains(item($f, 'TimeTextInfo')['caption'], 'Noch keine Betriebszeiten'), item($f, 'TimeTextInfo')['caption']);
+select($heat, ['boiler.outdoortemp' => true, 'boiler.uptimetotal' => true, 'boiler.uptimecompheating' => true, 'boiler.pumpdelay' => true]);
+check('Anzahl betroffener Werte', item(form($gw), 'TimeTextInfo')['caption'] === 'Betrifft zurzeit 2 angelegte Werte: Wärmepumpe 2.', item(form($gw), 'TimeTextInfo')['caption']);
+setProp($gw, 'TimeText', true);
+$up = vid($heat, 'boiler_uptimetotal');
+$upText = vid($heat, 'boiler_uptimetotal_text');
+check('Text-Variable angelegt', $upText !== 0 && Stub::$objects[$upText]['vtype'] === 3);
+check('Text: Tage, Std, Min', val($heat, 'boiler_uptimetotal_text') === '2 Tage 2 Std 32 Min', (string) val($heat, 'boiler_uptimetotal_text'));
+check('Gleicher Name wie die Minuten-Variable', IPS_GetName($upText) === IPS_GetName($up));
+check('Direkt darunter, kein Kind', Stub::$objects[$upText]['parent'] === $heat && Stub::$objects[$upText]['pos'] === Stub::$objects[$up]['pos'] + 1);
+check('Minuten-Variable bleibt Zahl', val($heat, 'boiler_uptimetotal') === 3032.0);
+check('Einstellung in Minuten bekommt keinen Text', vid($heat, 'boiler_pumpdelay_text') === 0 && row(form($heat), 'Values', 'boiler.pumpdelay#text') === null);
+$f = form($heat);
+check('Text-Zeile in der Tabelle „· als Text“', row($f, 'Values', 'boiler.uptimetotal#text')['Name'] === 'Gesamtbetriebszeit Wärmepumpe · als Text' && row($f, 'Values', 'boiler.uptimetotal#text')['Show'] === true, json_encode(row($f, 'Values', 'boiler.uptimetotal#text')));
+$keys = array_column(rows($f, 'Values'), 'Key');
+check('Text-Zeile direkt unter der Minuten-Zeile', array_search('boiler.uptimetotal#text', $keys, true) === array_search('boiler.uptimetotal', $keys, true) + 1);
+check('Text-Zeile für nicht angelegte Zeit nicht angehakt', row($f, 'Values', 'boiler.uptimecompcooling#text') === null || row($f, 'Values', 'boiler.uptimecompcooling#text')['Show'] === false);
+receive($gw, 'ems-esp/boiler_data', ['uptimetotal' => 74016]);
+check('Text folgt dem Wert', val($heat, 'boiler_uptimetotal_text') === '51 Tage 9 Std 36 Min', (string) val($heat, 'boiler_uptimetotal_text'));
+receive($gw, 'ems-esp/boiler_data', ['uptimetotal' => 576]);
+check('Unter einem Tag', val($heat, 'boiler_uptimetotal_text') === '9 Std 36 Min');
+receive($gw, 'ems-esp/boiler_data', ['uptimetotal' => 36]);
+check('Unter einer Stunde', val($heat, 'boiler_uptimetotal_text') === '36 Min');
+receive($gw, 'ems-esp/boiler_data', ['uptimetotal' => 1440]);
+check('Genau ein Tag', val($heat, 'boiler_uptimetotal_text') === '1 Tag 0 Std 0 Min');
+select($heat, ['boiler.outdoortemp' => true, 'boiler.uptimetotal' => true, 'boiler.uptimetotal#text' => false, 'boiler.uptimecompheating' => true]);
+check('Text-Zeile einzeln abwählbar', vid($heat, 'boiler_uptimetotal_text') === 0 && vid($heat, 'boiler_uptimecompheating_text') !== 0);
+setProp($gw, 'TimeText', false);
+check('Schalter aus: Text-Variablen weg', vid($heat, 'boiler_uptimecompheating_text') === 0 && row(form($heat), 'Values', 'boiler.uptimecompheating#text') === null);
+check('Minuten-Variablen bleiben', vid($heat, 'boiler_uptimetotal') !== 0 && vid($heat, 'boiler_uptimecompheating') !== 0);
+
+// ------------------------------------------------------------------ 17. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;
