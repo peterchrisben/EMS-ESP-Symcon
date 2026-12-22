@@ -203,8 +203,75 @@
                 },
                 {
                     "type": "Label",
-                    "name": "FaultPackInfo",
-                    "caption": ""
+                    "caption": "Explanations of the fault codes",
+                    "bold": true
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "Label",
+                            "name": "FaultPackInfo",
+                            "caption": "",
+                            "italic": true
+                        },
+                        {
+                            "type": "PopupButton",
+                            "caption": "Set up explanations …",
+                            "popup": {
+                                "caption": "Explanations of the fault codes",
+                                "items": [
+                                    {
+                                        "type": "Label",
+                                        "caption": "EMS-ESP can explain many fault codes (fault code pack, installed in EMS-ESP under \"Download/Upload\"). It gives out these packs only after a sign-in – the API key is not enough for that."
+                                    },
+                                    {
+                                        "type": "Label",
+                                        "caption": "Recommendation: in EMS-ESP create a user of its own without admin rights under Settings → Security → Users (e.g. \"symcon\") and enter it here – not the admin password.",
+                                        "italic": true
+                                    },
+                                    {
+                                        "type": "RowLayout",
+                                        "items": [
+                                            {
+                                                "type": "ValidationTextBox",
+                                                "name": "FaultUser",
+                                                "caption": "User in EMS-ESP",
+                                                "width": "240px"
+                                            },
+                                            {
+                                                "type": "PasswordTextBox",
+                                                "name": "FaultPassword",
+                                                "caption": "Password",
+                                                "width": "240px"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "RowLayout",
+                                        "items": [
+                                            {
+                                                "type": "Button",
+                                                "caption": "Check sign-in",
+                                                "onClick": "IPS_RequestAction($id, 'SignInTest', json_encode([$FaultUser, $FaultPassword]));"
+                                            },
+                                            {
+                                                "type": "Label",
+                                                "name": "SignInResult",
+                                                "caption": "",
+                                                "italic": true
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "Label",
+                                        "caption": "Leave empty = no explanations, nothing else changes. The explanations come from the pack, without guarantee. Takes effect after \"Apply changes\".",
+                                        "italic": true
+                                    }
+                                ]
+                            }
+                        }
+                    ]
                 }
             ]
         },

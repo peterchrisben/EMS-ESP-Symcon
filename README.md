@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 13)
+**Aktuelle Version:** 1.1 (Build 14)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -112,6 +112,8 @@ Das Gateway hat eigene Variablen zum Zustand der ganzen Anlage, auswählbar unte
 Die Geräte melden ihren „Letzten Fehler“. Das Modul schreibt jeden neuen Eintrag ins Störungsprotokoll (unten im Gateway, die letzten 50, Klick zeigt Ursache und Maßnahme), mit Warnung im Meldungsfenster und auf Wunsch als Push-Nachricht. Was ein Gerät beim Einrichten schon meldet, kommt einmal ins Protokoll (mit *), aber ohne Warnung und Push.
 
 **Erklärungen:** Ist im EMS-ESP ein Fehlercode-Paket installiert (EMS-ESP → Einstellungen → Herunterladen/Hochladen, Pakete von github.com/emsesp/faultcodes), liest das Modul die Erklärung von dort und zeigt sie im Protokoll, in „Letzte Störung“ und in der Push-Nachricht. Es gelten dieselben Regeln wie in der EMS-ESP-Oberfläche (Marke, Gerät, Zusatzcode) – Symcon zeigt also dieselbe Erklärung bzw. ebenfalls keine. Das Modul liefert selbst keine Texte mit, die Erklärungen sind ohne Gewähr. Ein später installiertes Paket findet das Modul innerhalb einer Stunde.
+
+**Anmeldung für die Erklärungen:** Das EMS-ESP gibt seine Fehlercode-Pakete nur nach einer Anmeldung heraus – der API-Schlüssel reicht dafür nicht (HTTP 401). Im Gateway unter „Störungen und Wartung“ → „Erklärungen einrichten …“ trägt man deshalb einen Benutzer des EMS-ESP mit Passwort ein. Ein Benutzer ohne Admin-Rechte genügt; am besten im EMS-ESP unter Einstellungen → Sicherheit → Benutzer einen eigenen anlegen (z. B. „symcon“) statt das Admin-Passwort zu nehmen. „Anmeldung prüfen“ zeigt sofort, ob es klappt und welches Paket gefunden wurde. Das Modul meldet sich wie die Weboberfläche an (/rest/signIn), behält die Anmeldung im Arbeitsspeicher und meldet sich bei Bedarf neu an; das Passwort geht nur an das EMS-ESP und steht nie im Debug. Felder leer = keine Erklärungen, sonst ändert sich nichts.
 
 ### Kachel
 

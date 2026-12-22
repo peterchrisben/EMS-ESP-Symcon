@@ -41,3 +41,4 @@
 | Kachel | Kachel-Visu: Gateway-Instanz als Kachel einfügen – Kopf, Werte, Heizkreise, Heute, Fuß richtig; hell und dunkel; auch in der App | Build 13 | offen |
 | Kachel klein | Kachel auf klein stellen: Zustand, Leistung, Außen, WW lesbar | Build 13 | offen |
 | Kachel Verlauf | Nach einigen Stunden: Leistungskurve füllt sich (orange Heizen, rosa Warmwasser); mit archivierter Außentemperatur sofort volle Kurve | Build 13 | offen |
+| Erklärungen einrichten | Im EMS-ESP Benutzer ohne Admin anlegen, im Gateway „Erklärungen einrichten …“ → eintragen → „Anmeldung prüfen“: „Angemeldet · 1 Paket(e) gefunden: buderus …“; nach Übernehmen Zeile „Angemeldet als …“, im Protokoll Spalte „Erklärung“ gefüllt bzw. „nicht im Fehlercode-Paket“ | Build 14 | offen |

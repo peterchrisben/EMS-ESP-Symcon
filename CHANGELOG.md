@@ -2,6 +2,15 @@
 
 ## Version 1.1
 
+### Build 14 (22.12.2026)
+
+#### Neu
+- Anmeldung für die Erklärungen zu den Fehlercodes: Das EMS-ESP gibt seine Fehlercode-Pakete nur nach einer Anmeldung heraus (mit dem API-Schlüssel HTTP 401). Im Gateway unter „Störungen und Wartung“ neuer Abschnitt „Erklärungen zu den Fehlercodes“ mit Knopf „Erklärungen einrichten …“: Popup mit kurzer Erklärung, Benutzer und Passwort des EMS-ESP (ein Benutzer ohne Admin-Rechte genügt) und „Anmeldung prüfen“ mit Ergebnis im Klartext.
+- Das Modul meldet sich wie die Weboberfläche an, behält die Anmeldung im Arbeitsspeicher, meldet sich bei abgelaufener Anmeldung selbst neu an und schreibt das Passwort nie ins Debug. Ohne Benutzer bleibt alles wie bisher (API-Schlüssel).
+
+#### Geändert
+- Zeile zum Fehlercode-Paket mit Klartext: „Noch nicht eingerichtet …“, „Angemeldet als … · Paket …“, „Anmeldung … hat nicht geklappt: …“.
+
 ### Build 13 (22.12.2026)
 
 #### Neu

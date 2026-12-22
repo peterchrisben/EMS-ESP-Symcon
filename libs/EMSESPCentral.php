@@ -320,24 +320,17 @@ trait EMSESPCentral
 
     private function LoadFaultPack(string $brand, string $lang): ?array
     {
-        $host = $this->Host();
-        $key = trim($this->ReadPropertyString('ApiKey'));
-        if ($host === '' || $key === '') {
-            return null;
-        }
-        [$code, $body] = $this->HttpGet('http://' . $host . '/rest/faultPack?brand=' . rawurlencode($brand) . '&lang=' . rawurlencode($lang), $key);
+        [$code, $body] = $this->RestGet('/rest/faultPack?brand=' . rawurlencode($brand) . '&lang=' . rawurlencode($lang));
         return $code === 200 ? EMSESPFaults::DecodePack($body) : null;
     }
 
     /** List of the packs installed on EMS-ESP (with names, hourly in Watch). Entries without explanation are looked up again. */
     private function LoadFaultPacks(): void
     {
-        $host = $this->Host();
-        $key = trim($this->ReadPropertyString('ApiKey'));
-        if ($host === '' || $key === '') {
+        if ($this->Host() === '' || (trim($this->ReadPropertyString('ApiKey')) === '' && trim($this->ReadPropertyString('FaultUser')) === '')) {
             return;
         }
-        [$code, $body] = $this->HttpGet('http://' . $host . '/rest/faultPacks', $key);
+        [$code, $body] = $this->RestGet('/rest/faultPacks');
         $before = $this->ReadJson('FaultPacks');
         $state = ['time' => time(), 'code' => $code, 'packs' => $code === 200 ? EMSESPFaults::PackList(json_decode($body, true)) : ($before['packs'] ?? [])];
         $this->WriteAttributeString('FaultPacks', json_encode($state, self::JSON_FLAGS));
@@ -356,25 +349,6 @@ trait EMSESPCentral
         }
         $this->WriteAttributeString('Faults', json_encode($log, self::JSON_FLAGS));
         $this->UpdateFaultVariables();
-    }
-
-    /** Line in the form about the fault code pack. */
-    private function FaultPackInfo(): string
-    {
-        $state = $this->ReadJson('FaultPacks');
-        if (!isset($state['code'])) {
-            return $this->Translate('Fault code pack: not checked yet (needs the API key).');
-        }
-        if ($state['code'] !== 200 && ($state['packs'] ?? []) === []) {
-            return sprintf($this->Translate('Fault code pack: the list of EMS-ESP could not be read (HTTP %d) – explanations are not available.'), $state['code']);
-        }
-        if (($state['packs'] ?? []) === []) {
-            return $this->Translate('Fault code pack: none installed. Install it in EMS-ESP under Settings → Download/Upload – the explanations then also appear here.');
-        }
-        $names = array_map(static function (array $pack): string {
-            return $pack['brand'] . ' (' . $pack['lang'] . ($pack['version'] !== '' ? ', ' . $pack['version'] : '') . ')';
-        }, $state['packs']);
-        return sprintf($this->Translate('Fault code pack of EMS-ESP: %s. The explanations come from the pack, without guarantee – follow the documentation of your product.'), implode(', ', $names));
     }
 
     /** Rows of the list "Fault log". */

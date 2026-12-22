@@ -30,7 +30,17 @@ class EMSESPTest extends EMSESPGateway
     {
         self::$requests[] = [$url, $key];
         $path = (string) parse_url($url, PHP_URL_PATH);
-        return self::$api[$path] ?? [404, '{"message":"unknown"}'];
+        $answer = self::$api[$path] ?? [404, '{"message":"unknown"}'];
+        return is_callable($answer) ? $answer($key) : $answer; // a function answers depending on key or token
+    }
+
+    public static array $posts = [];
+
+    protected function HttpPost(string $url, string $json): array
+    {
+        self::$posts[] = [(string) parse_url($url, PHP_URL_PATH), $json];
+        $answer = self::$api['POST ' . parse_url($url, PHP_URL_PATH)] ?? [404, ''];
+        return is_callable($answer) ? $answer($json) : $answer;
     }
 
     public function TestBuffer(string $name, string $value): void
@@ -215,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 13)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 14)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -776,7 +786,7 @@ $state['thermostat'] = [['name' => 'BC400', 'brand' => '', 'product' => 200]];
 Stub::$instances[$gw]->__setAttr('DeviceInfo', json_encode($state));
 Stub::$instances[$gw]->__setAttr('FaultPacks', json_encode(['time' => 0]));
 Stub::FireTimer($gw, 'Watch');
-check('Paket-Hinweis mit Paket', str_contains(item(form($gw), 'FaultPackInfo')['caption'], 'buderus (de, test)'), item(form($gw), 'FaultPackInfo')['caption']);
+check('Paket-Hinweis mit Paket', str_contains(item(form($gw), 'FaultPackInfo')['caption'], 'Paket buderus (de, Stand test)'), item(form($gw), 'FaultPackInfo')['caption']);
 $po = Stub::NewID();
 Stub::$objects[$po] = ['type' => 'instance', 'parent' => 0, 'name' => 'Pushover Stefan', 'class' => 'Pushover', 'module' => '{CAA4B646-5571-4B72-8897-7A3739B25C99}', 'status' => 102];
 IPS_SetProperty($gw, 'PushVisu2', $po);
@@ -880,7 +890,58 @@ receive($gw, 'ems-esp/status', 'offline');
 check('Kachel: offline', tileData($gw)['kind'] === 'offline' && tileData($gw)['state'] === 'Keine Verbindung');
 receive($gw, 'ems-esp/status', 'online');
 
-// ------------------------------------------------------------------ 20. translations
+// ------------------------------------------------------------------ 20. sign-in for the fault code packs (Build 14)
+// Like EMS-ESP 3.10: the packs only after a sign-in, the API key gets 401
+$list = json_encode(['packs' => [['brand' => 'buderus', 'lang' => 'de', 'version' => '2026-12-20', 'count' => 3]]]);
+EMSESPTest::$api['/rest/faultPacks'] = fn(string $key) => $key === 'jwt-1' || $key === 'jwt-2' ? [200, $list] : [401, ''];
+EMSESPTest::$api['/rest/faultPack'] = fn(string $key) => $key === 'jwt-1' || $key === 'jwt-2' ? [200, gzencode(json_encode($pack))] : [401, ''];
+$tokens = ['jwt-1'];
+EMSESPTest::$api['POST /rest/signIn'] = function (string $json) use (&$tokens) {
+    $in = json_decode($json, true);
+    return $in['username'] === 'symcon' && $in['password'] === 'geheim' ? [200, json_encode(['access_token' => array_shift($tokens) ?? 'jwt-x'])] : [401, ''];
+};
+Stub::$instances[$gw]->__setAttr('FaultPacks', json_encode(['time' => 0]));
+Stub::FireTimer($gw, 'Watch');
+$f = form($gw);
+check('Anmeldung: ohne Benutzer „noch nicht eingerichtet“ (API-Schlüssel → 401)', item($f, 'FaultPackInfo')['caption'] === 'Noch nicht eingerichtet – das EMS-ESP gibt seine Fehlercode-Pakete nur nach einer Anmeldung heraus.', item($f, 'FaultPackInfo')['caption']);
+$popup = json_encode($f['elements']);
+check('Anmeldung: Felder im Popup', str_contains($popup, '"name":"FaultUser"') && str_contains($popup, '"type":"PasswordTextBox","name":"FaultPassword"'));
+Stub::$instances[$gw]->RequestAction('SignInTest', json_encode(['symcon', 'falsch']));
+check('Anmeldung prüfen: falsches Passwort', (Stub::$instances[$gw]->__formFields()['SignInResult']['caption'] ?? '') === 'Anmeldung abgelehnt – Benutzer oder Passwort falsch.', Stub::$instances[$gw]->__formFields()['SignInResult']['caption'] ?? '');
+Stub::$instances[$gw]->RequestAction('SignInTest', json_encode(['', '']));
+check('Anmeldung prüfen: leer', (Stub::$instances[$gw]->__formFields()['SignInResult']['caption'] ?? '') === 'Bitte Benutzer und Passwort eintragen.');
+$tokens = ['jwt-1', 'jwt-1'];
+Stub::$instances[$gw]->RequestAction('SignInTest', json_encode(['symcon', 'geheim']));
+check('Anmeldung prüfen: ok mit Paket', (Stub::$instances[$gw]->__formFields()['SignInResult']['caption'] ?? '') === 'Angemeldet · 1 Paket(e) gefunden: buderus (de, Stand 2026-12-20).', Stub::$instances[$gw]->__formFields()['SignInResult']['caption'] ?? '');
+// Apply the user: the list is read with the token, open entries get their explanation
+$log = json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true);
+array_unshift($log, ['time' => time(), 'type' => 'thermostat', 'device' => 'Regler', 'code' => 'A11', 'number' => 801, 'period' => '', 'raw' => '', 'initial' => true]);
+Stub::$instances[$gw]->__setAttr('Faults', json_encode($log));
+$tokens = ['jwt-1'];
+EMSESPTest::$posts = [];
+IPS_SetProperty($gw, 'FaultUser', 'symcon');
+IPS_SetProperty($gw, 'FaultPassword', 'geheim');
+IPS_ApplyChanges($gw);
+$f = form($gw);
+check('Anmeldung: Zeile „angemeldet als“', item($f, 'FaultPackInfo')['caption'] === 'Angemeldet als „symcon“ · Paket buderus (de, Stand 2026-12-20).', item($f, 'FaultPackInfo')['caption']);
+check('Anmeldung: alte Störung bekommt ihre Erklärung', (json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true)[0]['title'] ?? '') === 'Allgemeiner Testfehler');
+check('Anmeldung: einmal angemeldet', count(EMSESPTest::$posts) === 1, (string) count(EMSESPTest::$posts));
+// Token is kept; when EMS-ESP rejects it (401), the module signs in once more
+EMSESPTest::$api['/rest/faultPacks'] = fn(string $key) => $key === 'jwt-2' ? [200, $list] : [401, ''];
+$tokens = ['jwt-2'];
+Stub::$instances[$gw]->__setAttr('FaultPacks', json_encode(['time' => 0, 'code' => 200, 'packs' => []]));
+Stub::FireTimer($gw, 'Watch');
+check('Anmeldung: abgelaufenes Token → neu angemeldet', count(EMSESPTest::$posts) === 2 && str_starts_with(item(form($gw), 'FaultPackInfo')['caption'], 'Angemeldet als „symcon“'), (string) count(EMSESPTest::$posts));
+// Wrong password applied: clear text in the line
+IPS_SetProperty($gw, 'FaultPassword', 'falsch');
+IPS_ApplyChanges($gw);
+check('Anmeldung: falsches Passwort in der Zeile', item(form($gw), 'FaultPackInfo')['caption'] === 'Anmeldung als „symcon“ hat nicht geklappt: Anmeldung abgelehnt – Benutzer oder Passwort falsch.', item(form($gw), 'FaultPackInfo')['caption']);
+check('Passwort nie im Debug oder Log', count(array_filter(Stub::$log, fn($l) => str_contains($l, 'geheim') || str_contains($l, 'falsch"'))) === 0);
+IPS_SetProperty($gw, 'FaultUser', '');
+IPS_SetProperty($gw, 'FaultPassword', '');
+IPS_ApplyChanges($gw);
+
+// ------------------------------------------------------------------ 21. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;

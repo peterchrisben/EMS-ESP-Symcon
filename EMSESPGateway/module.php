@@ -21,6 +21,7 @@ require_once __DIR__ . '/../libs/EMSESPFaults.php';
 require_once __DIR__ . '/../libs/EMSESPPush.php';
 require_once __DIR__ . '/../libs/EMSESPCentral.php';
 require_once __DIR__ . '/../libs/EMSESPTile.php';
+require_once __DIR__ . '/../libs/EMSESPLogin.php';
 
 class EMSESPGateway extends IPSModule
 {
@@ -28,6 +29,7 @@ class EMSESPGateway extends IPSModule
     use EMSESPPush;
     use EMSESPCentral;
     use EMSESPTile;
+    use EMSESPLogin;
 
     /**
      * Variables of the central unit: key => [name, type, position, in the basic selection].
@@ -98,6 +100,8 @@ class EMSESPGateway extends IPSModule
         $this->RegisterPropertyInteger('PushVisu1', 0);       // targets of push messages (tile visualization, WebFront, Pushover)
         $this->RegisterPropertyInteger('PushVisu2', 0);
         $this->RegisterPropertyString('CentralValues', '[]');  // selection of the variables of the central unit [{Show, Key}]
+        $this->RegisterPropertyString('FaultUser', '');        // user of EMS-ESP for the fault code packs (sign-in)
+        $this->RegisterPropertyString('FaultPassword', '');
         $this->RegisterPushProperties();
         // Up to version 1.0 the values were selected here. Kept, so that the areas can take over the selection.
         $this->RegisterPropertyBoolean('AllowControl', false);
@@ -120,6 +124,8 @@ class EMSESPGateway extends IPSModule
         $this->RegisterAttributeString('LastCodes', '{}');     // key "<device>.lastcode" => last text seen
         $this->RegisterAttributeString('FaultPacks', '{}');    // installed fault code packs of EMS-ESP {time, code, packs}
         $this->RegisterAttributeString('MaintenanceDue', '');  // maintenance message while due (for the all-clear)
+        $this->RegisterAttributeString('SignIn', '{}');        // result of the last sign-in {user, code, time}
+        $this->RegisterAttributeString('SignInSignature', ''); // user and password the result belongs to (hash)
 
         $this->RegisterTimer('Watch', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Watch\', \'\');');
         $this->RegisterTimer('Verify', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Verify\', \'\');');
@@ -152,6 +158,7 @@ class EMSESPGateway extends IPSModule
             $this->UpdateConnection(false);
             return;
         }
+        $this->CheckSignInChange();
         if ($this->GetBuffer('Started') === '') {
             $this->SetBuffer('Started', (string) time());
         }
@@ -201,6 +208,9 @@ class EMSESPGateway extends IPSModule
                 return;
             case 'ClearFaults':
                 $this->ClearFaults();
+                return;
+            case 'SignInTest':
+                $this->SignInTest((string) $Value);
                 return;
         }
         if ($this->HandlePushAction((string) $Ident, (string) $Value)) {
@@ -1081,6 +1091,24 @@ class EMSESPGateway extends IPSModule
         $code = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
         curl_close($curl);
         $this->SendDebug('API ' . parse_url($url, PHP_URL_PATH), 'HTTP ' . $code, 0);
+        return [$body === false ? 0 : $code, is_string($body) ? $body : ''];
+    }
+
+    protected function HttpPost(string $url, string $json): array
+    {
+        $curl = curl_init($url);
+        curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $json,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => self::HTTP_TIMEOUT,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'Accept: application/json']
+        ]);
+        $body = curl_exec($curl);
+        $code = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+        $this->SendDebug('POST ' . parse_url($url, PHP_URL_PATH), 'HTTP ' . $code, 0); // never the body: it holds the password
         return [$body === false ? 0 : $code, is_string($body) ? $body : ''];
     }
 
