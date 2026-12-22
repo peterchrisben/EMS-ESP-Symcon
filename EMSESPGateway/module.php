@@ -808,6 +808,7 @@ class EMSESPGateway extends IPSModule
             $reading = GetValue($meter);
             if (is_numeric($reading)) {
                 $values[EMSESPStats::EXT_KEY] = (float) $reading;
+                $values[EMSESPStats::EXT_ID] = $meter;
             }
         }
         return $values;

@@ -2,6 +2,13 @@
 
 ## Version 1.1
 
+### Build 16 (22.12.2026)
+
+#### Behoben
+- Eigener Stromzähler: Arbeitszahl heute, 7 Tage, Monat und Jahr war viel zu hoch, wenn der Zähler mitten im Zeitraum ausgewählt wurde (Wärme ab Periodenbeginn, Strom erst ab der Auswahl). Jetzt zählt bis zur Auswahl der Strom laut Wärmepumpe, danach der eigene Zähler – auch beim Wechseln oder Entfernen des Zählers. Bereits falsche Arbeitszahlen des laufenden Zeitraums korrigieren sich mit dem Update.
+- „Arbeitszahl gesamt“ blieb mit eigenem Zähler nicht laut Wärmepumpe, sondern rechnete mit dessen Zählerstand.
+- Heizkosten konnten beim Umstellen des Zählers einmalig springen.
+
 ### Build 15 (22.12.2026)
 
 #### Neu

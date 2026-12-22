@@ -43,6 +43,9 @@ final class EMSESPStats
     /** Key of the own electricity meter in the values (put there by the gateway). */
     public const EXT_KEY = 'ext.power';
 
+    /** Which variable the own meter is (put there by the gateway) – another meter must not be counted on from the old reading. */
+    public const EXT_ID = 'ext.id';
+
     /**
      * Counters per kind, each with alternatives: the first one whose first key is reported is used, further keys
      * are added. Heat pump: the "nrg…"/"meter…" counters have two decimals, "nrgsupp…"/"nrgcons…" only whole kWh;
@@ -190,10 +193,16 @@ final class EMSESPStats
         }
         $state['kind'] = $kind;
 
-        // Costs of the energy since the last call
+        if ($kind === self::KIND_HP) {
+            $state = self::CountPower($state, $values);
+        }
+
+        // Costs of the energy since the last call (not across a change of the meter)
         $energy = self::CostEnergy($kind, $values);
         if ($energy !== null) {
-            $last = $state['costLast'] ?? null;
+            $source = $kind === self::KIND_HP ? self::PowerSource($values) : 'fuel';
+            $last = ($state['costSource'] ?? '') === $source ? ($state['costLast'] ?? null) : null;
+            $state['costSource'] = $source;
             if ($price !== null && $price > 0 && is_numeric($last) && $energy >= $last && $energy - $last < 100) {
                 $euro = ($energy - $last) * $price / 100;
                 foreach (self::PERIODS as $period) {
@@ -211,7 +220,7 @@ final class EMSESPStats
                 if ($period === 'day' && isset($state['day']['id'])) {
                     $state = self::CloseDay($kind, $state, $values);
                 }
-                $state[$period] = ['id' => $id, 'base' => $readings, 'cost' => 0.0];
+                $state[$period] = ['id' => $id, 'base' => $readings, 'cost' => 0.0, 'power' => 0.0];
                 continue;
             }
             foreach ($readings as $key => $reading) {
@@ -225,6 +234,53 @@ final class EMSESPStats
             $state['day']['outN'] = ($state['day']['outN'] ?? 0) + 1;
         }
         return $state;
+    }
+
+    /**
+     * Adds the electricity since the last call to day, month and year. Counted step by step and not from a base reading,
+     * so that the meter may change within a period: until then the heat pump counts, from then on the own meter.
+     */
+    private static function CountPower(array $state, array $values): array
+    {
+        foreach (self::PERIODS as $period) {
+            if (isset($state[$period]['base']) && !isset($state[$period]['power'])) {
+                // state of an older build: so far according to the heat pump
+                $state[$period]['power'] = round(self::Delta(self::KIND_HP, 'powerWp', $period, $state, $values) ?? 0.0, 4);
+                unset($state['powerSource']);
+            }
+        }
+        $reading = self::Total(self::KIND_HP, 'power', $values);
+        if ($reading === null) {
+            return $state;
+        }
+        $step = self::PowerStep($state, $values);
+        foreach (self::PERIODS as $period) {
+            if (isset($state[$period]['power'])) {
+                $state[$period]['power'] = round($state[$period]['power'] + $step, 4);
+            }
+        }
+        $state['powerSource'] = self::PowerSource($values);
+        $state['powerLast'] = $reading;
+        return $state;
+    }
+
+    /** Electricity since the last call – 0 if the meter was changed or reset. */
+    private static function PowerStep(array $state, array $values): float
+    {
+        $reading = self::Total(self::KIND_HP, 'power', $values);
+        if ($reading === null || !isset($state['powerLast']) || ($state['powerSource'] ?? '') !== self::PowerSource($values)) {
+            return 0.0;
+        }
+        return max(0.0, $reading - (float) $state['powerLast']);
+    }
+
+    /** Name of the meter the electricity comes from at the moment. */
+    private static function PowerSource(array $values): string
+    {
+        if (self::Choice(self::KIND_HP, 'ext', $values) !== null) {
+            return self::EXT_KEY . ':' . ($values[self::EXT_ID] ?? '');
+        }
+        return implode('+', self::Choice(self::KIND_HP, 'powerWp', $values) ?? []);
     }
 
     /** The finished day as a record in the history, added to its month and year. */
@@ -323,7 +379,8 @@ final class EMSESPStats
                         self::Delta($kind, $power, $period, $state, $values)
                     );
                 }
-                $results['cop' . $part . '_total'] = self::Factor(self::Total($kind, $heat, $values), self::Total($kind, $power, $values));
+                // the own meter does not count since commissioning – "total" stays according to the heat pump
+                $results['cop' . $part . '_total'] = self::Factor(self::Total($kind, $heat, $values), self::Total($kind, $power === 'power' ? 'powerWp' : $power, $values));
             }
             $results['cop_7d'] = self::Factor(...self::LastDays($kind, $state, $values, 7));
             foreach (self::PERIODS as $period) {
@@ -500,6 +557,9 @@ final class EMSESPStats
         $base = $state[$period]['base'] ?? null;
         if ($keys === null || !is_array($base)) {
             return null;
+        }
+        if ($counter === 'power' && isset($state[$period]['power'])) {
+            return $state[$period]['power'] + self::PowerStep($state, $values);
         }
         $sum = 0.0;
         foreach ($keys as $key) {

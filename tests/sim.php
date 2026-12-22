@@ -225,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 15)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 16)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -972,6 +972,33 @@ $r = EMSESPStats::Compute('hp', EMSESPStats::Update('hp', $s2, $e1, $t + 600), $
 check('Eigener Zähler: 10 ÷ 3, laut WP 10 ÷ 2', $r['cop_day'] === round(10 / 3, 2) && $r['copwp_day'] === 5.0 && $r['powerwp_day'] === 2.0 && $r['power_day'] === 3.0, json_encode($r));
 check('Ohne eigenen Zähler keine „laut WP“-Werte', !isset(EMSESPStats::Compute('hp', $s, $v3)['copwp_day']));
 check('Vergleich nur mit eigenem Zähler verfügbar', EMSESPStats::Available('hp', $e1)['Compare'] === true && EMSESPStats::Available('hp', $v3)['Compare'] === false);
+// own meter chosen, changed and removed within a period (Build 16)
+$x = mktime(10, 0, 0, 12, 22, 2026);
+$hp = fn(float $heat, float $wp, ?float $ext = null, int $id = 1) => ['boiler.nrgtotal' => $heat, 'boiler.metertotal' => $wp] + ($ext === null ? [] : [EMSESPStats::EXT_KEY => $ext, EMSESPStats::EXT_ID => $id]);
+$m0 = EMSESPStats::Update('hp', [], $hp(100, 30), $x, 30.0);
+$m1 = EMSESPStats::Update('hp', $m0, $hp(400, 120), $x + 100, 30.0);
+$m2 = EMSESPStats::Update('hp', $m1, $hp(400, 120, 150), $x + 200, 30.0);
+$r = EMSESPStats::Compute('hp', $m2, $hp(400, 120, 150));
+check('Zähler mitten im Zeitraum gewählt: Arbeitszahl springt nicht', $r['cop_day'] === 3.33 && $r['cop_year'] === 3.33, json_encode($r));
+check('Kosten springen beim Umstellen nicht', $r['cost_day'] === 27.0, json_encode($r['cost_day']));
+$m3 = EMSESPStats::Update('hp', $m2, $hp(433, 130, 161), $x + 300, 30.0);
+$r = EMSESPStats::Compute('hp', $m3, $hp(433, 130, 161));
+check('Danach zählt der eigene Zähler: 333 ÷ (90 + 11)', $r['power_day'] === 101.0 && $r['cop_month'] === 3.3 && $r['cop_7d'] === 3.3 && $r['cost_day'] === 30.3, json_encode($r));
+check('Gesamt bleibt laut Wärmepumpe', $r['cop_total'] === round(433 / 130, 2), json_encode($r['cop_total']));
+$m4 = EMSESPStats::Update('hp', $m3, $hp(433, 130, 9000, 2), $x + 400, 30.0);
+check('Anderer Zähler: kein Sprung', EMSESPStats::Compute('hp', $m4, $hp(433, 130, 9000, 2))['power_day'] === 101.0);
+$m5 = EMSESPStats::Update('hp', $m4, $hp(433, 130), $x + 500, 30.0);
+$m5 = EMSESPStats::Update('hp', $m5, $hp(443, 133), $x + 600, 30.0);
+check('Zähler entfernt: weiter laut Wärmepumpe', EMSESPStats::Compute('hp', $m5, $hp(443, 133))['power_day'] === 104.0);
+$m6 = EMSESPStats::Update('hp', $m5, $hp(450, 135), $x + 86400, 30.0);
+check('Neuer Tag beginnt bei 0, Vortag im Verlauf', EMSESPStats::Compute('hp', $m6, $hp(450, 135))['power_day'] === 0.0 && $m6['days'][0]['power'] == 106, json_encode($m6['days']));
+$old = $m3; // state of Build 15: no counted electricity yet, meter already chosen
+foreach (['day', 'month', 'year'] as $period) {
+    unset($old[$period]['power']);
+}
+unset($old['powerSource'], $old['powerLast'], $old['costSource']);
+$old = EMSESPStats::Update('hp', $old, $hp(433, 130, 161), $x + 700, 30.0);
+check('Stand aus Build 15 korrigiert sich', EMSESPStats::Compute('hp', $old, $hp(433, 130, 161))['cop_year'] === 3.33);
 // boiler: energy input and burner
 $b0 = ['boiler.meterheat' => 20000.0, 'boiler.dhw.meter' => 8000.0, 'boiler.burnstarts' => 5000, 'boiler.burnworkmin' => 90000, 'boiler.gasmeterheat' => 1.0];
 $sb = EMSESPStats::Update('boiler', [], $b0, $t, 12.0);

@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 15)
+**Aktuelle Version:** 1.1 (Build 16)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -103,7 +103,7 @@ Im Bereich „Wärmepumpe“ bzw. „Kessel“ gibt es den Abschnitt „Auswertu
 | Takt | Starts heute, Laufzeit je Start heute (Kompressor bzw. Brenner) | beide | an |
 
 - **Rechnung Wärmepumpe:** Arbeitszahl = abgegebene Wärme ÷ aufgenommener Strom im Zeitraum. Das Modul nimmt die Zähler mit zwei Nachkommastellen („Gesamtenergie“, „Gesamtmessung“, „Energie Heizen“, „Messung Heizen“, Warmwasser „Energie“/„Messung“, jeweils mit Messung E-Heizer), sonst die ganzen kWh („gesamte Energieabgabe“, „Gesamtenergieverbrauch“ …). „heute“ ab Mitternacht, „Monat“ ab dem 1., „Jahr“ ab 1. Januar, „7 Tage“ heute und die sechs Tage davor, „gesamt“ seit Inbetriebnahme. Unter 0,2 kWh Strom im Zeitraum zeigt die Arbeitszahl „–“. Das EMS-ESP nennt die Arbeitszahl seit Inbetriebnahme „COP“ – gemeint ist dasselbe wie hier „Arbeitszahl gesamt“.
-- **Eigener Stromzähler (nur Wärmepumpe, optional):** Die Wärmepumpe zählt ihren Strom selbst; Umwälzpumpen, Steuerung und Standby fehlen dabei oft. Mit einem eigenen Zähler (Zählerstand in kWh, z. B. Shelly 3EM Pro) rechnen Arbeitszahl und Heizkosten mit dem gemessenen Strom; „gesamt“ sowie Heizen und Warmwasser getrennt bleiben laut Wärmepumpe (der Zähler trennt das nicht). Gezählt wird ab der Auswahl. Eine Leistungs-Variable (W) zeigt die Kachel als „gemessen“.
+- **Eigener Stromzähler (nur Wärmepumpe, optional):** Die Wärmepumpe zählt ihren Strom selbst; Umwälzpumpen, Steuerung und Standby fehlen dabei oft. Mit einem eigenen Zähler (Zählerstand in kWh, z. B. Shelly 3EM Pro) rechnen Arbeitszahl und Heizkosten mit dem gemessenen Strom; „gesamt“ sowie Heizen und Warmwasser getrennt bleiben laut Wärmepumpe (der Zähler trennt das nicht). Gezählt wird ab der Auswahl; bis dahin gilt im laufenden Tag, Monat und Jahr der Strom laut Wärmepumpe. Der Zähler lässt sich so jederzeit wählen, wechseln oder wieder entfernen. Eine Leistungs-Variable (W) zeigt die Kachel als „gemessen“.
 - **Rechnung Kessel:** Energieeinsatz = Zuwachs der Zähler des Kessels für Heizen und Warmwasser („Messung“, sonst Gaszähler bzw. „Energie“). Brennerstarts und Laufzeit je Start aus Brennerstarts und Brennerlaufzeit.
 - **Heizkosten:** Preis in ct/kWh, oder eine Preis-Variable (ct oder €/kWh, z. B. dynamischer Tarif) – die Variable hat Vorrang. Jede kWh wird mit dem Preis ihres Zeitpunkts gerechnet, ein neuer Preis gilt also nur ab dann.
 - **Zählbeginn:** Die Zähler des EMS-ESP laufen seit Inbetriebnahme, die Stände am Anfang von Tag, Monat und Jahr kennt das Modul aber erst ab dem Einrichten. „heute“, „Monat“ und „Jahr“ zählen deshalb ab dann, nicht rückwirkend – nur „gesamt“ stimmt sofort. Die Stände werden immer mitgeführt, auch für ausgeschaltete Gruppen. Für die Kachel merkt sich das Modul außerdem die letzten 62 Tage, 24 Monate und 10 Jahre.
