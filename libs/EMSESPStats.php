@@ -3,20 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Evaluation of the heat source from the counters EMS-ESP reports (they run since commissioning).
- *
- * Heat pump: performance factor (heat ÷ electricity) per day/month/year/7 days/total, heating and hot water apart,
- * heat and electricity, defrost energy and share, compressor starts and running time per start.
- * Boiler: energy input heating/hot water, burner starts and running time per start.
- * Both: costs (energy × price, with the price of the moment), and one record per day for the history.
- *
- * Electricity of a heat pump can come from an own meter: the gateway puts its reading as "ext.power" into the
- * values. Then "power" is the measured electricity, and the counters of the heat pump stay available as
- * "laut Wärmepumpe" (group Compare).
- *
- * The gateway keeps the counter readings at the start of each period ("bases") plus running sums (costs, outside
- * temperature) and the finished days, months and years. Everything here works on plain arrays – no Symcon
- * functions, so it can be tested on its own.
+ * Evaluation of the heat source. Nothing is counted or stored by the module: every figure of a period comes from the
+ * archive of Symcon (counters of EMS-ESP archived there as counter), "total" directly from the counters EMS-ESP reports.
+ * Not archived = no figure and no chart. The archive is only read (EMSESPArchive), never set up.
  */
 final class EMSESPStats
 {
@@ -37,14 +26,26 @@ final class EMSESPStats
     /** Below this much electricity in a period no performance factor is shown (a few watt-hours give silly ratios). */
     public const MIN_POWER_KWH = 0.2;
 
-    /** Finished days, months and years that are kept for the history. */
-    public const KEEP = ['days' => 62, 'months' => 24, 'years' => 10];
+    /** Bars in the history of the tile (running one included). */
+    public const HISTORY = ['day' => 7, 'month' => 12, 'year' => 10];
 
     /** Key of the own electricity meter in the values (put there by the gateway). */
     public const EXT_KEY = 'ext.power';
 
-    /** Which variable the own meter is (put there by the gateway) – another meter must not be counted on from the old reading. */
-    public const EXT_ID = 'ext.id';
+    /** Fields of a record: required counters first, then optional ones (only if archived for the same time). */
+    private const PARTS = [
+        self::KIND_HP => [
+            [['heat' => 'heat', 'power' => 'power'], ['defrost' => 'defrost', 'powerWp' => 'powerWp']],
+            [['heatH' => 'heatHeat', 'powerH' => 'heatPower'], []],
+            [['heatW' => 'dhwHeat', 'powerW' => 'dhwPower'], []]
+        ],
+        self::KIND_BOILER => [
+            [['fuelH' => 'fuelHeat', 'fuelW' => 'fuelDhw'], []]
+        ]
+    ];
+
+    /** Counters whose archives begin within this time (seconds) count as begun together. */
+    private const SAME_START = 600;
 
     /**
      * Counters per kind, each with alternatives: the first one whose first key is reported is used, further keys
@@ -144,210 +145,13 @@ final class EMSESPStats
     /** Key of a result in the list of an area (never collides with an EMS-ESP key, those start with the device). */
     public const LIST_PREFIX = 'calc.';
 
-    /** Identifier of the period a time falls in. */
-    public static function PeriodId(string $period, int $time): string
-    {
-        return date(['day' => 'Y-m-d', 'month' => 'Y-m', 'year' => 'Y'][$period], $time);
-    }
-
     /** Groups of a kind. */
     public static function Groups(string $kind): array
     {
         return self::GROUPS[$kind] ?? [];
     }
 
-    /** All counter keys of the kind that can be used, with their current reading. */
-    public static function Readings(string $kind, array $values): array
-    {
-        $readings = [];
-        foreach (self::COUNTERS[$kind] ?? [] as $choices) {
-            foreach ($choices as $keys) {
-                foreach ($keys as $key) {
-                    if (isset($values[$key]) && is_numeric($values[$key])) {
-                        $readings[$key] = (float) $values[$key];
-                    }
-                }
-            }
-        }
-        return $readings;
-    }
-
-    /**
-     * Brings the state up to date.
-     * - A new period starts with the current readings; the finished day goes into the history (and its month/year).
-     * - A counter reported for the first time, or one that went backwards (reset), starts at its current reading.
-     * - Costs: energy since the last call × price of now (ct/kWh, null = no price).
-     * - Outside temperature: average per day.
-     */
-    public static function Update(string $kind, array $state, array $values, int $now, ?float $price = null, ?float $outside = null): array
-    {
-        $readings = self::Readings($kind, $values);
-        if ($readings === []) {
-            return $state;
-        }
-        if (!isset($state['since'])) {
-            $state['since'] = $now;
-        }
-        if (($state['kind'] ?? $kind) !== $kind) {
-            $state = ['since' => $now]; // the heat source changed: start again
-        }
-        $state['kind'] = $kind;
-
-        if ($kind === self::KIND_HP) {
-            $state = self::CountPower($state, $values);
-        }
-
-        // Costs of the energy since the last call (not across a change of the meter)
-        $energy = self::CostEnergy($kind, $values);
-        if ($energy !== null) {
-            $source = $kind === self::KIND_HP ? self::PowerSource($values) : 'fuel';
-            $last = ($state['costSource'] ?? '') === $source ? ($state['costLast'] ?? null) : null;
-            $state['costSource'] = $source;
-            if ($price !== null && $price > 0 && is_numeric($last) && $energy >= $last && $energy - $last < 100) {
-                $euro = ($energy - $last) * $price / 100;
-                foreach (self::PERIODS as $period) {
-                    if (($state[$period]['id'] ?? '') === self::PeriodId($period, $now)) {
-                        $state[$period]['cost'] = round(($state[$period]['cost'] ?? 0) + $euro, 4);
-                    }
-                }
-            }
-            $state['costLast'] = $energy;
-        }
-
-        foreach (self::PERIODS as $period) {
-            $id = self::PeriodId($period, $now);
-            if (($state[$period]['id'] ?? '') !== $id) {
-                if ($period === 'day' && isset($state['day']['id'])) {
-                    $state = self::CloseDay($kind, $state, $values);
-                }
-                $state[$period] = ['id' => $id, 'base' => $readings, 'cost' => 0.0, 'power' => 0.0];
-                continue;
-            }
-            foreach ($readings as $key => $reading) {
-                if (!isset($state[$period]['base'][$key]) || $reading < $state[$period]['base'][$key]) {
-                    $state[$period]['base'][$key] = $reading;
-                }
-            }
-        }
-        if ($outside !== null) {
-            $state['day']['outSum'] = round(($state['day']['outSum'] ?? 0) + $outside, 2);
-            $state['day']['outN'] = ($state['day']['outN'] ?? 0) + 1;
-        }
-        return $state;
-    }
-
-    /**
-     * Adds the electricity since the last call to day, month and year. Counted step by step and not from a base reading,
-     * so that the meter may change within a period: until then the heat pump counts, from then on the own meter.
-     */
-    private static function CountPower(array $state, array $values): array
-    {
-        foreach (self::PERIODS as $period) {
-            if (isset($state[$period]['base']) && !isset($state[$period]['power'])) {
-                // state of an older build: so far according to the heat pump
-                $state[$period]['power'] = round(self::Delta(self::KIND_HP, 'powerWp', $period, $state, $values) ?? 0.0, 4);
-                unset($state['powerSource']);
-            }
-        }
-        $reading = self::Total(self::KIND_HP, 'power', $values);
-        if ($reading === null) {
-            return $state;
-        }
-        $step = self::PowerStep($state, $values);
-        foreach (self::PERIODS as $period) {
-            if (isset($state[$period]['power'])) {
-                $state[$period]['power'] = round($state[$period]['power'] + $step, 4);
-            }
-        }
-        $state['powerSource'] = self::PowerSource($values);
-        $state['powerLast'] = $reading;
-        return $state;
-    }
-
-    /** Electricity since the last call – 0 if the meter was changed or reset. */
-    private static function PowerStep(array $state, array $values): float
-    {
-        $reading = self::Total(self::KIND_HP, 'power', $values);
-        if ($reading === null || !isset($state['powerLast']) || ($state['powerSource'] ?? '') !== self::PowerSource($values)) {
-            return 0.0;
-        }
-        return max(0.0, $reading - (float) $state['powerLast']);
-    }
-
-    /** Name of the meter the electricity comes from at the moment. */
-    private static function PowerSource(array $values): string
-    {
-        if (self::Choice(self::KIND_HP, 'ext', $values) !== null) {
-            return self::EXT_KEY . ':' . ($values[self::EXT_ID] ?? '');
-        }
-        return implode('+', self::Choice(self::KIND_HP, 'powerWp', $values) ?? []);
-    }
-
-    /** The finished day as a record in the history, added to its month and year. */
-    private static function CloseDay(string $kind, array $state, array $values): array
-    {
-        $record = self::Record($kind, $state, $values, 'day');
-        $record['d'] = $state['day']['id'];
-        $days = $state['days'] ?? [];
-        $days[] = $record;
-        $state['days'] = array_slice($days, -self::KEEP['days']);
-        foreach (['months' => 7, 'years' => 4] as $list => $length) {
-            $id = substr($record['d'], 0, $length);
-            $entries = $state[$list] ?? [];
-            $last = count($entries) - 1;
-            if ($last < 0 || $entries[$last]['d'] !== $id) {
-                $entries[] = ['d' => $id];
-                $last++;
-            }
-            $entries[$last] = self::AddRecord($entries[$last], $record);
-            $state[$list] = array_slice($entries, -self::KEEP[$list]);
-        }
-        return $state;
-    }
-
-    /** Sums of a period (energy, starts, costs) as a plain record. */
-    private static function Record(string $kind, array $state, array $values, string $period): array
-    {
-        $record = [];
-        $counters = $kind === self::KIND_HP
-            ? ['heat' => 'heat', 'power' => 'power', 'heatH' => 'heatHeat', 'powerH' => 'heatPower', 'heatW' => 'dhwHeat', 'powerW' => 'dhwPower', 'defrost' => 'defrost', 'powerWp' => 'powerWp']
-            : ['fuelH' => 'fuelHeat', 'fuelW' => 'fuelDhw'];
-        foreach ($counters + ['starts' => 'starts', 'runtime' => 'runtime'] as $field => $counter) {
-            $delta = self::Delta($kind, $counter, $period, $state, $values);
-            if ($delta !== null) {
-                $record[$field] = round($delta, 2);
-            }
-        }
-        if (isset($state[$period]['cost'])) {
-            $record['cost'] = round((float) $state[$period]['cost'], 2);
-        }
-        if ($period === 'day' && ($state['day']['outN'] ?? 0) > 0) {
-            $record['out'] = round($state['day']['outSum'] / $state['day']['outN'], 1);
-            $record['outN'] = $state['day']['outN'];
-        }
-        return $record;
-    }
-
-    private static function AddRecord(array $sum, array $record): array
-    {
-        foreach ($record as $field => $value) {
-            if ($field === 'd' || $field === 'outN') {
-                continue;
-            }
-            if ($field === 'out') {
-                // average of the days, weighted by their number of readings
-                $n = (int) ($record['outN'] ?? 1);
-                $sum['outSum'] = round(($sum['outSum'] ?? 0) + $value * $n, 2);
-                $sum['outN'] = ($sum['outN'] ?? 0) + $n;
-                $sum['out'] = round($sum['outSum'] / $sum['outN'], 1);
-                continue;
-            }
-            $sum[$field] = round(($sum[$field] ?? 0) + $value, 2);
-        }
-        return $sum;
-    }
-
-    /** Which groups the system can deliver (all counters they need are reported, a price is set for costs). */
+    /** Which groups the system can deliver at all (counters reported, price set) – says nothing about the archive. */
     public static function Available(string $kind, array $values, bool $hasPrice = false): array
     {
         $available = [];
@@ -355,7 +159,10 @@ final class EMSESPStats
             $available[$group] = true;
             foreach (self::NEEDS[$group] as $counter) {
                 if ($counter === 'cost') {
-                    $ok = $hasPrice && self::CostEnergy($kind, $values) !== null;
+                    $ok = $hasPrice;
+                    foreach (self::CostCounters($kind) as $energy) {
+                        $ok = $ok && self::Choice($kind, $energy, $values) !== null;
+                    }
                 } else {
                     $ok = self::Choice($kind, $counter, $values) !== null;
                 }
@@ -367,144 +174,320 @@ final class EMSESPStats
         return $available;
     }
 
-    /** All results (only those whose counters are reported). Current period = the one the state was updated for. */
-    public static function Compute(string $kind, array $state, array $values): array
+    /** Counters the switched-on groups read from the archive ("power" = own meter or heat pump). */
+    public static function CountersOf(string $kind, array $groups): array
+    {
+        $counters = [];
+        foreach ($groups as $group) {
+            foreach (self::NEEDS[$group] ?? [] as $counter) {
+                foreach ($counter === 'cost' ? self::CostCounters($kind) : [$counter] as $name) {
+                    $counters[$name] = true;
+                }
+            }
+        }
+        return array_keys($counters);
+    }
+
+    /**
+     * Everything from the archive.
+     *
+     * @param array $ids   EMS-ESP key (or EXT_KEY) => variable, only created ones
+     * @param array $price ['fixed' => ct/kWh] or ['var' => variable, 'factor' => to ct, 'now' => ct/kWh] or []
+     * @param array $costs finished hours of the costs (kept in memory until the next hour, see VariableCosts)
+     *
+     * @return array Results, Tile {periods, history, cop7, since}, Counters {counter => [[key, state]]}
+     */
+    public static function Evaluate(string $kind, array $values, array $ids, EMSESPArchive $archive, int $now, array $price = [], int $outside = 0, array &$costs = []): array
+    {
+        $sources = [];
+        $counters = [];
+        foreach (array_merge(array_keys(self::COUNTERS[$kind]), $kind === self::KIND_HP ? ['power'] : []) as $counter) {
+            [$sources[$counter], $counters[$counter]] = self::Source($kind, $counter, $values, $ids, $archive);
+        }
+
+        $periods = [];
+        foreach (self::PERIODS as $period) {
+            $periods[$period] = self::Record($kind, $sources, $archive, $period, self::Begin($period, $now), $now);
+        }
+        $periods['total'] = self::TotalRecord($kind, $values);
+
+        $cost = self::Costs($kind, $sources, $archive, $periods, $price, $now, $costs);
+        foreach ($cost as $period => $euro) {
+            $periods[$period]['cost'] = $euro;
+        }
+
+        $history = [];
+        foreach (self::HISTORY as $period => $count) {
+            $list = [];
+            for ($back = $count - 1; $back >= 0; $back--) {
+                $begin = self::Begin($period, $now, $back);
+                $record = $back === 0 ? $periods[$period] : self::Record($kind, $sources, $archive, $period, $begin, self::Begin($period, $now, $back - 1) - 1);
+                unset($record['cost']);
+                if ($record === []) {
+                    continue; // not archived yet
+                }
+                $record['d'] = date(['day' => 'Y-m-d', 'month' => 'Y-m', 'year' => 'Y'][$period], $begin);
+                $record['now'] = $back === 0;
+                $average = $outside > 0 ? $archive->Average($outside, $period, $begin) : null;
+                if ($average !== null) {
+                    $record['out'] = round($average, 1);
+                }
+                $list[] = $record;
+            }
+            $history[$period . 's'] = $list;
+        }
+
+        $cycles = self::Part(['starts' => 'starts', 'runtime' => 'runtime'], [], $sources, $archive, 'day', self::Begin('day', $now), $now);
+        $since = 0;
+        foreach (array_values(self::PARTS[$kind][0][0]) as $counter) {
+            foreach ($sources[$counter] ?? [] as $id) {
+                $since = max($since, $archive->First($id));
+            }
+        }
+        [$heat7, $power7] = self::LastDays($history['days']);
+        return [
+            'Results'  => self::Results($kind, $values, $periods, $cycles, self::Factor($heat7, $power7)),
+            'Tile'     => ['periods' => $periods, 'history' => $history, 'cop7' => self::Factor($heat7, $power7), 'since' => $periods['day'] === [] ? 0 : $since],
+            'Counters' => $counters
+        ];
+    }
+
+    /** Flat results for the variables; what is not archived is missing. */
+    private static function Results(string $kind, array $values, array $periods, array $cycles, ?float $cop7): array
     {
         $results = [];
-        if ($kind === self::KIND_HP) {
-            foreach (['' => ['heat', 'power'], 'heat' => ['heatHeat', 'heatPower'], 'dhw' => ['dhwHeat', 'dhwPower'], 'wp' => ['heat', 'powerWp']] as $part => [$heat, $power]) {
-                foreach (self::PERIODS as $period) {
-                    $results['cop' . $part . '_' . $period] = self::Factor(
-                        self::Delta($kind, $heat, $period, $state, $values),
-                        self::Delta($kind, $power, $period, $state, $values)
-                    );
-                }
-                // the own meter does not count since commissioning – "total" stays according to the heat pump
-                $results['cop' . $part . '_total'] = self::Factor(self::Total($kind, $heat, $values), self::Total($kind, $power === 'power' ? 'powerWp' : $power, $values));
-            }
-            $results['cop_7d'] = self::Factor(...self::LastDays($kind, $state, $values, 7));
-            foreach (self::PERIODS as $period) {
-                $heat = self::Delta($kind, 'heat', $period, $state, $values);
-                $defrost = self::Delta($kind, 'defrost', $period, $state, $values);
-                $results['heat_' . $period] = self::Rounded($heat, 2);
-                $results['power_' . $period] = self::Rounded(self::Delta($kind, 'power', $period, $state, $values), 2);
-                $results['powerwp_' . $period] = self::Rounded(self::Delta($kind, 'powerWp', $period, $state, $values), 2);
-                $results['defrost_' . $period] = self::Rounded($defrost, 2);
-                $results['defrostshare_' . $period] = $defrost === null || $heat === null ? null : ($heat > 0 ? round($defrost / $heat * 100, 1) : 0.0);
-            }
-            unset($results['copwp_month'], $results['copwp_year']);
-            if (self::Choice($kind, 'ext', $values) === null) {
-                // without an own meter "laut Wärmepumpe" is the same as the main values
-                foreach (array_keys($results) as $key) {
-                    if (strpos($key, 'wp_') !== false) {
-                        unset($results[$key]);
-                    }
-                }
-            }
-        } else {
-            foreach (self::PERIODS as $period) {
-                $heat = self::Delta($kind, 'fuelHeat', $period, $state, $values);
-                $dhw = self::Delta($kind, 'fuelDhw', $period, $state, $values);
-                $results['fuelheat_' . $period] = self::Rounded($heat, 2);
-                $results['fueldhw_' . $period] = self::Rounded($dhw, 2);
-                $results['fuel_' . $period] = $heat === null || $dhw === null ? null : round($heat + $dhw, 2);
-            }
-        }
         foreach (self::PERIODS as $period) {
-            if (isset($state[$period]['cost'])) {
-                $results['cost_' . $period] = round((float) $state[$period]['cost'], 2);
+            $r = $periods[$period];
+            if ($kind === self::KIND_HP) {
+                $results['cop_' . $period] = self::Factor($r['heat'] ?? null, $r['power'] ?? null);
+                $results['copheat_' . $period] = self::Factor($r['heatH'] ?? null, $r['powerH'] ?? null);
+                $results['copdhw_' . $period] = self::Factor($r['heatW'] ?? null, $r['powerW'] ?? null);
+                $results['heat_' . $period] = $r['heat'] ?? null;
+                $results['power_' . $period] = $r['power'] ?? null;
+                $results['defrost_' . $period] = $r['defrost'] ?? null;
+                $results['defrostshare_' . $period] = isset($r['defrost'], $r['heat']) ? ($r['heat'] > 0 ? round($r['defrost'] / $r['heat'] * 100, 1) : 0.0) : null;
+                $results['powerwp_' . $period] = $r['powerWp'] ?? null;
+            } else {
+                $results['fuelheat_' . $period] = $r['fuelH'] ?? null;
+                $results['fueldhw_' . $period] = $r['fuelW'] ?? null;
+                $results['fuel_' . $period] = isset($r['fuelH'], $r['fuelW']) ? round($r['fuelH'] + $r['fuelW'], 2) : null;
+            }
+            $results['cost_' . $period] = $r['cost'] ?? null;
+        }
+        if ($kind === self::KIND_HP) {
+            $total = $periods['total'];
+            $results['cop_7d'] = $cop7;
+            // the own meter does not count since commissioning – "total" stays according to the heat pump
+            $results['cop_total'] = self::Factor($total['heat'] ?? null, $total['power'] ?? null);
+            $results['copheat_total'] = self::Factor($total['heatH'] ?? null, $total['powerH'] ?? null);
+            $results['copdhw_total'] = self::Factor($total['heatW'] ?? null, $total['powerW'] ?? null);
+            if (self::Choice($kind, 'ext', $values) !== null) {
+                $results['copwp_day'] = self::Factor($periods['day']['heat'] ?? null, $periods['day']['powerWp'] ?? null);
+                $results['copwp_total'] = $results['cop_total'];
             }
         }
-        $starts = self::Delta($kind, 'starts', 'day', $state, $values);
-        $runtime = self::Delta($kind, 'runtime', 'day', $state, $values);
-        $results['starts_day'] = $starts === null ? null : (int) round($starts);
-        $results['runtime_day'] = $starts === null || $runtime === null ? null : ($starts >= 1 ? round($runtime / $starts, 1) : 0.0);
+        if ($cycles !== []) {
+            $results['starts_day'] = (int) round($cycles['starts']);
+            $results['runtime_day'] = $cycles['starts'] >= 1 ? round($cycles['runtime'] / $cycles['starts'], 1) : 0.0;
+        }
         return array_filter($results, static function ($value): bool {
             return $value !== null;
         });
     }
 
     /**
-     * Figures for the tile: per period (day, month, year, total) and part (all, heat, dhw) the energies,
-     * plus the history of days, months and years (finished ones plus the running one).
+     * Variables of a counter that are read from the archive, and the state of each: ok, off (not archived), type
+     * (archived as standard), missing (variable not created). Null if one of them is not ready. A further key
+     * (electric heater, cooling, pool) is only needed once it has counted something.
      */
-    public static function Tile(string $kind, array $state, array $values): array
+    private static function Source(string $kind, string $counter, array $values, array $ids, EMSESPArchive $archive): array
     {
-        $periods = [];
-        foreach (array_merge(self::PERIODS, ['total']) as $period) {
-            $periods[$period] = $period === 'total' ? self::TotalRecord($kind, $values) : self::Record($kind, $state, $values, $period);
+        if ($counter === 'power') {
+            $counter = self::Choice($kind, 'ext', $values) !== null ? 'ext' : 'powerWp';
         }
-        $today = self::Record($kind, $state, $values, 'day');
-        $today['d'] = (string) ($state['day']['id'] ?? date('Y-m-d'));
-        $history = [];
-        foreach (['days' => 7, 'months' => 12, 'years' => 10] as $list => $count) {
-            $entries = $state[$list] ?? [];
-            $length = ['days' => 10, 'months' => 7, 'years' => 4][$list];
-            $current = substr($today['d'], 0, $length);
-            $last = count($entries) - 1;
-            if ($list === 'days') {
-                $entries[] = $today;
-            } elseif ($last >= 0 && $entries[$last]['d'] === $current) {
-                $entries[$last] = self::AddRecord($entries[$last], $today);
-            } else {
-                $entries[] = self::AddRecord(['d' => $current], $today);
+        $first = null;
+        foreach (self::COUNTERS[$kind][$counter] ?? [] as $keys) {
+            if (!is_numeric($values[$keys[0]] ?? null)) {
+                continue;
             }
-            $history[$list] = array_values(array_map(static function (array $entry): array {
-                unset($entry['outSum'], $entry['outN']);
-                return $entry;
-            }, array_slice($entries, -$count)));
+            $states = [];
+            $variables = [];
+            foreach ($keys as $index => $key) {
+                if ($index > 0 && (float) ($values[$key] ?? 0) <= 0) {
+                    continue;
+                }
+                $id = $ids[$key] ?? 0;
+                $states[] = [$key, $archive->State($id)];
+                $variables[] = $id;
+            }
+            if (array_filter($states, static function (array $state): bool { return $state[1] !== 'ok'; }) === []) {
+                return [$variables, $states];
+            }
+            $first = $first ?? $states;
         }
-        [$heat7, $power7] = self::LastDays($kind, $state, $values, 7);
-        return ['periods' => $periods, 'history' => $history, 'cop7' => self::Factor($heat7, $power7), 'since' => (int) ($state['since'] ?? 0)];
+        return [null, $first ?? []];
     }
 
-    /** Counter readings since commissioning as a record (no costs, no starts per period). */
-    private static function TotalRecord(string $kind, array $values): array
+    /** Figures of one period; [] if nothing is archived for it. */
+    private static function Record(string $kind, array $sources, EMSESPArchive $archive, string $period, int $begin, int $end): array
     {
         $record = [];
-        $counters = $kind === self::KIND_HP
-            ? ['heat' => 'heat', 'power' => 'power', 'heatH' => 'heatHeat', 'powerH' => 'heatPower', 'heatW' => 'dhwHeat', 'powerW' => 'dhwPower', 'defrost' => 'defrost', 'powerWp' => 'powerWp']
-            : ['fuelH' => 'fuelHeat', 'fuelW' => 'fuelDhw'];
-        foreach ($counters as $field => $counter) {
-            if ($counter === 'power' && self::Choice($kind, 'ext', $values) !== null) {
-                continue; // the own meter does not count since commissioning – "total" stays "laut Wärmepumpe"
-            }
-            $total = self::Total($kind, $counter, $values);
-            if ($total !== null) {
-                $record[$field] = round($total, 2);
-            }
-        }
-        if (!isset($record['power']) && isset($record['powerWp'])) {
-            $record['power'] = $record['powerWp'];
+        foreach (self::PARTS[$kind] as [$required, $optional]) {
+            $record += self::Part($required, $optional, $sources, $archive, $period, $begin, $end);
         }
         return $record;
     }
 
-    /** Heat and electricity of the last n days including today. */
-    private static function LastDays(string $kind, array $state, array $values, int $n): array
+    /**
+     * Counters that belong together (e.g. heat and electricity) – always over the same time: if one archive begins
+     * later within the period, all of them count from there on. Otherwise the ratio would be wrong.
+     */
+    private static function Part(array $required, array $optional, array $sources, EMSESPArchive $archive, string $period, int $begin, int $end): array
     {
-        $today = self::Record($kind, $state, $values, 'day');
-        $heat = $today['heat'] ?? null;
-        $power = $today['power'] ?? null;
-        if ($heat === null || $power === null) {
-            return [null, null];
+        $firsts = [];
+        foreach ($required as $counter) {
+            if (empty($sources[$counter])) {
+                return [];
+            }
+            foreach ($sources[$counter] as $id) {
+                $firsts[] = $archive->First($id);
+            }
         }
-        foreach (array_slice($state['days'] ?? [], -($n - 1)) as $day) {
-            $heat += (float) ($day['heat'] ?? 0);
-            $power += (float) ($day['power'] ?? 0);
+        $start = max($firsts);
+        if (min($firsts) <= 0 || $start > $end) {
+            return [];
+        }
+        $whole = $start - max($begin, min($firsts)) <= self::SAME_START;
+        $from = $whole ? $begin : (int) ceil($start / 3600) * 3600;
+        if ($from > $end) {
+            return [];
+        }
+        $record = [];
+        foreach ($required as $field => $counter) {
+            $record[$field] = round($whole ? $archive->Period($sources[$counter], $period, $begin) : $archive->Growth($sources[$counter], $from, $end), 2);
+        }
+        foreach ($optional as $field => $counter) {
+            foreach ($sources[$counter] ?? [0] as $id) {
+                if ($id === 0 || $archive->First($id) <= 0 || $archive->First($id) > max($from, $start) + self::SAME_START) {
+                    continue 2;
+                }
+            }
+            $record[$field] = round($whole ? $archive->Period($sources[$counter], $period, $begin) : $archive->Growth($sources[$counter], $from, $end), 2);
+        }
+        return $record;
+    }
+
+    /** Costs of day, month and year in euro. */
+    private static function Costs(string $kind, array $sources, EMSESPArchive $archive, array $periods, array $price, int $now, array &$cache): array
+    {
+        $ids = [];
+        foreach (self::CostCounters($kind) as $counter) {
+            if (empty($sources[$counter])) {
+                return [];
+            }
+            $ids = array_merge($ids, $sources[$counter]);
+        }
+        $costs = [];
+        if (isset($price['fixed'])) {
+            foreach (self::PERIODS as $period) {
+                $record = $periods[$period];
+                $energy = $kind === self::KIND_HP ? ($record['power'] ?? null) : (isset($record['fuelH'], $record['fuelW']) ? $record['fuelH'] + $record['fuelW'] : null);
+                if ($energy !== null) {
+                    $costs[$period] = round($energy * $price['fixed'] / 100, 2);
+                }
+            }
+            return $costs;
+        }
+        if (!isset($price['var']) || !$archive->IsLogged($price['var']) || $archive->First($price['var']) <= 0) {
+            return [];
+        }
+        // Price variable: energy of each hour × average price of this hour. Finished hours stay in memory until the next hour.
+        $hour = $now - $now % 3600;
+        $signature = md5(json_encode([$ids, $price['var'], $price['factor'], $hour]));
+        if (($cache['signature'] ?? '') !== $signature) {
+            $begins = [];
+            foreach (self::PERIODS as $period) {
+                $begins[$period] = self::Begin($period, $now);
+            }
+            $sums = array_fill_keys(self::PERIODS, 0.0);
+            $prices = $archive->Rows($price['var'], EMSESPArchive::HOUR, $begins['year'], $hour - 1);
+            foreach ($ids as $id) {
+                foreach ($archive->Rows($id, EMSESPArchive::HOUR, $begins['year'], $hour - 1) as $time => $energy) {
+                    if (!isset($prices[$time])) {
+                        continue; // price not archived yet
+                    }
+                    foreach ($begins as $period => $begin) {
+                        if ($time >= $begin) {
+                            $sums[$period] += $energy * $prices[$time] * $price['factor'] / 100;
+                        }
+                    }
+                }
+            }
+            $cache = ['signature' => $signature, 'sums' => $sums];
+        }
+        $running = 0.0;
+        foreach ($ids as $id) {
+            $running += array_sum($archive->Rows($id, EMSESPArchive::HOUR, $hour, $now));
+        }
+        foreach (self::PERIODS as $period) {
+            $costs[$period] = round($cache['sums'][$period] + $running * $price['now'] / 100, 2);
+        }
+        return $costs;
+    }
+
+    /** Counters the costs are counted on: electricity (heat pump) or energy input (boiler). */
+    private static function CostCounters(string $kind): array
+    {
+        return $kind === self::KIND_HP ? ['power'] : ['fuelHeat', 'fuelDhw'];
+    }
+
+    /** Counter readings since commissioning, directly from EMS-ESP. */
+    private static function TotalRecord(string $kind, array $values): array
+    {
+        $record = [];
+        $fields = $kind === self::KIND_HP
+            ? ['heat' => 'heat', 'power' => 'powerWp', 'heatH' => 'heatHeat', 'powerH' => 'heatPower', 'heatW' => 'dhwHeat', 'powerW' => 'dhwPower', 'defrost' => 'defrost']
+            : ['fuelH' => 'fuelHeat', 'fuelW' => 'fuelDhw'];
+        foreach ($fields as $field => $counter) {
+            $keys = self::Choice($kind, $counter, $values);
+            if ($keys === null) {
+                continue;
+            }
+            $sum = 0.0;
+            foreach ($keys as $key) {
+                $sum += (float) $values[$key];
+            }
+            $record[$field] = round($sum, 2);
+        }
+        return $record;
+    }
+
+    /** Heat and electricity of the last 7 days including today. */
+    private static function LastDays(array $days): array
+    {
+        $heat = null;
+        $power = null;
+        foreach ($days as $day) {
+            if (isset($day['heat'], $day['power'])) {
+                $heat += $day['heat'];
+                $power += $day['power'];
+            }
         }
         return [$heat, $power];
     }
 
-    /** Energy the costs are counted on: electricity (heat pump) or energy input (boiler). */
-    private static function CostEnergy(string $kind, array $values): ?float
+    /** Start of the period a time falls in, or of the one n periods before. */
+    public static function Begin(string $period, int $time, int $back = 0): int
     {
-        if ($kind === self::KIND_HP) {
-            return self::Total($kind, 'power', $values);
+        $year = (int) date('Y', $time);
+        $month = (int) date('n', $time);
+        switch ($period) {
+            case 'day':
+                return mktime(0, 0, 0, $month, (int) date('j', $time) - $back, $year);
+            case 'month':
+                return mktime(0, 0, 0, $month - $back, 1, $year);
         }
-        $heat = self::Total($kind, 'fuelHeat', $values);
-        $dhw = self::Total($kind, 'fuelDhw', $values);
-        return $heat === null && $dhw === null ? null : (float) $heat + (float) $dhw;
+        return mktime(0, 0, 0, 1, 1, $year - $back);
     }
 
     /** Heat ÷ electricity, 0 if there is too little electricity to say anything (shown as "–"). */
@@ -514,11 +497,6 @@ final class EMSESPStats
             return null;
         }
         return $power >= self::MIN_POWER_KWH ? round($heat / $power, 2) : 0.0;
-    }
-
-    private static function Rounded(?float $value, int $digits): ?float
-    {
-        return $value === null ? null : round($value, $digits);
     }
 
     /** Keys of the first alternative of a counter that is reported ("power" = own meter, else the heat pump). */
@@ -535,36 +513,5 @@ final class EMSESPStats
             }
         }
         return null;
-    }
-
-    private static function Total(string $kind, string $counter, array $values): ?float
-    {
-        $keys = self::Choice($kind, $counter, $values);
-        if ($keys === null) {
-            return null;
-        }
-        $sum = 0.0;
-        foreach ($keys as $key) {
-            $sum += (float) $values[$key];
-        }
-        return $sum;
-    }
-
-    /** Growth of a counter since the start of the period (never below 0). */
-    private static function Delta(string $kind, string $counter, string $period, array $state, array $values): ?float
-    {
-        $keys = self::Choice($kind, $counter, $values);
-        $base = $state[$period]['base'] ?? null;
-        if ($keys === null || !is_array($base)) {
-            return null;
-        }
-        if ($counter === 'power' && isset($state[$period]['power'])) {
-            return $state[$period]['power'] + self::PowerStep($state, $values);
-        }
-        $sum = 0.0;
-        foreach ($keys as $key) {
-            $sum += max(0.0, (float) $values[$key] - (float) ($base[$key] ?? $values[$key]));
-        }
-        return $sum;
     }
 }

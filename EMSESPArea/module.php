@@ -30,6 +30,7 @@ class EMSESPArea extends IPSModule
     private const LIST_ROWS = 15;
     private const TEXT_SUFFIX = '#text';   // list key of the text row of an operating time
     private const STATS_IDENT = 'calc_';   // ident prefix of the evaluation variables
+    private const STATS_SIGNATURE = 'stats17'; // raise it when StatsDisplay changes
     private const CYCLES_MIN_STARTS = 4;   // the warning "minutes per start" needs this many starts a day
     private const STATS_POSITION = 9000;   // evaluation variables after the reported values
     /** Push messages of the area (targets are set in the gateway): name => [switch, title, text, placeholders, dialog]. */
@@ -497,10 +498,10 @@ class EMSESPArea extends IPSModule
                 }
                 continue;
             }
-            if ($id === false) {
+            if ($id === false || ($signatures[$ident] ?? '') !== self::STATS_SIGNATURE) {
                 $type = $kind === 'count' ? VARIABLETYPE_INTEGER : VARIABLETYPE_FLOAT;
                 $this->MaintainVariable($ident, $this->StatsName($result), $type, $this->StatsDisplay($kind), self::STATS_POSITION + $order, true);
-                $signatures[$ident] = 'stats';
+                $signatures[$ident] = self::STATS_SIGNATURE;
             }
             $this->StoreStat($result);
         }
@@ -518,16 +519,17 @@ class EMSESPArea extends IPSModule
         $ident = self::STATS_IDENT . $result;
         $id = @$this->GetIDForIdent($ident);
         $value = $this->StatsResult($result);
-        if ($id === false || !is_numeric($value)) {
+        if ($id === false || $this->Stats() === null) {
             return;
         }
+        $value = $value ?? 0; // not archived: "–"
         $value = IPS_GetVariable($id)['VariableType'] === VARIABLETYPE_INTEGER ? (int) $value : (float) $value;
         if (IPS_GetVariable($id)['VariableUpdated'] === 0 || $this->GetValue($ident) !== $value) {
             $this->SetValue($ident, $value);
         }
     }
 
-    /** Factor and running time show "–" for 0 (no electricity or no start yet in the period). */
+    /** 0 shows "–": nothing in the period yet, or the counters are not archived. */
     private function StatsDisplay(string $kind): array
     {
         switch ($kind) {
@@ -536,13 +538,13 @@ class EMSESPArea extends IPSModule
             case 'minutes':
                 return $this->DashDisplay(' min', 0);
             case 'kwh':
-                return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'SUFFIX' => ' kWh', 'DIGITS' => 2];
+                return $this->DashDisplay(' kWh', 2);
             case 'percent':
-                return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'SUFFIX' => ' %', 'DIGITS' => 1];
+                return $this->DashDisplay(' %', 1);
             case 'euro':
-                return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'SUFFIX' => ' €', 'DIGITS' => 2];
+                return $this->DashDisplay(' €', 2);
         }
-        return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION];
+        return $this->DashDisplay('', 0);
     }
 
     private function DashDisplay(string $suffix, int $digits): array
@@ -765,7 +767,7 @@ class EMSESPArea extends IPSModule
             $rows[] = [
                 'Show'    => ['all' => true, 'none' => false, 'basic' => false][$mode] ?? $this->IsShown($key),
                 'Name'    => sprintf($this->Translate('%s · calculated'), $id !== false ? IPS_GetName($id) : $this->StatsName($result)),
-                'Value'   => $this->StatsText($result),
+                'Value'   => $this->StatsText($result) !== '' ? $this->StatsText($result) : '–',
                 'Access'  => '',
                 'Archive' => $this->IsArchived($ident) ? $this->Translate('archived – stays') : '',
                 'Key'     => $key
@@ -823,7 +825,7 @@ class EMSESPArea extends IPSModule
     private function ShowDetails(string $key): void
     {
         if (strncmp($key, EMSESPStats::LIST_PREFIX, strlen(EMSESPStats::LIST_PREFIX)) === 0) {
-            $this->UpdateFormField('Details', 'caption', $this->Translate('Calculated by the module from the counters of the heat source – see "Evaluation" above.'));
+            $this->UpdateFormField('Details', 'caption', $this->Translate('Calculated from the counters in the archive of Symcon – see "Evaluation" above.'));
             return;
         }
         if (!in_array($key, $this->Known(), true)) {
@@ -927,13 +929,10 @@ class EMSESPArea extends IPSModule
                     }
                     break;
                 case 'StatsArchive':
-                    if ($this->StatsKind() === EMSESPStats::KIND_BOILER) {
-                        $item['caption'] = $this->Translate('Values for "today", "month" and "year" start again at 0 at the beginning of the period – archive them as standard, not as counter. For your own daily and monthly charts archive the counters of the boiler for heating and hot water (e.g. "Messung Heizen") as counter – Symcon then calculates every day from the start of the archive.');
+                    foreach ($this->ArchiveLines() as $line) {
+                        $result[] = ['type' => 'Label', 'caption' => $line];
                     }
-                    break;
-                case 'StatsSince':
-                    $item['caption'] = $this->StatsSinceText();
-                    break;
+                    continue 2;
                 case 'PushTargetInfo':
                     $item['caption'] = $this->PushTargetText();
                     break;
@@ -991,13 +990,32 @@ class EMSESPArea extends IPSModule
         return implode('  ·  ', $parts);
     }
 
-    private function StatsSinceText(): string
+    /** One line per counter the switched-on evaluations need: archived or what is still to do. */
+    private function ArchiveLines(): array
     {
-        $since = (int) ($this->Stats()['Since'] ?? 0);
-        if ($since <= 0) {
-            return '';
+        $stats = $this->Stats();
+        if ($stats === null) {
+            return [];
         }
-        return sprintf($this->Translate('Counted since %s – "today", "month" and "year" begin with the setup, not retroactively. Only "total" is right at once.'), date('d.m.Y H:i', $since));
+        $groups = array_values(array_filter(EMSESPStats::Groups($this->StatsKind()), function (string $group): bool {
+            return $this->GroupOn($group);
+        }));
+        $texts = [
+            'ok'      => $this->Translate('archived as counter'),
+            'type'    => $this->Translate('archived as standard – please change to counter'),
+            'off'     => $this->Translate('not archived – please archive as counter'),
+            'missing' => $this->Translate('not created – tick it in its area, then archive as counter')
+        ];
+        $lines = [];
+        foreach (EMSESPStats::CountersOf($this->StatsKind(), $groups) as $counter) {
+            foreach ($stats['Counters'][$counter] ?? [] as $entry) {
+                $lines[$entry['Name']] = ($entry['State'] === 'ok' ? '✓ ' : '✗ ') . $entry['Name'] . ' – ' . ($texts[$entry['State']] ?? '');
+            }
+        }
+        if (in_array('Cost', $groups, true) && empty($stats['PriceOk'])) {
+            $lines['price'] = '✗ ' . $this->Translate('Price variable – not archived, without it no heating costs');
+        }
+        return array_values($lines);
     }
 
     private function ValuesInfoText(): string

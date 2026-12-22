@@ -51,6 +51,8 @@ final class Stub
     public static array $missingTranslations = [];
     public static bool $parentActive = true;
     public static array $archived = [];         // variable id => true
+    public static array $raw = [];              // variable id => archived values [time => value]; aggregated like Symcon does
+    public static array $counter = [];          // variable id => archived as counter
     public static array $aggregated = [];       // variable id => rows of AC_GetAggregatedValues (newest first)
     public static array $pushes = [];           // sent push messages [kind, instance, title, text]
     public static array $moduleGuids = [];      // class => module GUID (from module.json)
@@ -229,8 +231,31 @@ function IPS_GetObjectIDByIdent(string $ident, int $parent)
     return false;
 }
 function AC_GetLoggingStatus(int $archive, int $id): bool { return Stub::$archived[$id] ?? false; }
+function AC_GetAggregationType(int $archive, int $id): int { return empty(Stub::$counter[$id]) ? 0 : 1; }
+function AC_GetAggregationVariables(int $archive, bool $query): array
+{
+    return array_map(fn($id) => ['VariableID' => $id, 'FirstTime' => min(array_keys(Stub::$raw[$id]) ?: [0])], array_keys(Stub::$raw));
+}
 function AC_GetAggregatedValues(int $archive, int $id, int $span, int $start, int $end, int $limit): array
 {
+    if (isset(Stub::$raw[$id])) {
+        ksort(Stub::$raw[$id]);
+        $rows = [];
+        $last = null;
+        foreach (Stub::$raw[$id] as $time => $value) {
+            $d = array_map('intval', explode('-', date('Y-n-j-G-i', $time)));
+            $begin = [0 => mktime($d[3], 0, 0, $d[1], $d[2], $d[0]), 1 => mktime(0, 0, 0, $d[1], $d[2], $d[0]), 3 => mktime(0, 0, 0, $d[1], 1, $d[0]), 4 => mktime(0, 0, 0, 1, 1, $d[0]), 5 => $time - $time % 300][$span];
+            $rows[$begin][] = !empty(Stub::$counter[$id]) ? max(0, $value - ($last ?? $value)) : $value;
+            $last = $value;
+        }
+        $result = [];
+        foreach ($rows as $begin => $list) {
+            if ($begin >= $start && $begin <= $end) {
+                $result[] = ['TimeStamp' => $begin, 'Avg' => !empty(Stub::$counter[$id]) ? array_sum($list) : array_sum($list) / count($list)];
+            }
+        }
+        return array_reverse($result);
+    }
     return array_values(array_filter(Stub::$aggregated[$id] ?? [], fn(array $row): bool => $row['TimeStamp'] >= $start && $row['TimeStamp'] <= $end));
 }
 function IPS_ObjectExists(int $id): bool { return isset(Stub::$objects[$id]); }

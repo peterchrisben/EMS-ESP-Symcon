@@ -6,10 +6,8 @@ declare(strict_types=1);
  * Tile of the gateway (HTML-SDK): overview of the whole system – what the heat source is doing, power,
  * outside/flow/hot water, heating circuits, today's evaluation, fault and maintenance, and the last 24 hours.
  *
- * History: every 10 minutes one point (power as the average of the 10 minutes, temperatures as the last value).
- * The module keeps the points itself in memory (buffer, no write to disk). If the variable of a value is archived
- * in an area, the curve comes from the archive instead – then it is complete also after a restart.
- * The archive is only read, never set up.
+ * Curves and figures of a period come only from the archive of Symcon: what is not archived is not shown.
+ * The archive is only read, never set up. The module keeps no points of its own.
  */
 trait EMSESPTile
 {
@@ -29,59 +27,12 @@ trait EMSESPTile
         ];
     }
 
-    /** After a message: count the 10 minutes on, send the tile soon (several topics arrive together). */
+    /** After a message: send the tile soon (several topics arrive together). */
     private function TileCollect(): void
     {
-        $now = time();
-        $slot = intdiv($now, self::$tileStep) * self::$tileStep;
-        $acc = json_decode($this->GetBuffer('TileAcc'), true);
-        if (!is_array($acc) || !isset($acc['slot'])) {
-            $acc = ['slot' => $slot, 'n' => 0, 'p' => 0.0, 'k' => []];
-        }
-        if ($acc['slot'] !== $slot) {
-            $this->TileClosePoint($acc);
-            $acc = ['slot' => $slot, 'n' => 0, 'p' => 0.0, 'k' => []];
-        }
-        $power = $this->TileNumber($this->TileSeries()['p']);
-        if ($power !== null) {
-            $acc['n']++;
-            $acc['p'] += $power;
-        }
-        $kind = $this->TileKind();
-        $acc['k'][$kind] = ($acc['k'][$kind] ?? 0) + 1;
-        $this->SetBuffer('TileAcc', json_encode($acc));
         if ($this->GetTimerInterval('Tile') === 0) {
             $this->SetTimerInterval('Tile', 2000);
         }
-    }
-
-    /** Puts the finished 10 minutes into the history: [start, power, kind, outside, flow, return, hot water]. */
-    private function TileClosePoint(array $acc): void
-    {
-        if (($acc['n'] ?? 0) === 0 && ($acc['k'] ?? []) === []) {
-            return;
-        }
-        $kinds = $acc['k'] ?? [];
-        arsort($kinds);
-        $series = $this->TileSeries();
-        $point = [
-            (int) $acc['slot'],
-            $acc['n'] > 0 ? round($acc['p'] / $acc['n'], 1) : null,
-            (string) (array_key_first($kinds) ?? ''),
-            $this->TileNumber($series['out']),
-            $this->TileNumber($series['flow']),
-            $this->TileNumber($series['ret']),
-            $this->TileNumber($series['dhw'])
-        ];
-        $history = json_decode($this->GetBuffer('TileHistory'), true);
-        $history = is_array($history) ? $history : [];
-        $history[] = $point;
-        $from = time() - self::$tileSpan;
-        $history = array_values(array_filter($history, static function (array $entry) use ($from): bool {
-            return $entry[0] >= $from;
-        }));
-        $this->SetBuffer('TileHistory', json_encode($history));
-        $this->SetBuffer('TileArchive', ''); // read the archive again with the next sending
     }
 
     /** Sends the current state to all open tiles. */
@@ -226,7 +177,7 @@ trait EMSESPTile
             return null;
         }
         $kind = $this->StatsKind();
-        $results = EMSESPStats::Compute($kind, $this->StatsState(), $this->StatsValues());
+        $results = $this->Evaluation()['Results'];
         $minutes = (int) ($this->HeatSettings()['CyclesMinutes'] ?? 0);
         $starts = $results['starts_day'] ?? null;
         $runtime = $results['runtime_day'] ?? null;
@@ -235,31 +186,29 @@ trait EMSESPTile
             'starts'  => $starts,
             'runtime' => $runtime,
             'cycling' => $minutes > 0 && $starts !== null && $starts >= 4 && $runtime !== null && $runtime < $minutes,
-            'cost'    => $this->StatsPrice() !== null ? ($results['cost_day'] ?? null) : null
+            'cost'    => $results['cost_day'] ?? null
         ];
         if ($kind === EMSESPStats::KIND_HP) {
             if (!isset($results['heat_day'], $results['power_day'])) {
-                return null;
+                return null; // not archived
             }
-            $today += ['cop' => $results['cop_day'] ?? null, 'heat' => $results['heat_day'], 'power' => $results['power_day']];
-        } else {
-            $today += ['fuel' => $results['fuel_day'] ?? null, 'fuelHeat' => $results['fuelheat_day'] ?? null, 'fuelDhw' => $results['fueldhw_day'] ?? null];
+            return $today + ['cop' => $results['cop_day'] ?? null, 'heat' => $results['heat_day'], 'power' => $results['power_day']];
         }
-        return $today;
+        if (!isset($results['fuel_day'])) {
+            return null;
+        }
+        return $today + ['fuel' => $results['fuel_day'], 'fuelHeat' => $results['fuelheat_day'], 'fuelDhw' => $results['fueldhw_day']];
     }
 
-    /** Page "Energie": periods, parts and history (see EMSESPStats::Tile). */
+    /** Page "Energie": periods, parts and history (see EMSESPStats::Evaluate). */
     private function TileEnergy(): ?array
     {
         if (!$this->HasBoiler()) {
             return null;
         }
-        $kind = $this->StatsKind();
-        $values = $this->StatsValues();
-        $energy = EMSESPStats::Tile($kind, $this->StatsState(), $values);
-        $energy['kind'] = $kind;
-        $energy['ext'] = isset($values[EMSESPStats::EXT_KEY]);
-        $energy['price'] = $this->StatsPrice() !== null;
+        $energy = $this->Evaluation()['Tile'];
+        $energy['kind'] = $this->StatsKind();
+        $energy['ext'] = isset($this->StatsValues()[EMSESPStats::EXT_KEY]);
         $energy['sinceText'] = $energy['since'] > 0 ? date('d.m.Y', $energy['since']) : '';
         return $energy;
     }
@@ -287,33 +236,18 @@ trait EMSESPTile
         return null;
     }
 
-    /**
-     * The last 24 hours, one point per 10 minutes: {from, step, p, k, out, flow, ret, dhw}.
-     * Archive first (if the variable is archived in an area), else the module's own points.
-     */
+    /** The last 24 hours, one point per 10 minutes, only curves of archived variables: {from, step, p, out, flow, ret, dhw}. */
     private function TileHistory(): array
     {
         $step = self::$tileStep;
         $end = intdiv(time(), $step) * $step;
         $from = $end - self::$tileSpan;
-        $own = [];
-        $history = json_decode($this->GetBuffer('TileHistory'), true);
-        foreach (is_array($history) ? $history : [] as $point) {
-            $own[(int) $point[0]] = $point;
-        }
-        $archive = $this->TileArchive($from, $end);
-        $columns = ['p' => 1, 'out' => 3, 'flow' => 4, 'ret' => 5, 'dhw' => 6];
-        $result = ['from' => $from, 'step' => $step, 'k' => []];
-        foreach ($columns as $name => $column) {
-            $result[$name] = [];
-        }
-        for ($slot = $from; $slot < $end; $slot += $step) {
-            foreach ($columns as $name => $column) {
-                $result[$name][] = $archive[$name][$slot] ?? ($own[$slot][$column] ?? null);
+        $result = ['from' => $from, 'step' => $step];
+        foreach ($this->TileArchive($from, $end) as $name => $points) {
+            for ($slot = $from; $slot < $end; $slot += $step) {
+                $result[$name][] = $points[$slot] ?? null;
             }
-            $result['k'][] = $own[$slot][2] ?? '';
         }
-        $result['arch'] = array_keys(array_filter($archive));
         return $result;
     }
 
@@ -325,25 +259,21 @@ trait EMSESPTile
             return $cache['data'];
         }
         $data = [];
-        $archives = IPS_GetInstanceListByModuleID(EMSESPGUID::ARCHIVE);
-        if ($archives !== [] && function_exists('AC_GetAggregatedValues')) {
-            $areas = $this->AreaInstances();
-            foreach ($this->TileSeries() as $name => $key) {
-                $area = $areas[$this->Area($key)] ?? 0;
-                $id = $area > 0 ? @IPS_GetObjectIDByIdent(EMSESPCatalog::Ident($key), $area) : false;
-                if ($id === false || !AC_GetLoggingStatus($archives[0], $id)) {
-                    continue;
-                }
-                $points = [];
-                // 5-minute aggregation, two of them make one point (average)
-                foreach (@AC_GetAggregatedValues($archives[0], $id, 5, $from, $end - 1, 0) ?: [] as $row) {
-                    $slot = intdiv((int) $row['TimeStamp'], self::$tileStep) * self::$tileStep;
-                    $points[$slot][] = (float) $row['Avg'];
-                }
-                $data[$name] = array_map(static function (array $list): float {
-                    return round(array_sum($list) / count($list), 1);
-                }, $points);
+        $archive = new EMSESPArchive(time());
+        foreach ($this->TileSeries() as $name => $key) {
+            $measured = $name === 'p' && $this->IsHeatPump() ? (int) ($this->HeatSettings()['ExtPower'] ?? 0) : 0;
+            $id = $measured > 0 ? $measured : $this->ValueVariable($key);
+            if (!$archive->IsLogged($id)) {
+                continue;
             }
+            $points = [];
+            // 5-minute aggregation, two of them make one point (average)
+            foreach ($archive->Rows($id, 5, $from, $end - 1) as $time => $value) {
+                $points[intdiv($time, self::$tileStep) * self::$tileStep][] = $value;
+            }
+            $data[$name] = array_map(static function (array $list): float {
+                return round(array_sum($list) / count($list), 1);
+            }, $points);
         }
         $this->SetBuffer('TileArchive', json_encode(['end' => $end, 'data' => $data]));
         return $data;
@@ -394,7 +324,6 @@ trait EMSESPTile
             'hist'    => $this->Translate('Power 24 h'),
             'histMax' => $this->Translate('max %s'),
             'now'     => $this->Translate('now'),
-            'filling' => $this->Translate('The curve fills up over the day.'),
             'tabMain' => $this->Translate('Overview'),
             'tabEnergy' => $this->Translate('Energy'),
             'pDay'    => $this->Translate('Today'),
@@ -416,8 +345,8 @@ trait EMSESPTile
             'avgOut'  => $this->Translate('Ø %s outside'),
             'input'   => $this->Translate('energy input'),
             'perStart' => $this->Translate('Ø %s per start'),
-            'noData'  => $this->Translate('No figures yet – they come with the next messages of the heat source.'),
-            'since'   => $this->Translate('counted since %s'),
+            'noData'  => $this->Translate('No values – the counters are not archived in Symcon (see area, "Evaluation").'),
+            'since'   => $this->Translate('archived since %s'),
             'todayW'  => $this->Translate('today')
         ];
     }

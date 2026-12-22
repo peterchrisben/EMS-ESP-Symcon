@@ -202,9 +202,9 @@ function spark(values, colour, width, height, extra, scale) {
     return line + '<path d="' + path + '" fill="none" stroke="' + colour + '" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';
 }
 
-/** Power of the last 24 hours as area, coloured by what the heat source did. */
+/** Power of the last 24 hours as area (only if archived). */
 function powerChart(hist) {
-    var values = hist.p, n = values.length, max = 0;
+    var values = hist.p || [], n = values.length, max = 0;
     values.forEach(function (v) { if (v !== null && v > max) { max = v; } });
     if (max <= 0) {
         return '';
@@ -216,7 +216,7 @@ function powerChart(hist) {
             continue;
         }
         var h = Math.max(1.5, v / max * (H - 2));
-        var colour = COLOURS[hist.k[i]] || 'var(--heat)';
+        var colour = 'var(--heat)';
         out += '<rect x="' + (i * step).toFixed(2) + '" y="' + (H - h).toFixed(1) + '" width="' + (step + 0.4).toFixed(2) + '" height="' + h.toFixed(1) + '" fill="' + colour + '" fill-opacity=".55"/>';
     }
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + out + '</svg>';
@@ -253,10 +253,9 @@ function cop(heat, power) {
     return heat !== null && heat !== undefined && power !== null && power !== undefined && power >= 0.2 ? heat / power : null;
 }
 
-function dateText(id, list) {
-    var l = EMS.data.l, days = EMS.data.energy.history.days;
+function dateText(id, list, now) {
     if (list === 'days') {
-        return id === days[days.length - 1].d ? l.todayW : id.substr(8, 2) + '.';
+        return now ? EMS.data.l.todayW : id.substr(8, 2) + '.';
     }
     return list === 'months' ? id.substr(5, 2) + '/' + id.substr(2, 2) : id;
 }
@@ -298,11 +297,17 @@ function energyPage(d) {
             + '<div><span><span class="sq" style="background:var(--dhw)"></span>' + esc(l.partDhw) + '</span><span>' + num(w, 1) + ' kWh</span></div>'
             + '<div class="sum"><span>' + esc(l.input) + '</span><span>' + num(sum, 1) + ' kWh</span></div></div></div>';
     }
-    if (e.price && EMS.period !== 'total' && r.cost !== undefined) {
+    if (EMS.period !== 'total' && r.cost !== undefined) {
         html += '<div class="cost"><span>' + esc(l.costs) + '</span><span>' + num(r.cost, 2) + ' €</span></div>';
     }
     // History: bars per day, month or year
-    var list = e.history[EMS.hist] || [], max = 0;
+    var list = (e.history[EMS.hist] || []).filter(function (x) {
+        var q = partOf(e, x);
+        return q[0] !== undefined && q[1] !== undefined;
+    }), max = 0;
+    if (list.length === 0) {
+        return html + '<div class="mut" style="margin-top:1em;font-size:.86em">' + esc(l.noData) + '</div>';
+    }
     list.forEach(function (x) {
         var q = partOf(e, x), t = e.kind === 'hp' ? (q[0] || 0) : (q[0] || 0) + (q[1] || 0);
         if (t > max) { max = t; }
@@ -319,7 +324,7 @@ function energyPage(d) {
         bars += '<div class="b"><i style="height:' + (max > 0 ? upper / max * 100 : 0).toFixed(1) + '%;background:' + top + '"></i>'
             + '<i style="height:' + (max > 0 ? lower / max * 100 : 0).toFixed(1) + '%;background:' + under + ';opacity:.8"></i></div>';
         var figure = e.kind === 'hp' ? num(cop(q[0], q[1]), 2) : num((q[0] || 0) + (q[1] || 0), 0);
-        labels += '<div>' + esc(dateText(x.d, EMS.hist)) + '<b>' + figure + '</b>' + (x.out !== undefined ? num(x.out, 0) + '°' : '') + '</div>';
+        labels += '<div>' + esc(dateText(x.d, EMS.hist, x.now)) + '<b>' + figure + '</b>' + (x.out !== undefined ? num(x.out, 0) + '°' : '') + '</div>';
     });
     html += '<div class="bars">' + bars + '</div><div class="bl">' + labels + '</div>';
     var days = (e.history.days || []).slice(-7), outs = days.filter(function (x) { return x.out !== undefined; });
@@ -362,8 +367,6 @@ function draw() {
         var max = Math.max.apply(null, d.hist.p.filter(function (v) { return v !== null; }));
         var maxText = d.pUnit === 'W' ? num(max / 1000, 1) + ' kW' : num(max, 0) + ' %';
         html += '<div class="hist"><div class="cap"><span>' + esc(l.hist) + ' · ' + fill(l.histMax, maxText) + '</span><span>' + esc(l.now) + '</span></div>' + chart + '</div>';
-    } else {
-        html += '<div class="hist"><div class="cap"><span>' + esc(l.hist) + ' · ' + esc(l.filling) + '</span></div></div>';
     }
     html += '<div class="div"></div>';
 

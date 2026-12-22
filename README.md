@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 16)
+**Aktuelle Version:** 1.1 (Build 17)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -89,7 +89,17 @@ Grundauswahl (ab Werk angehakt, sobald die Anlage den Wert meldet): Wärmepumpe 
 
 ### Auswertung
 
-Im Bereich „Wärmepumpe“ bzw. „Kessel“ gibt es den Abschnitt „Auswertung“. Das Modul rechnet aus den Zählern der Anlage zusätzliche Werte. Schalter legen fest, welche Gruppen in der Liste erscheinen – angelegt wird erst, was man dort anhakt (ab Werk nichts):
+Im Bereich „Wärmepumpe“ bzw. „Kessel“ gibt es den Abschnitt „Auswertung“. **Alle Werte kommen aus dem Symcon-Archiv, das Modul zählt und speichert selbst nichts.** Sind die Zähler nicht archiviert, gibt es keine Werte und keine Grafiken. Nur „gesamt“ kommt direkt vom EMS-ESP.
+
+**So richtet man es ein:**
+
+1. Die benötigten Zähler im Bereich anhaken und übernehmen. Unter „Benötigte Zähler im Archiv“ steht für jeden Zähler, ob er angelegt und richtig archiviert ist (✓) oder was noch fehlt (✗). Voraussetzung sind die Namen über den API-Schlüssel.
+2. In Symcon die Archivierung der Zähler einschalten und die Aggregation auf **Zähler** stellen. Das Modul schaltet die Archivierung nie selbst ein.
+3. Die Werte in der Liste anhaken. Nach dem Einschalten dauert es bis zu einer Minute, bis sie erscheinen; gerechnet wird ab Archivbeginn.
+
+Falsche Werte korrigiert man im Archiv von Symcon (löschen oder ergänzen, danach neu aggregieren) – die Auswertung rechnet dann mit den korrigierten Werten.
+
+Schalter legen fest, welche Gruppen in der Liste erscheinen – angelegt wird erst, was man dort anhakt (ab Werk nichts):
 
 | Schalter | Werte | Anlage | ab Werk |
 |---|---|---|---|
@@ -103,16 +113,16 @@ Im Bereich „Wärmepumpe“ bzw. „Kessel“ gibt es den Abschnitt „Auswertu
 | Takt | Starts heute, Laufzeit je Start heute (Kompressor bzw. Brenner) | beide | an |
 
 - **Rechnung Wärmepumpe:** Arbeitszahl = abgegebene Wärme ÷ aufgenommener Strom im Zeitraum. Das Modul nimmt die Zähler mit zwei Nachkommastellen („Gesamtenergie“, „Gesamtmessung“, „Energie Heizen“, „Messung Heizen“, Warmwasser „Energie“/„Messung“, jeweils mit Messung E-Heizer), sonst die ganzen kWh („gesamte Energieabgabe“, „Gesamtenergieverbrauch“ …). „heute“ ab Mitternacht, „Monat“ ab dem 1., „Jahr“ ab 1. Januar, „7 Tage“ heute und die sechs Tage davor, „gesamt“ seit Inbetriebnahme. Unter 0,2 kWh Strom im Zeitraum zeigt die Arbeitszahl „–“. Das EMS-ESP nennt die Arbeitszahl seit Inbetriebnahme „COP“ – gemeint ist dasselbe wie hier „Arbeitszahl gesamt“.
-- **Eigener Stromzähler (nur Wärmepumpe, optional):** Die Wärmepumpe zählt ihren Strom selbst; Umwälzpumpen, Steuerung und Standby fehlen dabei oft. Mit einem eigenen Zähler (Zählerstand in kWh, z. B. Shelly 3EM Pro) rechnen Arbeitszahl und Heizkosten mit dem gemessenen Strom; „gesamt“ sowie Heizen und Warmwasser getrennt bleiben laut Wärmepumpe (der Zähler trennt das nicht). Gezählt wird ab der Auswahl; bis dahin gilt im laufenden Tag, Monat und Jahr der Strom laut Wärmepumpe. Der Zähler lässt sich so jederzeit wählen, wechseln oder wieder entfernen. Eine Leistungs-Variable (W) zeigt die Kachel als „gemessen“.
+- **Eigener Stromzähler (nur Wärmepumpe, optional):** Die Wärmepumpe zählt ihren Strom selbst; Umwälzpumpen, Steuerung und Standby fehlen dabei oft. Mit einem eigenen Zähler (Zählerstand in kWh, z. B. Shelly 3EM Pro) rechnen Arbeitszahl und Heizkosten mit dem gemessenen Strom; „gesamt“ sowie Heizen und Warmwasser getrennt bleiben laut Wärmepumpe (der Zähler trennt das nicht). Der Zähler muss als Zähler archiviert sein. Beginnt sein Archiv später als das der Wärmepumpe, rechnet das Modul Wärme und Strom erst ab dann, damit die Arbeitszahl stimmt. Eine Leistungs-Variable (W) zeigt die Kachel als „gemessen“.
 - **Rechnung Kessel:** Energieeinsatz = Zuwachs der Zähler des Kessels für Heizen und Warmwasser („Messung“, sonst Gaszähler bzw. „Energie“). Brennerstarts und Laufzeit je Start aus Brennerstarts und Brennerlaufzeit.
-- **Heizkosten:** Preis in ct/kWh, oder eine Preis-Variable (ct oder €/kWh, z. B. dynamischer Tarif) – die Variable hat Vorrang. Jede kWh wird mit dem Preis ihres Zeitpunkts gerechnet, ein neuer Preis gilt also nur ab dann.
-- **Zählbeginn:** Die Zähler des EMS-ESP laufen seit Inbetriebnahme, die Stände am Anfang von Tag, Monat und Jahr kennt das Modul aber erst ab dem Einrichten. „heute“, „Monat“ und „Jahr“ zählen deshalb ab dann, nicht rückwirkend – nur „gesamt“ stimmt sofort. Die Stände werden immer mitgeführt, auch für ausgeschaltete Gruppen. Für die Kachel merkt sich das Modul außerdem die letzten 62 Tage, 24 Monate und 10 Jahre.
-- **Archiv:** Die Werte „heute“, „Monat“ und „Jahr“ fangen am Periodenbeginn wieder bei 0 an – als Standard archivieren, nicht als Zähler. Für eigene Tages- und Monatsgrafiken die Zähler (z. B. „Gesamtenergie“ und „Gesamtmessung“ bzw. „Messung Heizen“) anlegen und als Zähler archivieren.
+- **Heizkosten:** Fester Preis in ct/kWh – er gilt für den ganzen Zeitraum, eine Änderung wirkt also auch rückwirkend. Oder eine Preis-Variable (ct oder €/kWh, z. B. dynamischer Tarif) – sie hat Vorrang und muss archiviert sein; jede Stunde wird mit ihrem Durchschnittspreis gerechnet.
+- Weitere Zähler (Messung E-Heizer, Kompressorzeit für Kühlen oder Pool) werden erst verlangt, wenn sie etwas gezählt haben.
+- Ohne Archiv zeigen angelegte Auswertungs-Variablen „–“ (Wert 0).
 - Schalter, die nicht gehen, sind gesperrt und sagen warum („meldet die Anlage nicht“, „Preis unten eintragen“, „braucht einen eigenen Stromzähler“).
 
 ### Takt-Warnung
 
-Eigener Abschnitt im Bereich Wärmepumpe bzw. Kessel:
+Eigener Abschnitt im Bereich Wärmepumpe bzw. Kessel. Braucht Starts und Laufzeit als Zähler im Archiv, sonst gibt es keine Warnung:
 
 - **Warnung unter Minuten je Start:** ab 4 Starts am Tag gilt eine mittlere Laufzeit darunter als Takten. Das EMS-ESP selbst markiert einen Tag unter 10 min je Start (Wärmepumpe) bzw. 5 min (Brenner) – das ist ein guter Wert. 0 = aus.
 - **Warnung ab Starts pro Tag:** zusätzlich bei sehr vielen Starts. 0 = aus.
@@ -138,7 +148,7 @@ Oben wählt man zwischen „Übersicht“ und „Energie“ (die Kachel merkt si
 
 Die Kachel zeigt alles, was die Anlage meldet – auch Werte, für die keine Variable angelegt ist.
 
-Verlauf: Ist die passende Variable in einem Bereich archiviert (Leistungsaufnahme, Außen-, Vorlauf-, Rücklauf-, Warmwassertemperatur), kommt die Kurve aus dem Archiv (5-Minuten-Werte, je zwei gemittelt). Sonst merkt sich das Modul alle 10 Minuten einen Punkt selbst – im Arbeitsspeicher, ohne Schreiben auf die Platte; nach einem Neustart von Symcon füllt sich die Kurve im Lauf des Tages neu. Das Modul liest das Archiv nur und stellt dort nichts ein.
+Verlauf: Kurven gibt es nur für archivierte Variablen (Leistungsaufnahme bzw. gewählte Leistungs-Variable, Außen-, Vorlauf-, Rücklauf-, Warmwassertemperatur; 5-Minuten-Werte, je zwei gemittelt). Auch „Heute“ und der Reiter „Energie“ brauchen die archivierten Zähler (siehe „Auswertung“). Das Modul liest das Archiv nur und stellt dort nichts ein.
 
 ### Push-Nachrichten
 

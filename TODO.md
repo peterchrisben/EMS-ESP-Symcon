@@ -51,3 +51,6 @@
 | Meldungen im Gateway | Gateway → „Meldungen“: drei Schalter, Überblick mit Takten des Bereichs, Knopf öffnet den Bereich; „Benachrichtigungen“ nur Ziele | Build 15 | offen |
 | Kessel (ralf) | Bereich Kessel → „Auswertung“: Energieeinsatz, Brennerstarts; Preis Gas → Heizkosten; Kachel „Heute“ und „Energie“ mit kWh | Build 15 | offen |
 | Verlauf Tageswechsel | Am nächsten Morgen: Reiter Energie → Verlauf Tag zeigt gestern mit Arbeitszahl/kWh und Ø außen | Build 15 | offen |
+| Archiv-Umbau | Nach dem Update ohne Archiv: Auswertung „–“, Kachel ohne Grafiken; unter „Benötigte Zähler im Archiv“ steht, was fehlt | Build 17 | offen |
+| Zähler archivieren | Zähler anhaken, als Zähler archivieren → ✓, nach einigen Stunden heute-Werte plausibel zur EMS-ESP-Oberfläche (laufender Tag kommt aus der Tagesaggregation) | Build 17 | offen |
+| Korrektur im Archiv | Wert löschen, neu aggregieren → Auswertung ändert sich innerhalb einer Minute | Build 17 | offen |

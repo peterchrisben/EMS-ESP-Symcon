@@ -2,6 +2,18 @@
 
 ## Version 1.1
 
+### Build 17 (22.12.2026)
+
+#### Geändert
+- Auswertung und Kachel lesen alles aus dem Symcon-Archiv. Das Modul zählt und speichert dafür selbst nichts mehr; bisher gesammelte Stände und Summen werden mit dem Update gelöscht. Ohne archivierte Zähler gibt es keine Werte und keine Grafiken (Variablen zeigen „–“), nur „gesamt“ kommt direkt vom EMS-ESP.
+- 24-Stunden-Kurven der Kachel nur noch für archivierte Variablen; einfarbig, weil die Betriebsart nicht mehr mitgeschrieben wird. Mit gewählter Leistungs-Variable kommt die Leistungskurve von ihr.
+- Heizkosten: Eine Preis-Variable muss archiviert sein (jede Stunde mit ihrem Preis); ein fester Preis gilt für den ganzen Zeitraum.
+- Takt-Warnung braucht Starts und Laufzeit im Archiv.
+
+#### Neu
+- „Benötigte Zähler im Archiv“ im Abschnitt „Auswertung“: je Zähler ✓ oder was noch fehlt (nicht angelegt, nicht archiviert, als Standard statt Zähler archiviert).
+- Korrekturen im Archiv wirken auf Auswertung und Kachel; Zeiträume vor dem Einrichten des Moduls sind möglich, wenn die Zähler schon archiviert waren.
+
 ### Build 16 (22.12.2026)
 
 #### Behoben

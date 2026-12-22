@@ -31,7 +31,17 @@
                 {
                     "type": "Label",
                     "name": "StatsIntro",
-                    "caption": "The module calculates further values from the counters of the heat source. Switched-on evaluations appear at the top of the list and are only created when ticked there."
+                    "caption": "All figures come from the archive of Symcon – the module stores nothing itself. Without archived counters there are no values and no charts. Only \"total\" comes directly from EMS-ESP."
+                },
+                {
+                    "type": "Label",
+                    "caption": "Needed counters in the archive",
+                    "bold": true
+                },
+                {
+                    "type": "Label",
+                    "name": "StatsArchive",
+                    "caption": ""
                 },
                 {
                     "type": "CheckBox",
@@ -91,7 +101,7 @@
                         },
                         {
                             "type": "Label",
-                            "caption": "Counted from the selection on.",
+                            "caption": "Must be archived as counter.",
                             "italic": true
                         }
                     ]
@@ -161,7 +171,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "A price variable wins (e.g. dynamic tariff) – each kWh is counted with the price of its moment.",
+                    "caption": "A price variable wins (e.g. dynamic tariff) and must be archived – each hour is calculated with its price. A fixed price applies to the whole period.",
                     "italic": true
                 },
                 {
@@ -171,23 +181,8 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Performance factor = heat given off ÷ electricity taken in during the period, from the counters of the heat pump for heat and measured electricity (electric heater included). \"today\" from midnight, \"month\" from the 1st, \"year\" from 1 January, \"total\" since commissioning of the heat pump. Running time per start = compressor running time today ÷ starts today. With an own meter the electricity comes from it; heating and hot water apart and \"total\" stay according to the heat pump. Costs = electricity × price of the moment.",
+                    "caption": "Performance factor = heat given off ÷ electricity taken in during the period, from the counters of the heat pump for heat and measured electricity (electric heater included). \"today\" from midnight, \"month\" from the 1st, \"year\" from 1 January, \"total\" since commissioning of the heat pump. Running time per start = compressor running time today ÷ starts today. With an own meter the electricity comes from it; heating and hot water apart and \"total\" stay according to the heat pump. Costs = electricity × price.",
                     "name": "StatsHow"
-                },
-                {
-                    "type": "Label",
-                    "name": "StatsSince",
-                    "caption": ""
-                },
-                {
-                    "type": "Label",
-                    "caption": "Archive",
-                    "bold": true
-                },
-                {
-                    "type": "Label",
-                    "name": "StatsArchive",
-                    "caption": "Values for \"today\", \"month\" and \"year\" start again at 0 at the beginning of the period – archive them as standard, not as counter. For your own daily and monthly charts create the counters of the heat pump for heat and electricity (e.g. \"Gesamtenergie\" and \"Gesamtmessung\") and archive them as counter – Symcon then calculates every day from the start of the archive."
                 }
             ]
         },
@@ -233,7 +228,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "At most one warning a day in the messages window, and the all-clear on the next day.",
+                    "caption": "At most one warning a day in the messages window, and the all-clear on the next day. Needs starts and running time in the archive (see \"Evaluation\").",
                     "italic": true
                 },
                 {
