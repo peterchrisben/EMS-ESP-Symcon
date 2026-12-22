@@ -294,7 +294,25 @@ function GetValueBoolean(int $id): bool { return (bool) GetValue($id); }
 function GetValueInteger(int $id): int { return (int) GetValue($id); }
 function GetValueFloat(int $id): float { return (float) GetValue($id); }
 function GetValueString(int $id): string { return (string) GetValue($id); }
-function GetValueFormatted(int $id): string { return (string) GetValue($id); }
+function GetValueFormatted(int $id): string
+{
+    // Texts of options and intervals like Symcon shows them (enough for the simulation)
+    $value = GetValue($id);
+    $p = Stub::$objects[$id]['profile'] ?? [];
+    foreach (json_decode((string) ($p['OPTIONS'] ?? '[]'), true) ?: [] as $o) {
+        if ($o['Value'] == $value) {
+            return (string) $o['Caption'];
+        }
+    }
+    if (!empty($p['INTERVALS_ACTIVE'])) {
+        foreach (array_reverse(json_decode((string) $p['INTERVALS'], true) ?: []) as $i) {
+            if ($value >= $i['IntervalMinValue'] && $value <= $i['IntervalMaxValue'] && !empty($i['ConstantActive'])) {
+                return (string) $i['ConstantValue'];
+            }
+        }
+    }
+    return is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
+}
 function RequestAction(int $id, $value): bool
 {
     $o = Stub::$objects[$id];

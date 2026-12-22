@@ -2,6 +2,11 @@
 
 ## Version 1.1
 
+### Build 12 (22.12.2026)
+
+#### Geändert
+- Größere Grundauswahl je Bereich (Rücklauf, Systemdruck, Kompressor, Warmwasser-Soll/-Betriebsart/-Einmalladung, Heizkreise mit Raumtemperatur/Betriebsart/berechnetem Vorlauf und Mischer, gedämpfte Außentemperatur) – gilt nur für neue Bereiche bzw. noch nicht gespeicherte Werte.
+
 ### Build 11 (22.12.2026)
 
 #### Neu

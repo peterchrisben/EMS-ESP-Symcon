@@ -165,7 +165,7 @@ trait EMSESPValues
     protected function IsBasic(string $key): bool
     {
         if (!isset(EMSESPCatalog::BASIC[$key])) {
-            return false;
+            return EMSESPCatalog::IsDefault($key);
         }
         return $key !== 'boiler.curburnpow' || !$this->IsHeatPump();
     }

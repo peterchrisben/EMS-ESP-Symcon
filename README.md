@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 11)
+**Aktuelle Version:** 1.1 (Build 12)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -73,6 +73,8 @@ Nach dem Eintragen des Schlüssels lädt das Modul die Namen nach wenigen Sekund
 ## 4. Werte
 
 Jeder Bereich hat im Formular eine Liste: Haken = Variable anlegen. Die Knöpfe „Grundauswahl“, „Alle“ und „Keine“ ändern die Haken, die Auswahl wirkt nach „Änderungen übernehmen“. Ein Klick auf eine Zeile zeigt darunter, was das EMS-ESP zu dem Wert meldet (Pfad, Typ, Auswahl, Grenzen).
+
+Grundauswahl (ab Werk angehakt, sobald die Anlage den Wert meldet): Wärmepumpe bzw. Kessel – Außentemperatur, Vorlauf, Rücklauf, Systemdruck, Kompressor an/aus, Leistungsaufnahme bzw. Brennerleistung; Warmwasser – Warmwassertemperatur, Solltemperatur, Betriebsart, Einmalladung; Heizkreise – gewählte Raumtemperatur, Betriebsart, berechnete Vorlauftemperatur, bei Mischerkreisen zusätzlich Vorlauftemperatur und Mischerposition; Regler – gedämpfte Außentemperatur; Sensoren – nichts. Eine einmal gespeicherte Auswahl bleibt, wie sie ist.
 
 - In Heizkreisen und Warmwasser fehlt der Kreis vor dem Namen („Betriebsart“ statt „HK1 Betriebsart“) – die Instanz sagt schon, welcher Kreis es ist.
 - Schaltzeiten zeigt das Modul auf Deutsch („Mo 05:00 Uhr an, 23:00 Uhr aus“), das EMS-ESP sendet sie immer englisch.

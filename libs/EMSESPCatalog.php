@@ -22,6 +22,18 @@ final class EMSESPCatalog
         'boiler.curburnpow'   => ['Burner output', '%']         // boilers (only if not a heat pump)
     ];
 
+    /**
+     * Further values that are ticked from the start once EMS-ESP reports them (key patterns, "hc#" = any heating circuit).
+     * Chosen from the values a tester uses every day – settings and raw counters stay one tick away.
+     */
+    public const DEFAULTS = [
+        'boiler.rettemp', 'boiler.syspress', 'boiler.hpcompon',               // heat pump / boiler
+        'boiler.dhw.settemp', 'thermostat.dhw.settemp', 'thermostat.dhw.mode', 'boiler.dhw.onetime', // hot water
+        'thermostat.hc#.seltemp', 'thermostat.hc#.mode', 'thermostat.hc#.targetflowtemp',
+        'mixer.hc#.flowtemphc', 'mixer.hc#.valvestatus',                      // mixed circuits
+        'thermostat.dampedoutdoortemp'                                        // controller
+    ];
+
     /** Device types of EMS-ESP that are sensors of the gateway itself (other JSON layout). */
     public const SENSOR_DEVICES = ['temperaturesensor', 'analogsensor'];
 
@@ -119,5 +131,12 @@ final class EMSESPCatalog
                 return $text === '-0' ? '0' : $text;
         }
         return (string) $value;
+    }
+
+    /** Ticked from the start (besides the basic values): matches one of DEFAULTS. */
+    public static function IsDefault(string $key): bool
+    {
+        $generic = preg_replace('/\.hc[1-8]\./', '.hc#.', $key);
+        return in_array($generic, self::DEFAULTS, true);
     }
 }
