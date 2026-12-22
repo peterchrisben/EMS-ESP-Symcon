@@ -2,6 +2,12 @@
 
 ## Version 1.1
 
+### Build 13 (22.12.2026)
+
+#### Neu
+- Kachel des Gateways für die Kachel-Visualisierung: was die Wärmepumpe bzw. der Kessel gerade tut, Leistung mit Kompressor-Drehzahl, Leistung der letzten 24 Stunden (Heizen/Warmwasser farbig), Außen, Vorlauf/Rücklauf, Warmwasser mit Soll, Heizkreise (Heizkörper/Fußboden, Mischer), Arbeitszahl und Wärme aus Strom und Umwelt von heute, Störung bzw. „Keine Störung“ mit Wartung und Druck. Kleine Kachel mit Zustand, Leistung, Außen und Warmwasser. Hell und dunkel.
+- Verlauf der Kachel: aus dem Archiv, wenn die Variable in einem Bereich archiviert ist, sonst aus dem eigenen Speicher des Moduls (alle 10 Minuten, im Arbeitsspeicher; nach einem Neustart füllt er sich neu).
+
 ### Build 12 (22.12.2026)
 
 #### Geändert

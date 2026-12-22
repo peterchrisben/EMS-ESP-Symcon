@@ -38,3 +38,6 @@
 | Wartung | Variable „Wartung“ zeigt „am 18.12.2027“ | Build 11 | offen |
 | Pushover | Pushover-Instanz als zweites Ziel, „Pushover“ steht daneben, Test-Push kommt an | Build 11 | offen |
 | Offline-Push | EMS-ESP kurz vom Strom → Push „EMS-ESP offline“ (Schalter an) | Build 11 | offen |
+| Kachel | Kachel-Visu: Gateway-Instanz als Kachel einfügen – Kopf, Werte, Heizkreise, Heute, Fuß richtig; hell und dunkel; auch in der App | Build 13 | offen |
+| Kachel klein | Kachel auf klein stellen: Zustand, Leistung, Außen, WW lesbar | Build 13 | offen |
+| Kachel Verlauf | Nach einigen Stunden: Leistungskurve füllt sich (orange Heizen, rosa Warmwasser); mit archivierter Außentemperatur sofort volle Kurve | Build 13 | offen |

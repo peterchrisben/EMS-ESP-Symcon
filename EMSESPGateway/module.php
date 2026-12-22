@@ -20,12 +20,14 @@ require_once __DIR__ . '/../libs/EMSESPStats.php';
 require_once __DIR__ . '/../libs/EMSESPFaults.php';
 require_once __DIR__ . '/../libs/EMSESPPush.php';
 require_once __DIR__ . '/../libs/EMSESPCentral.php';
+require_once __DIR__ . '/../libs/EMSESPTile.php';
 
 class EMSESPGateway extends IPSModule
 {
     use EMSESPValues;
     use EMSESPPush;
     use EMSESPCentral;
+    use EMSESPTile;
 
     /**
      * Variables of the central unit: key => [name, type, position, in the basic selection].
@@ -122,6 +124,9 @@ class EMSESPGateway extends IPSModule
         $this->RegisterTimer('Watch', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Watch\', \'\');');
         $this->RegisterTimer('Verify', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Verify\', \'\');');
         $this->RegisterTimer('Load', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Load\', \'\');');
+        $this->RegisterTimer('Tile', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Tile\', \'\');');
+
+        $this->SetVisualizationType(1); // own tile (HTML-SDK)
     }
 
     public function ApplyChanges()
@@ -172,6 +177,9 @@ class EMSESPGateway extends IPSModule
             case 'Verify':
                 $this->VerifyPending();
                 return;
+            case 'Tile':
+                $this->TileSend();
+                return;
             case 'Load':
                 $this->SetTimerInterval('Load', 0);
                 $this->LoadNames();
@@ -199,6 +207,12 @@ class EMSESPGateway extends IPSModule
             return;
         }
         throw new Exception('Invalid ident: ' . $Ident);
+    }
+
+    /** Tile of the gateway: overview of the whole system (HTML-SDK). */
+    public function GetVisualizationTile(): string
+    {
+        return $this->TileHtml((string) file_get_contents(__DIR__ . '/module.html'));
     }
 
     public function GetConfigurationForm()
@@ -486,6 +500,7 @@ class EMSESPGateway extends IPSModule
         $this->CheckFaults($flat);
         $this->CheckMaintenance($flat);
         $this->UpdateCentral();
+        $this->TileCollect();
     }
 
     /** Tells areas and configurator that keys, names or lists changed – they fetch their data again. */
@@ -534,6 +549,7 @@ class EMSESPGateway extends IPSModule
             }
         }
         $this->UpdateCentral();
+        $this->TileSend(); // connection, and the curve goes on also without messages
     }
 
     private function UpdateConnection(bool $connected): void

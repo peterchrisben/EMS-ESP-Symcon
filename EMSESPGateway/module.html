@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* EMS-ESP gateway tile. Colours of text and lines come from Symcon (--content-color), light and dark alike. */
+html, body { background: transparent; margin: 0; }
+body { font-variant-numeric: tabular-nums; overflow: hidden; box-sizing: border-box; height: 100vh; }
+* { box-sizing: border-box; }
+.ems { --heat: #ef8447; --dhw: #e0679a; --cold: #5a9be0; --ok: #36b06a; --err: #e5484d; --env: #1fc8b4;
+       display: flex; flex-direction: column; height: 100%; gap: 0; }
+.mut { opacity: .62; }
+.lab { font-size: .68em; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; opacity: .62; }
+.heat { color: var(--heat); } .dhw { color: var(--dhw); } .cold { color: var(--cold); }
+.defrost { color: var(--cold); } .cool { color: var(--cold); } .alarm, .offline { color: var(--err); }
+.standby, .pool { opacity: .85; }
+svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.div { height: 1px; background: var(--line); margin: .7em 0; flex: none; }
+/* Head */
+.hero { display: flex; align-items: center; gap: .8em; flex: none; }
+.badge { width: 2.9em; height: 2.9em; border-radius: .8em; display: flex; align-items: center; justify-content: center; flex: none; background: var(--tint); }
+.badge svg.i { width: 1.6em; height: 1.6em; }
+.st { font-size: 1.15em; font-weight: 600; }
+.sub { font-size: .8em; margin-top: .1em; }
+.pw { margin-left: auto; text-align: right; }
+.pw .v { font-size: 1.75em; font-weight: 300; line-height: 1; white-space: nowrap; }
+.pw .v small { font-size: .5em; opacity: .62; margin-left: .15em; }
+.bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: .45em; }
+.bar i { display: block; height: 100%; border-radius: 2px; }
+/* Curve */
+.hist { flex: none; margin-top: .5em; }
+.hist .cap { display: flex; justify-content: space-between; font-size: .68em; opacity: .62; }
+.hist svg { display: block; width: 100%; height: 3.4em; margin-top: .2em; }
+/* Core values */
+.core { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; flex: none; }
+.core .h { display: flex; align-items: center; gap: .35em; }
+.core .h svg.i { opacity: .62; width: .9em; height: .9em; }
+.core .v { font-size: 1.9em; font-weight: 300; line-height: 1.15; margin-top: .15em; white-space: nowrap; }
+.core .v small { font-size: .45em; opacity: .62; }
+.core .s { font-size: .77em; margin-top: .15em; }
+.core svg.sp { display: block; width: 100%; height: 1.4em; margin-top: .35em; }
+/* Heating circuits */
+.hcs { flex: 0 1 auto; overflow: hidden; min-height: 0; }
+.gap { flex: 1 1 0; min-height: 0; }
+.hk { display: flex; align-items: center; gap: .75em; padding: .55em 0; }
+.hk + .hk { border-top: 1px solid var(--line); }
+.hk .ico { width: 2.3em; height: 2.3em; border-radius: .7em; background: var(--soft); display: flex; align-items: center; justify-content: center; flex: none; }
+.hk .ico svg.i { width: 1.25em; height: 1.25em; opacity: .8; }
+.hk .nm { font-weight: 600; font-size: .92em; }
+.hk .md { font-size: .77em; display: flex; align-items: center; gap: .35em; margin-top: .1em; }
+.hk .md .d { width: .42em; height: .42em; border-radius: 50%; background: var(--heat); flex: none; }
+.hk .mix { width: 3em; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; display: inline-block; }
+.hk .mix i { display: block; height: 100%; background: var(--heat); }
+.hk .r { margin-left: auto; text-align: right; }
+.hk .r .v { font-size: 1.3em; font-weight: 300; }
+.hk .r .s { font-size: .74em; }
+/* Today */
+.today { display: flex; align-items: flex-end; gap: 1.1em; flex: none; margin-top: .3em; }
+.today .cop .v { font-size: 2.3em; font-weight: 300; line-height: 1; }
+.today .cop .s { font-size: .74em; margin-top: .25em; }
+.split { flex: 1; }
+.split .bar { height: 8px; border-radius: 4px; margin: 0; display: flex; }
+.split .bar i { border-radius: 0; }
+.split .leg { display: flex; justify-content: space-between; font-size: .77em; margin-top: .45em; gap: .5em; }
+.split .sq { display: inline-block; width: .5em; height: .5em; border-radius: 2px; margin-right: .3em; }
+/* Foot */
+.foot { flex: none; margin-top: .9em; padding: .65em .8em; border-radius: .7em; display: flex; align-items: center; gap: .55em; font-size: .85em; background: rgba(54, 176, 106, .12); }
+.foot svg.i { width: 1.15em; height: 1.15em; color: var(--ok); }
+.foot .r { margin-left: auto; font-size: .94em; text-align: right; }
+.foot.err { background: rgba(229, 72, 77, .14); }
+.foot.err svg.i { color: var(--err); }
+.foot .t2 { font-size: .9em; }
+/* Small tile */
+.small .hero .pw, .small .sub, .small .gap, .small .tdy, .small .hist, .small .core, .small .hcs, .small .today, .small .div, .small .foot { display: none; }
+.small .hero { gap: .7em; }
+.small .badge { width: 2.4em; height: 2.4em; }
+.small .bigp { display: block; font-size: 1.6em; font-weight: 300; line-height: 1; margin-bottom: .1em; }
+.small .st { font-size: .9em; }
+.small .bigp small { font-size: .5em; opacity: .62; }
+.small .line { display: block; font-size: .78em; margin-top: .35em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bigp, .line { display: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="heat" viewBox="0 0 24 24"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.6 1 2.5 2 3-.5-3 .5-5.5.5-8z"/></symbol>
+  <symbol id="dhw" viewBox="0 0 24 24"><path d="M12 3s-6 6.5-6 11a6 6 0 0 0 12 0c0-4.5-6-11-6-11z"/></symbol>
+  <symbol id="defrost" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9 4l3 2 3-2M9 20l3-2 3 2"/></symbol>
+  <symbol id="cool" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></symbol>
+  <symbol id="standby" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="pool" viewBox="0 0 24 24"><path d="M3 15c2 0 2-1.5 4.5-1.5S10 15 12 15s2-1.5 4.5-1.5S19 15 21 15M3 19c2 0 2-1.5 4.5-1.5S10 19 12 19s2-1.5 4.5-1.5S19 19 21 19M8 12V5a2 2 0 0 1 4 0M16 12V5"/></symbol>
+  <symbol id="alarm" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h0"/></symbol>
+  <symbol id="offline" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h0M3 3l18 18"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 14v3"/></symbol>
+  <symbol id="flow" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+  <symbol id="rad" viewBox="0 0 24 24"><path d="M6 5v14M10 5v14M14 5v14M18 5v14M4 8h16M4 16h16"/></symbol>
+  <symbol id="floor" viewBox="0 0 24 24"><path d="M4 6h14a2 2 0 0 1 0 4H6a2 2 0 0 0 0 4h12a2 2 0 0 1 0 4H4"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+</svg>
+<div class="ems" id="ems"></div>
+<script>
+var EMS = { data: null };
+
+function handleMessage(message) {
+    var data = typeof message === 'string' ? JSON.parse(message) : message;
+    if (data && typeof data === 'object') {
+        EMS.data = data;
+        draw();
+    }
+}
+
+/** Number with the decimal sign of the module ("–" for none). */
+function num(value, digits) {
+    if (value === null || value === undefined || isNaN(value)) {
+        return '–';
+    }
+    return Number(value).toFixed(digits).replace('.', EMS.data.dec || ',');
+}
+
+function esc(text) {
+    return String(text === null || text === undefined ? '' : text).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+}
+
+function icon(id) {
+    return '<svg class="i"><use href="#' + id + '"/></svg>';
+}
+
+function fill(template, value) {
+    return esc(template).replace('%s', value);
+}
+
+/** Line colours from the text colour of Symcon – fits light and dark. */
+function setColours() {
+    var m = getComputedStyle(document.body).color.match(/\d+(\.\d+)?/g) || [230, 230, 230];
+    var rgb = m[0] + ',' + m[1] + ',' + m[2];
+    var root = document.getElementById('ems').style;
+    root.setProperty('--line', 'rgba(' + rgb + ',.13)');
+    root.setProperty('--soft', 'rgba(' + rgb + ',.07)');
+}
+
+var COLOURS = { heat: 'var(--heat)', dhw: 'var(--dhw)', defrost: 'var(--cold)', cool: 'var(--cold)', alarm: 'var(--err)', offline: 'var(--err)' };
+var TINTS = { heat: 'rgba(239,132,71,.15)', dhw: 'rgba(224,103,154,.15)', defrost: 'rgba(90,155,224,.15)', cool: 'rgba(90,155,224,.15)', alarm: 'rgba(229,72,77,.15)', offline: 'rgba(229,72,77,.15)' };
+
+/** Small line chart of one curve (gaps stay gaps). "scale" = further values for the same scale. */
+function spark(values, colour, width, height, extra, scale) {
+    var list = values.filter(function (v) { return v !== null; });
+    if (list.length < 2) {
+        return '';
+    }
+    var all = list.concat((scale || []).filter(function (v) { return v !== null; }));
+    var min = Math.min.apply(null, all), max = Math.max.apply(null, all);
+    if (extra) {
+        list.push(extra.value);
+        min = Math.min(min, extra.value);
+        max = Math.max(max, extra.value);
+    }
+    var span = max - min || 1, step = width / (values.length - 1), path = '', pen = false;
+    function y(v) { return (height - 2 - (v - min) / span * (height - 4)).toFixed(1); }
+    values.forEach(function (v, i) {
+        if (v === null) { pen = false; return; }
+        path += (pen ? 'L' : 'M') + (i * step).toFixed(1) + ' ' + y(v);
+        pen = true;
+    });
+    var line = extra ? '<path d="M0 ' + y(extra.value) + 'H' + width + '" stroke="' + colour + '" stroke-opacity=".4" stroke-dasharray="2 3" fill="none"/>' : '';
+    return line + '<path d="' + path + '" fill="none" stroke="' + colour + '" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';
+}
+
+/** Power of the last 24 hours as area, coloured by what the heat source did. */
+function powerChart(hist) {
+    var values = hist.p, n = values.length, max = 0;
+    values.forEach(function (v) { if (v !== null && v > max) { max = v; } });
+    if (max <= 0) {
+        return '';
+    }
+    var W = 344, H = 46, step = W / n, out = '';
+    for (var i = 0; i < n; i++) {
+        var v = values[i];
+        if (v === null || v <= 0) {
+            continue;
+        }
+        var h = Math.max(1.5, v / max * (H - 2));
+        var colour = COLOURS[hist.k[i]] || 'var(--heat)';
+        out += '<rect x="' + (i * step).toFixed(2) + '" y="' + (H - h).toFixed(1) + '" width="' + (step + 0.4).toFixed(2) + '" height="' + h.toFixed(1) + '" fill="' + colour + '" fill-opacity=".55"/>';
+    }
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + out + '</svg>';
+}
+
+function draw() {
+    var d = EMS.data, l = d.l, root = document.getElementById('ems');
+    setColours();
+    var small = window.innerHeight < 230 || window.innerWidth < 260;
+    root.className = 'ems' + (small ? ' small' : '');
+    var kind = d.kind, html = '';
+
+    // Head: what the heat source does, power
+    var speed = d.speed !== null && d.speed !== undefined ? Math.max(0, Math.min(100, d.speed)) : null;
+    html += '<div class="hero"><div class="badge ' + kind + '" style="--tint:' + (TINTS[kind] || 'rgba(127,127,127,.15)') + '">' + icon(kind === 'pool' ? 'pool' : kind) + '</div>'
+        + '<div><span class="bigp">' + num(d.p, 0) + '<small> ' + esc(d.pUnit) + '</small></span>'
+        + '<div class="st ' + kind + '">' + esc(d.state) + '</div><div class="sub mut">' + esc(d.sub) + '</div>'
+        + '<span class="line mut">' + esc(l.out) + ' ' + num(d.out, 1) + '°' + (d.dhw !== null ? ' · ' + esc(l.dhwShort) + ' ' + num(d.dhw, 0) + '°' : '') + '</span></div>'
+        + '<div class="pw"><div class="v">' + num(d.p, 0) + '<small>' + esc(d.pUnit) + '</small></div>'
+        + (speed !== null ? '<div class="bar" style="width:6em;margin-left:auto"><i style="width:' + speed + '%;background:' + (COLOURS[kind] || 'var(--heat)') + '"></i></div>' : '')
+        + '</div></div>';
+
+    // Curve of the power
+    var chart = d.hist ? powerChart(d.hist) : '';
+    if (chart !== '') {
+        var max = Math.max.apply(null, d.hist.p.filter(function (v) { return v !== null; }));
+        var maxText = d.pUnit === 'W' ? num(max / 1000, 1) + ' kW' : num(max, 0) + ' %';
+        html += '<div class="hist"><div class="cap"><span>' + esc(l.hist) + ' · ' + fill(l.histMax, maxText) + '</span><span>' + esc(l.now) + '</span></div>' + chart + '</div>';
+    } else {
+        html += '<div class="hist"><div class="cap"><span>' + esc(l.hist) + ' · ' + esc(l.filling) + '</span></div></div>';
+    }
+    html += '<div class="div"></div>';
+
+    // Core values with the curve of the day
+    var h = d.hist || {}, core = '';
+    var outs = (h.out || []).filter(function (v) { return v !== null; });
+    core += '<div><div class="h">' + icon('out') + '<span class="lab">' + esc(l.out) + '</span></div><div class="v">' + num(d.out, 1) + '<small>°</small></div>'
+        + '<svg class="sp" viewBox="0 0 100 20" preserveAspectRatio="none">' + spark(h.out || [], 'currentColor', 100, 20) + '</svg>'
+        + '<div class="s mut">' + (outs.length > 1 ? num(Math.min.apply(null, outs), 1) + '° … ' + num(Math.max.apply(null, outs), 1) + '°' : (d.damp !== null ? fill(l.damped, num(d.damp, 1) + '°') : '')) + '</div></div>';
+    core += '<div><div class="h">' + icon('flow') + '<span class="lab">' + esc(l.flow) + '</span></div><div class="v heat">' + num(d.flow, 1) + '<small>°</small></div>'
+        + '<svg class="sp" viewBox="0 0 100 20" preserveAspectRatio="none">' + spark(h.flow || [], 'var(--heat)', 100, 20, null, h.ret) + spark(h.ret || [], 'var(--cold)', 100, 20, null, h.flow) + '</svg>'
+        + '<div class="s">' + (d.ret !== null ? '<span class="cold">↩ ' + num(d.ret, 1) + '°</span>' + (d.flow !== null ? '<span class="mut"> · Δ ' + num(d.flow - d.ret, 1) + ' K</span>' : '') : '') + '</div></div>';
+    if (d.dhw !== null) {
+        var setText = d.dhwSet !== null ? fill(l.set, num(d.dhwSet, 0) + '°') : '';
+        core += '<div><div class="h">' + icon('dhw') + '<span class="lab">' + esc(l.dhw) + '</span></div><div class="v dhw">' + num(d.dhw, 1) + '<small>°</small></div>'
+            + '<svg class="sp" viewBox="0 0 100 20" preserveAspectRatio="none">' + spark(h.dhw || [], 'var(--dhw)', 100, 20, d.dhwSet !== null ? { value: d.dhwSet } : null) + '</svg>'
+            + '<div class="s mut">' + setText + (d.dhwMode ? (setText ? ' · ' : '') + esc(d.dhwMode) : '') + '</div></div>';
+    }
+    html += '<div class="core">' + core + '</div>';
+
+    // Heating circuits
+    if (d.hc.length > 0) {
+        html += '<div class="div"></div><div class="hcs">';
+        d.hc.forEach(function (c) {
+            var right = c.calc ? fill(l.calc, num(c.flow, 0) + '°') : fill(l.flowHc, num(c.flow, 0) + '°') + (c.set !== null ? ' (' + num(c.set, 0) + '°)' : '');
+            var mixer = c.valve !== null ? ' · ' + esc(l.mixer) + ' <span class="mix"><i style="width:' + Math.max(0, Math.min(100, c.valve)) + '%"></i></span> ' + num(c.valve, 0) + ' %' : '';
+            html += '<div class="hk"><div class="ico">' + icon(c.floor ? 'floor' : 'rad') + '</div>'
+                + '<div><div class="nm">' + esc(c.name) + '</div><div class="md mut"><span class="d"></span>' + esc(c.mode) + mixer + '</div></div>'
+                + '<div class="r"><div class="v">' + num(c.room, 1) + '°</div><div class="s mut">' + right + '</div></div></div>';
+        });
+        html += '</div>';
+    } else {
+        html += '<div class="hcs"></div>';
+    }
+
+    // Today (heat pumps)
+    if (d.today) {
+        var t = d.today, env = Math.max(0, t.heat - t.power), total = t.power + env;
+        var share = total > 0 ? t.power / total * 100 : 0;
+        html += '<div class="tdy"><div class="div"></div><div class="lab">' + esc(l.today) + '</div><div class="today">'
+            + '<div class="cop"><div class="v">' + num(t.cop, 2) + '</div><div class="s mut">' + esc(l.cop) + (t.starts !== null ? ' · ' + fill(l.starts, t.starts) : '') + '</div></div>'
+            + '<div class="split"><div class="bar"><i style="width:' + share.toFixed(1) + '%;background:currentColor;opacity:.85"></i><i style="width:' + (100 - share).toFixed(1) + '%;background:var(--env)"></i></div>'
+            + '<div class="leg"><span class="mut"><span class="sq" style="background:currentColor"></span>' + esc(l.elec) + ' ' + num(t.power, 1) + '</span>'
+            + '<span class="mut"><span class="sq" style="background:var(--env)"></span>' + esc(l.env) + ' ' + num(env, 1) + '</span></div>'
+            + '<div class="leg mut"><span>' + fill(l.heat, num(t.heat, 1) + ' kWh') + '</span></div></div></div></div>';
+    }
+    html += '<div class="gap"></div>';
+
+    // Foot: fault or "no fault", maintenance and pressure
+    var extra = [];
+    if (d.maint) { extra.push(fill(l.maint, esc(d.maint))); }
+    if (d.press !== null) { extra.push(num(d.press, 1) + ' bar'); }
+    if (d.fault) {
+        html += '<div class="foot err">' + icon('alarm') + '<div><div>' + esc(l.fault) + ' ' + esc(d.fault.code) + '</div>'
+            + '<div class="t2 mut">' + esc([d.fault.text, d.fault.time].filter(function (x) { return x; }).join(' · ')) + '</div></div></div>';
+    } else {
+        html += '<div class="foot">' + icon('ok') + '<span>' + esc(l.noFault) + '</span><span class="r mut">' + extra.join(' · ') + '</span></div>';
+    }
+    root.innerHTML = html;
+}
+
+window.addEventListener('resize', function () {
+    if (EMS.data) {
+        draw();
+    }
+});
+</script>
+</body>
+</html>

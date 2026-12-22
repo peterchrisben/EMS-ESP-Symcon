@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 12)
+**Aktuelle Version:** 1.1 (Build 13)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -112,6 +112,12 @@ Das Gateway hat eigene Variablen zum Zustand der ganzen Anlage, auswählbar unte
 Die Geräte melden ihren „Letzten Fehler“. Das Modul schreibt jeden neuen Eintrag ins Störungsprotokoll (unten im Gateway, die letzten 50, Klick zeigt Ursache und Maßnahme), mit Warnung im Meldungsfenster und auf Wunsch als Push-Nachricht. Was ein Gerät beim Einrichten schon meldet, kommt einmal ins Protokoll (mit *), aber ohne Warnung und Push.
 
 **Erklärungen:** Ist im EMS-ESP ein Fehlercode-Paket installiert (EMS-ESP → Einstellungen → Herunterladen/Hochladen, Pakete von github.com/emsesp/faultcodes), liest das Modul die Erklärung von dort und zeigt sie im Protokoll, in „Letzte Störung“ und in der Push-Nachricht. Es gelten dieselben Regeln wie in der EMS-ESP-Oberfläche (Marke, Gerät, Zusatzcode) – Symcon zeigt also dieselbe Erklärung bzw. ebenfalls keine. Das Modul liefert selbst keine Texte mit, die Erklärungen sind ohne Gewähr. Ein später installiertes Paket findet das Modul innerhalb einer Stunde.
+
+### Kachel
+
+Das Gateway hat eine eigene Kachel für die Kachel-Visualisierung (nur Anzeige): Kopf mit dem, was die Wärmepumpe bzw. der Kessel gerade tut (Heizen, Warmwasser, Abtauen, Kühlen, Standby), Leistung und Kompressor-Drehzahl; darunter die Leistung der letzten 24 Stunden, Außen-, Vorlauf/Rücklauf- und Warmwassertemperatur mit kleinem Tagesverlauf, eine Zeile je Heizkreis, „Heute“ (Arbeitszahl, Strom + Umwelt = Wärme, nur Wärmepumpen) und unten „Keine Störung“ mit Wartung und Druck bzw. die Störung der letzten 24 Stunden in Rot. Als kleine Kachel: Zustand, Leistung, Außen und Warmwasser. Die Kachel zeigt alles, was die Anlage meldet – auch Werte, für die keine Variable angelegt ist.
+
+Verlauf: Ist die passende Variable in einem Bereich archiviert (Leistungsaufnahme, Außen-, Vorlauf-, Rücklauf-, Warmwassertemperatur), kommt die Kurve aus dem Archiv (5-Minuten-Werte, je zwei gemittelt). Sonst merkt sich das Modul alle 10 Minuten einen Punkt selbst – im Arbeitsspeicher, ohne Schreiben auf die Platte; nach einem Neustart von Symcon füllt sich die Kurve im Lauf des Tages neu. Das Modul liest das Archiv nur und stellt dort nichts ein.
 
 ### Push-Nachrichten
 

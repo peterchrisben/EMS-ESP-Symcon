@@ -51,6 +51,7 @@ final class Stub
     public static array $missingTranslations = [];
     public static bool $parentActive = true;
     public static array $archived = [];         // variable id => true
+    public static array $aggregated = [];       // variable id => rows of AC_GetAggregatedValues (newest first)
     public static array $pushes = [];           // sent push messages [kind, instance, title, text]
     public static array $moduleGuids = [];      // class => module GUID (from module.json)
     public static array $autoConnect = [];      // module GUID => instance IPS_CreateInstance connects to (like ConnectParent)
@@ -228,6 +229,10 @@ function IPS_GetObjectIDByIdent(string $ident, int $parent)
     return false;
 }
 function AC_GetLoggingStatus(int $archive, int $id): bool { return Stub::$archived[$id] ?? false; }
+function AC_GetAggregatedValues(int $archive, int $id, int $span, int $start, int $end, int $limit): array
+{
+    return array_values(array_filter(Stub::$aggregated[$id] ?? [], fn(array $row): bool => $row['TimeStamp'] >= $start && $row['TimeStamp'] <= $end));
+}
 function IPS_ObjectExists(int $id): bool { return isset(Stub::$objects[$id]); }
 function IPS_VariableExists(int $id): bool { return (Stub::$objects[$id]['type'] ?? '') === 'variable'; }
 /** Push messages of visualizations (tile visualization and WebFront): recorded in Stub::$pushes. */

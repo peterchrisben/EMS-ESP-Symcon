@@ -6,7 +6,7 @@ Texts are collected from:
 - modules that use the trait EMSESPValues: libs/EMSESPValues.php and the texts of libs/EMSESPCatalog.php
   (basic selection, system sensors, bus states, switch-time words)
 - modules that use EMSESPStats::RESULTS: the names of the evaluation results
-- modules that use the traits EMSESPPush / EMSESPCentral: their texts; constants PUSH_MESSAGES and CENTRAL
+- modules that use the traits EMSESPPush / EMSESPCentral / EMSESPTile: their texts; constants PUSH_MESSAGES and CENTRAL
 - <module>/form.json: caption / confirm / label
 Call: python3 tests/check_locale.py
 """
@@ -90,7 +90,7 @@ for module in sorted(p.parent for p in root.glob("*/module.json")):
         texts |= php_texts(values) | catalog_texts()
     if "EMSESPStats::RESULTS" in php:
         texts |= stats_texts()
-    for trait in ("EMSESPPush", "EMSESPCentral"):
+    for trait in ("EMSESPPush", "EMSESPCentral", "EMSESPTile"):
         if re.search(r"^\s*use " + trait + r";", php, re.M):
             texts |= php_texts((root / "libs" / (trait + ".php")).read_text(encoding="utf-8"))
     texts |= const_texts(php)

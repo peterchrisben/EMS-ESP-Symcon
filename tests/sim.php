@@ -215,7 +215,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 12)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 13)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -834,7 +834,53 @@ check('Vorschau Befehl (leer = Standardtext)', (Stub::$instances[$gw]->__formFie
 Stub::$instances[$gw]->RequestAction('ClearFaults', '');
 check('Protokoll leeren', json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true) === [] && val($gw, 'LastFault') === 'keine');
 
-// ------------------------------------------------------------------ 19. translations
+// ------------------------------------------------------------------ 19. tile of the gateway (Build 13)
+function tileData(int $gw): array
+{
+    $html = Stub::$instances[$gw]->GetVisualizationTile();
+    preg_match('/handleMessage\((".*")\);<\/script><\/body>/s', $html, $m);
+    return json_decode(json_decode($m[1] ?? '""', true) ?? '', true) ?? [];
+}
+receive($gw, 'ems-esp/boiler_data', ['hpactivity' => 'Heizen', 'hpcurrpower' => 1834, 'hpcompspd' => 49, 'syspress' => 1.5]);
+check('Kachel: Timer zum Senden gestartet', Stub::$instances[$gw]->__timers()['Tile']['interval'] === 2000);
+Stub::FireTimer($gw, 'Tile');
+check('Kachel: Timer wieder aus, Daten gesendet', Stub::$instances[$gw]->__timers()['Tile']['interval'] === 0 && count(array_filter(Stub::$log, fn($l) => str_starts_with($l, '[VISU]'))) > 0);
+$t = tileData($gw);
+check('Kachel: Seite mit Daten', ($t['kind'] ?? '') === 'heat' && $t['state'] === 'Heizen' && $t['p'] == 1834 && $t['pUnit'] === 'W', json_encode([$t['kind'] ?? null, $t['state'] ?? null, $t['p'] ?? null], JSON_UNESCAPED_UNICODE));
+check('Kachel: Untertitel', $t['sub'] === 'Kompressor 49 % · verbunden', $t['sub']);
+check('Kachel: Warmwasser mit Soll und Betriebsart', $t['dhwSet'] == 53 && $t['dhwMode'] === 'Eco+', json_encode([$t['dhwSet'], $t['dhwMode']], JSON_UNESCAPED_UNICODE));
+check('Kachel: zwei Heizkreise, HK2 Fußboden mit Mischer', $t['hc'][0]['mode'] === 'Manuell · Heizen' && count($t['hc']) === 2 && $t['hc'][1]['floor'] && !$t['hc'][0]['floor'] && $t['hc'][1]['valve'] !== null && $t['hc'][0]['calc'], json_encode($t['hc'], JSON_UNESCAPED_UNICODE));
+check('Kachel: Heute aus der Auswertung', isset($t['today']['heat'], $t['today']['power']));
+check('Kachel: keine Störung, Wartung und Druck', $t['fault'] === null && $t['maint'] === 'am 18.12.2027' && $t['press'] == 1.5, json_encode([$t['fault'], $t['maint'], $t['press']], JSON_UNESCAPED_UNICODE));
+check('Kachel: 144 Punkte je Kurve', count($t['hist']['p']) === 144 && count($t['hist']['out']) === 144 && count($t['hist']['k']) === 144);
+check('Kachel: Texte deutsch', $t['l']['out'] === 'Außen' && $t['dec'] === ',');
+// Own history: ten minutes ago a point was closed
+$slot = intdiv(time(), 600) * 600;
+Stub::$instances[$gw]->TestBuffer('TileAcc', json_encode(['slot' => $slot - 600, 'n' => 2, 'p' => 3000.0, 'k' => ['dhw' => 2]]));
+receive($gw, 'ems-esp/boiler_data', ['hpcurrpower' => 1800]);
+$t = tileData($gw);
+check('Kachel: eigener Punkt (Mittel 1500 W, Warmwasser)', end($t['hist']['p']) == 1500 && end($t['hist']['k']) === 'dhw', json_encode(array_slice($t['hist']['p'], -2)));
+// Archive: outside temperature archived in the area → curve from the archive
+$out = vid($heat, 'boiler_outdoortemp');
+Stub::$archived[$out] = true;
+Stub::$aggregated[$out] = [['TimeStamp' => $slot - 300, 'Avg' => 5.0], ['TimeStamp' => $slot - 600, 'Avg' => 7.0], ['TimeStamp' => $slot - 3600, 'Avg' => 4.0]];
+Stub::$instances[$gw]->TestBuffer('TileArchive', '');
+$t = tileData($gw);
+check('Kachel: Außen aus dem Archiv (zwei 5-Minuten-Werte → Mittel)', end($t['hist']['out']) == 6 && $t['hist']['out'][138] == 4 && in_array('out', $t['hist']['arch'], true), json_encode(array_slice($t['hist']['out'], -7)));
+check('Kachel: nicht archivierte Kurve aus dem eigenen Speicher', !in_array('p', $t['hist']['arch'], true) && end($t['hist']['p']) == 1500);
+// Fault of today in the foot
+$log = json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true);
+array_unshift($log, ['time' => time() - 60, 'type' => 'thermostat', 'device' => 'Regler', 'code' => 'A11', 'number' => 801, 'period' => '', 'raw' => '', 'initial' => false, 'title' => 'Systemstörung Bedieneinheit']);
+Stub::$instances[$gw]->__setAttr('Faults', json_encode($log));
+$t = tileData($gw);
+check('Kachel: Störung von heute im Fuß', ($t['fault']['code'] ?? '') === 'Regler: A11 (801)' && $t['fault']['text'] === 'Systemstörung Bedieneinheit', json_encode($t['fault'], JSON_UNESCAPED_UNICODE));
+file_put_contents(sys_get_temp_dir() . '/emsesp_tile.html', Stub::$instances[$gw]->GetVisualizationTile());
+// Offline
+receive($gw, 'ems-esp/status', 'offline');
+check('Kachel: offline', tileData($gw)['kind'] === 'offline' && tileData($gw)['state'] === 'Keine Verbindung');
+receive($gw, 'ems-esp/status', 'online');
+
+// ------------------------------------------------------------------ 20. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;
