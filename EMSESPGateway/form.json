@@ -277,12 +277,60 @@
         },
         {
             "type": "ExpansionPanel",
+            "name": "MessagesPanel",
+            "caption": "Messages",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Messages of the gateway itself – each as push message if wanted (targets under \"Notifications\")."
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowOffline",
+                    "items": []
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowSilent",
+                    "items": []
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowCommand",
+                    "items": []
+                },
+                {
+                    "type": "Label",
+                    "caption": "All messages at a glance",
+                    "bold": true
+                },
+                {
+                    "type": "Label",
+                    "name": "MessagesOverview",
+                    "caption": ""
+                },
+                {
+                    "type": "OpenObjectButton",
+                    "name": "OpenHeatArea",
+                    "caption": "Open area",
+                    "objectID": 0,
+                    "visible": false
+                },
+                {
+                    "type": "Label",
+                    "caption": "Only an overview – each message is set where it arises.",
+                    "italic": true
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "name": "NotifyPanel",
             "caption": "Notifications",
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Where push messages of the module go. Which messages are sent as push is set where they arise (e.g. area heat pump → Evaluation)."
+                    "caption": "Where push messages of the module go. Which messages are sent as push: see \"Messages\" below."
                 },
                 {
                     "type": "RowLayout",
@@ -339,26 +387,6 @@
                             "caption": ""
                         }
                     ]
-                },
-                {
-                    "type": "Label",
-                    "caption": "Messages of the gateway",
-                    "bold": true
-                },
-                {
-                    "type": "RowLayout",
-                    "name": "PushRowOffline",
-                    "items": []
-                },
-                {
-                    "type": "RowLayout",
-                    "name": "PushRowSilent",
-                    "items": []
-                },
-                {
-                    "type": "RowLayout",
-                    "name": "PushRowCommand",
-                    "items": []
                 }
             ]
         }

@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 14)
+**Aktuelle Version:** 1.1 (Build 15)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -33,7 +33,8 @@ Das Modul besteht aus drei Instanzen:
 - Namen, Einheiten und Auswahllisten (z. B. die Betriebsarten) holt das Modul einmal über die API des EMS-ESP – in der Sprache, die im EMS-ESP eingestellt ist.
 - Steuern aus Symcon nach Freigabe: Betriebsarten, Solltemperaturen, Ein/Aus-Werte. Angezeigt wird immer, was das EMS-ESP zurückmeldet.
 - Status-Zeile oben im Formular: Verbindung, Gerät, was gerade läuft, Leistung, Außentemperatur, Störung, letzte Meldung.
-- Bei Wärmepumpen: Arbeitszahl (heute, Monat, Jahr, gesamt, auf Wunsch Heizen und Warmwasser getrennt), Wärme und Strom je Zeitraum, Kompressorstarts und Laufzeit je Start mit Warnung bei Takten.
+- Bei Wärmepumpen: Arbeitszahl (heute, Monat, Jahr, 7 Tage, gesamt, auf Wunsch Heizen und Warmwasser getrennt), Wärme und Strom je Zeitraum, Abtauen, Heizkosten, auf Wunsch mit eigenem Stromzähler; Kompressorstarts und Laufzeit je Start mit Warnung bei Takten.
+- Bei Kesseln (Gas/Öl): Energieeinsatz Heizen und Warmwasser je Zeitraum, Heizkosten, Brennerstarts und Laufzeit je Start mit Warnung bei Takten.
 
 ## 2. Voraussetzungen
 
@@ -86,22 +87,36 @@ Grundauswahl (ab Werk angehakt, sobald die Anlage den Wert meldet): Wärmepumpe 
 - Namen und Position angelegter Variablen lassen sich frei ändern, das Modul überschreibt sie nicht.
 - Archivierte Variablen bleiben beim Abwählen erhalten. Erst die Archivierung abschalten, dann lassen sie sich entfernen.
 
-### Auswertung (Wärmepumpe)
+### Auswertung
 
-Im Bereich „Wärmepumpe“ einer Wärmepumpe gibt es den Abschnitt „Auswertung“. Das Modul rechnet aus den Zählern der Wärmepumpe zusätzliche Werte. Vier Schalter legen fest, welche Gruppen in der Liste erscheinen – angelegt wird erst, was man dort anhakt (ab Werk nichts):
+Im Bereich „Wärmepumpe“ bzw. „Kessel“ gibt es den Abschnitt „Auswertung“. Das Modul rechnet aus den Zählern der Anlage zusätzliche Werte. Schalter legen fest, welche Gruppen in der Liste erscheinen – angelegt wird erst, was man dort anhakt (ab Werk nichts):
 
-| Schalter | Werte | ab Werk |
-|---|---|---|
-| Arbeitszahl (Wärme ÷ Strom) | heute, Monat, Jahr, gesamt | an |
-| Arbeitszahl Heizen und Warmwasser getrennt | je heute, Monat, Jahr, gesamt | aus |
-| Wärme und Strom | je heute, Monat, Jahr (kWh) | aus |
-| Takt | Kompressorstarts heute, Laufzeit je Start heute | an |
+| Schalter | Werte | Anlage | ab Werk |
+|---|---|---|---|
+| Arbeitszahl (Wärme ÷ Strom) | heute, Monat, Jahr, 7 Tage, gesamt | Wärmepumpe | an |
+| Arbeitszahl Heizen und Warmwasser getrennt | je heute, Monat, Jahr, gesamt | Wärmepumpe | aus |
+| Wärme und Strom | je heute, Monat, Jahr (kWh) | Wärmepumpe | aus |
+| Abtauen | Abtauenergie und Anteil an der Wärme, heute, Monat, Jahr | Wärmepumpe | aus |
+| Energieeinsatz | Heizen, Warmwasser und zusammen, heute, Monat, Jahr (kWh) | Kessel | an |
+| Heizkosten | heute, Monat, Jahr (€) – braucht einen Preis | beide | aus |
+| Werte „laut Wärmepumpe“ | Strom und Arbeitszahl nach den Zählern der Wärmepumpe – zum Vergleich, nur mit eigenem Stromzähler | Wärmepumpe | aus |
+| Takt | Starts heute, Laufzeit je Start heute (Kompressor bzw. Brenner) | beide | an |
 
-- **Rechnung:** Arbeitszahl = abgegebene Wärme ÷ aufgenommener Strom im Zeitraum. Das Modul nimmt die Zähler mit zwei Nachkommastellen („Gesamtenergie“, „Gesamtmessung“, „Energie Heizen“, „Messung Heizen“, Warmwasser „Energie“/„Messung“, jeweils mit Messung E-Heizer), sonst die ganzen kWh („gesamte Energieabgabe“, „Gesamtenergieverbrauch“ …). „heute“ ab Mitternacht, „Monat“ ab dem 1., „Jahr“ ab 1. Januar, „gesamt“ seit Inbetriebnahme. Unter 0,2 kWh Strom im Zeitraum zeigt die Arbeitszahl „–“.
-- **Zählbeginn:** Die Zähler des EMS-ESP laufen seit Inbetriebnahme, die Stände am Anfang von Tag, Monat und Jahr kennt das Modul aber erst ab dem Einrichten. „heute“, „Monat“ und „Jahr“ zählen deshalb ab dann, nicht rückwirkend – nur „gesamt“ stimmt sofort. Die Stände werden immer mitgeführt, auch für ausgeschaltete Gruppen.
-- **Takt:** Starts aus „Gesamtkompressorstarts“, Laufzeit je Start = Kompressorlaufzeit heute ÷ Starts heute. „Warnung ab Starts pro Tag“ (ab Werk 0 = aus): darüber einmal am Tag eine Warnung in den Meldungen, am nächsten Tag die Erledigt-Meldung. Mit „Warnung auch als Push-Nachricht senden“ kommt die Warnung zusätzlich aufs Handy (Ziele siehe „Push-Nachrichten“). „Text bearbeiten …“ öffnet Titel und Text der Nachricht, mit den Platzhaltern {Starts}, {Schwelle}, {Laufzeit} und {Arbeitszahl}, Vorschau, „Standardtext“ und „Test senden“. Ein leeres Feld nimmt den Standardtext.
-- **Archiv:** Die Werte „heute“, „Monat“ und „Jahr“ fangen am Periodenbeginn wieder bei 0 an – als Standard archivieren, nicht als Zähler. Für eigene Tages- und Monatsgrafiken die Zähler (z. B. „Gesamtenergie“ und „Gesamtmessung“) anlegen und als Zähler archivieren.
-- Schalter, deren Zähler die Anlage nicht meldet, sind gesperrt („meldet die Anlage nicht“).
+- **Rechnung Wärmepumpe:** Arbeitszahl = abgegebene Wärme ÷ aufgenommener Strom im Zeitraum. Das Modul nimmt die Zähler mit zwei Nachkommastellen („Gesamtenergie“, „Gesamtmessung“, „Energie Heizen“, „Messung Heizen“, Warmwasser „Energie“/„Messung“, jeweils mit Messung E-Heizer), sonst die ganzen kWh („gesamte Energieabgabe“, „Gesamtenergieverbrauch“ …). „heute“ ab Mitternacht, „Monat“ ab dem 1., „Jahr“ ab 1. Januar, „7 Tage“ heute und die sechs Tage davor, „gesamt“ seit Inbetriebnahme. Unter 0,2 kWh Strom im Zeitraum zeigt die Arbeitszahl „–“. Das EMS-ESP nennt die Arbeitszahl seit Inbetriebnahme „COP“ – gemeint ist dasselbe wie hier „Arbeitszahl gesamt“.
+- **Eigener Stromzähler (nur Wärmepumpe, optional):** Die Wärmepumpe zählt ihren Strom selbst; Umwälzpumpen, Steuerung und Standby fehlen dabei oft. Mit einem eigenen Zähler (Zählerstand in kWh, z. B. Shelly 3EM Pro) rechnen Arbeitszahl und Heizkosten mit dem gemessenen Strom; „gesamt“ sowie Heizen und Warmwasser getrennt bleiben laut Wärmepumpe (der Zähler trennt das nicht). Gezählt wird ab der Auswahl. Eine Leistungs-Variable (W) zeigt die Kachel als „gemessen“.
+- **Rechnung Kessel:** Energieeinsatz = Zuwachs der Zähler des Kessels für Heizen und Warmwasser („Messung“, sonst Gaszähler bzw. „Energie“). Brennerstarts und Laufzeit je Start aus Brennerstarts und Brennerlaufzeit.
+- **Heizkosten:** Preis in ct/kWh, oder eine Preis-Variable (ct oder €/kWh, z. B. dynamischer Tarif) – die Variable hat Vorrang. Jede kWh wird mit dem Preis ihres Zeitpunkts gerechnet, ein neuer Preis gilt also nur ab dann.
+- **Zählbeginn:** Die Zähler des EMS-ESP laufen seit Inbetriebnahme, die Stände am Anfang von Tag, Monat und Jahr kennt das Modul aber erst ab dem Einrichten. „heute“, „Monat“ und „Jahr“ zählen deshalb ab dann, nicht rückwirkend – nur „gesamt“ stimmt sofort. Die Stände werden immer mitgeführt, auch für ausgeschaltete Gruppen. Für die Kachel merkt sich das Modul außerdem die letzten 62 Tage, 24 Monate und 10 Jahre.
+- **Archiv:** Die Werte „heute“, „Monat“ und „Jahr“ fangen am Periodenbeginn wieder bei 0 an – als Standard archivieren, nicht als Zähler. Für eigene Tages- und Monatsgrafiken die Zähler (z. B. „Gesamtenergie“ und „Gesamtmessung“ bzw. „Messung Heizen“) anlegen und als Zähler archivieren.
+- Schalter, die nicht gehen, sind gesperrt und sagen warum („meldet die Anlage nicht“, „Preis unten eintragen“, „braucht einen eigenen Stromzähler“).
+
+### Takt-Warnung
+
+Eigener Abschnitt im Bereich Wärmepumpe bzw. Kessel:
+
+- **Warnung unter Minuten je Start:** ab 4 Starts am Tag gilt eine mittlere Laufzeit darunter als Takten. Das EMS-ESP selbst markiert einen Tag unter 10 min je Start (Wärmepumpe) bzw. 5 min (Brenner) – das ist ein guter Wert. 0 = aus.
+- **Warnung ab Starts pro Tag:** zusätzlich bei sehr vielen Starts. 0 = aus.
+- Höchstens eine Warnung am Tag im Meldungsfenster, am nächsten Tag die Erledigt-Meldung. Mit „Warnung auch als Push-Nachricht senden“ kommt sie zusätzlich aufs Handy. „Text bearbeiten …“: Platzhalter {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl}.
 
 ### Gateway als Zentrale
 
@@ -117,22 +132,28 @@ Die Geräte melden ihren „Letzten Fehler“. Das Modul schreibt jeden neuen Ei
 
 ### Kachel
 
-Das Gateway hat eine eigene Kachel für die Kachel-Visualisierung (nur Anzeige): Kopf mit dem, was die Wärmepumpe bzw. der Kessel gerade tut (Heizen, Warmwasser, Abtauen, Kühlen, Standby), Leistung und Kompressor-Drehzahl; darunter die Leistung der letzten 24 Stunden, Außen-, Vorlauf/Rücklauf- und Warmwassertemperatur mit kleinem Tagesverlauf, eine Zeile je Heizkreis, „Heute“ (Arbeitszahl, Strom + Umwelt = Wärme, nur Wärmepumpen) und unten „Keine Störung“ mit Wartung und Druck bzw. die Störung der letzten 24 Stunden in Rot. Als kleine Kachel: Zustand, Leistung, Außen und Warmwasser. Die Kachel zeigt alles, was die Anlage meldet – auch Werte, für die keine Variable angelegt ist.
+Das Gateway hat eine eigene Kachel für die Kachel-Visualisierung (nur Anzeige): Kopf mit dem, was die Wärmepumpe bzw. der Kessel gerade tut (Heizen, Warmwasser, Abtauen, Kühlen, Standby), Leistung und Kompressor-Drehzahl; darunter die Leistung der letzten 24 Stunden, Außen-, Vorlauf/Rücklauf- und Warmwassertemperatur mit kleinem Tagesverlauf, eine Zeile je Heizkreis, „Heute“ (Wärmepumpe: Arbeitszahl, Strom + Umwelt = Wärme; Kessel: Energieeinsatz Heizen/Warmwasser; dazu Starts, Laufzeit je Start – orange bei Takten – und Heizkosten) und unten „Keine Störung“ mit Wartung und Druck bzw. die Störung der letzten 24 Stunden in Rot. Als kleine Kachel: Zustand, Leistung, Außen und Warmwasser.
+
+Oben wählt man zwischen „Übersicht“ und „Energie“ (die Kachel merkt sich die Wahl je Gerät). „Energie“: Zeitraum heute/Monat/Jahr/gesamt, Alles/Heizen/Warmwasser, Ring mit Arbeitszahl bzw. Energieeinsatz, Strom (Zähler) + Umwelt = Wärme, Abtauen, Werte laut Wärmepumpe, Heizkosten; darunter der Verlauf je Tag (7), Monat (12) oder Jahr mit Arbeitszahl bzw. kWh und Außentemperatur, 7-Tage-Arbeitszahl und Ø außen.
+
+Die Kachel zeigt alles, was die Anlage meldet – auch Werte, für die keine Variable angelegt ist.
 
 Verlauf: Ist die passende Variable in einem Bereich archiviert (Leistungsaufnahme, Außen-, Vorlauf-, Rücklauf-, Warmwassertemperatur), kommt die Kurve aus dem Archiv (5-Minuten-Werte, je zwei gemittelt). Sonst merkt sich das Modul alle 10 Minuten einen Punkt selbst – im Arbeitsspeicher, ohne Schreiben auf die Platte; nach einem Neustart von Symcon füllt sich die Kurve im Lauf des Tages neu. Das Modul liest das Archiv nur und stellt dort nichts ein.
 
 ### Push-Nachrichten
 
-Die Ziele stellt man einmal im Gateway unter „Benachrichtigungen“ ein: bis zu zwei Ziele – Kachel-Visualisierung, WebFront oder eine Instanz des Moduls „Pushover“ (Module Store), auch gemischt. Neben jedem Feld steht, was das Modul erkannt hat. „Test-Push senden“ prüft die Ziele. Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen – je Meldung ein Schalter (ab Werk aus) und „Text bearbeiten …“ mit Titel, Text, Platzhaltern, Vorschau, „Standardtext“ und „Test senden“:
+Die Ziele stellt man einmal im Gateway unter „Benachrichtigungen“ ein: bis zu zwei Ziele – Kachel-Visualisierung, WebFront oder eine Instanz des Moduls „Pushover“ (Module Store), auch gemischt. Neben jedem Feld steht, was das Modul erkannt hat. „Test-Push senden“ prüft die Ziele.
+
+Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen – je Meldung ein Schalter (ab Werk aus) und „Text bearbeiten …“ mit Titel, Text, Platzhaltern, Vorschau, „Standardtext“ und „Test senden“. Im Gateway unter „Meldungen“ stehen die Meldungen des Gateways selbst und darunter „Alle Meldungen im Überblick“ – jede Meldung mit Ort, Bedingung und Push an/aus, dazu ein Knopf, der den Bereich mit der Takt-Warnung öffnet:
 
 | Meldung | wo | Platzhalter |
 |---|---|---|
 | Neue Störung | Gateway → Störungen und Wartung | {Quelle}, {Code}, {Zusatzcode}, {Zeitraum}, {Bedeutung} |
 | Wartung fällig | Gateway → Störungen und Wartung | {Code} |
-| EMS-ESP offline | Gateway → Benachrichtigungen | {Name}, {Seit} |
-| Keine Meldungen seit 10 Minuten | Gateway → Benachrichtigungen | {Name}, {Seit} |
-| Befehl nicht übernommen | Gateway → Benachrichtigungen | {Wert}, {Gesendet}, {Gemeldet} |
-| Takt-Warnung | Bereich Wärmepumpe → Auswertung | {Starts}, {Schwelle}, {Laufzeit}, {Arbeitszahl} |
+| EMS-ESP offline | Gateway → Meldungen | {Name}, {Seit} |
+| Keine Meldungen seit 10 Minuten | Gateway → Meldungen | {Name}, {Seit} |
+| Befehl nicht übernommen | Gateway → Meldungen | {Wert}, {Gesendet}, {Gemeldet} |
+| Takt-Warnung | Bereich Wärmepumpe/Kessel → Takt-Warnung | {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl} |
 
 Push gibt es nur beim Problem; die Erledigt-Meldungen stehen im Meldungsfenster. Bei einer Visualisierung geht die Nachricht an alle Geräte mit „Empfange Nachrichten“ (ein einzelnes Gerät lässt sich in Symcon nicht wählen), bei Pushover an die Geräte des Pushover-Kontos. Titel werden nach 32, Texte nach 256 Zeichen abgeschnitten.
 

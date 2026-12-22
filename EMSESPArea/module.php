@@ -30,12 +30,13 @@ class EMSESPArea extends IPSModule
     private const LIST_ROWS = 15;
     private const TEXT_SUFFIX = '#text';   // list key of the text row of an operating time
     private const STATS_IDENT = 'calc_';   // ident prefix of the evaluation variables
+    private const CYCLES_MIN_STARTS = 4;   // the warning "minutes per start" needs this many starts a day
     private const STATS_POSITION = 9000;   // evaluation variables after the reported values
     /** Push messages of the area (targets are set in the gateway): name => [switch, title, text, placeholders, dialog]. */
     private const PUSH_MESSAGES = [
-        'Starts' => ['Also send the warning as push message', 'Heat pump is cycling',
-            'Already {Starts} compressor starts today (warning from {Schwelle}), on average {Laufzeit} per start.',
-            'Placeholders: {Starts} = starts today, {Schwelle} = warning threshold, {Laufzeit} = running time per start (e.g. "12 min"), {Arbeitszahl} = performance factor today. At most 256 characters.',
+        'Starts' => ['Also send the warning as push message', 'Heating is cycling',
+            '{Starts} starts today, on average {Laufzeit} per start – the heat source is cycling.',
+            'Placeholders: {Starts} = starts today, {Laufzeit} = running time per start (e.g. "12 min"), {Schwelle} = warning from starts, {Minuten} = warning below minutes, {Arbeitszahl} = performance factor today. At most 256 characters.',
             'Push message for the cycling warning']
     ];
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
@@ -57,7 +58,13 @@ class EMSESPArea extends IPSModule
         foreach (EMSESPStats::GROUPS_ON as $group => $on) {
             $this->RegisterPropertyBoolean('Eval' . $group, $on);
         }
-        $this->RegisterPropertyInteger('StartsWarning', 0);  // warning from this many compressor starts per day, 0 = off
+        $this->RegisterPropertyInteger('StartsWarning', 0);  // warning from this many starts per day, 0 = off
+        $this->RegisterPropertyInteger('CyclesMinutes', 0);  // warning below this many minutes per start (from 4 starts a day), 0 = off
+        $this->RegisterPropertyInteger('ExtMeter', 0);       // own electricity meter of the heat pump (kWh, reading)
+        $this->RegisterPropertyInteger('ExtPower', 0);       // own power measurement of the heat pump (W)
+        $this->RegisterPropertyFloat('Price', 0);            // energy price in ct/kWh
+        $this->RegisterPropertyInteger('PriceVar', 0);       // or a variable with the price
+        $this->RegisterPropertyInteger('PriceUnit', 0);      // unit of the price variable: 0 = ct/kWh, 1 = €/kWh
         $this->RegisterPushProperties();                      // StartsPush, StartsPushTitle, StartsPushText
 
         $this->RegisterAttributeString('Signatures', '{}');   // ident => md5 of type and display, to update only on change
@@ -77,6 +84,7 @@ class EMSESPArea extends IPSModule
         $this->RegisterMessage($this->InstanceID, FM_CONNECT);
         $this->RegisterMessage($this->InstanceID, FM_DISCONNECT);
         $this->WatchGateway();
+        $this->SyncReferences();
 
         $area = $this->AreaName();
         $this->SetReceiveDataFilter($area === '' ? '.*"Area":"-none-".*' : '.*"Area":"(' . $area . '|\*)".*');
@@ -188,7 +196,44 @@ class EMSESPArea extends IPSModule
         }
         $this->AdoptOnce();
         $this->MaintainValues();
+        $this->SendSettings();
         $this->SetStatusIfChanged(102);
+    }
+
+    /** The gateway calculates the evaluation: it needs the own meter, the price and the warnings of this area. */
+    private function SendSettings(): void
+    {
+        if ($this->AreaName() !== 'Heat' || !$this->HasActiveParent()) {
+            return;
+        }
+        $settings = ['Instance' => $this->InstanceID, 'StartsPush' => $this->ReadPropertyBoolean('StartsPush')];
+        foreach (['ExtMeter', 'ExtPower', 'PriceVar', 'PriceUnit', 'StartsWarning', 'CyclesMinutes'] as $name) {
+            $settings[$name] = $this->ReadPropertyInteger($name);
+        }
+        $settings['Price'] = $this->ReadPropertyFloat('Price');
+        @$this->SendDataToParent(json_encode(['DataID' => EMSESPGUID::TO_GATEWAY, 'Function' => 'Settings', 'Settings' => $settings]));
+    }
+
+    /** Variables chosen in the form are references of this instance (Symcon warns before deleting them). */
+    private function SyncReferences(): void
+    {
+        $wanted = [];
+        foreach (['ExtMeter', 'ExtPower', 'PriceVar'] as $name) {
+            $id = $this->ReadPropertyInteger($name);
+            if ($id >= 10000) {
+                $wanted[] = $id;
+            }
+        }
+        foreach ($this->GetReferenceList() as $id) {
+            if (!in_array($id, $wanted, true)) {
+                $this->UnregisterReference($id);
+            }
+        }
+        foreach ($wanted as $id) {
+            if (!in_array($id, $this->GetReferenceList(), true)) {
+                $this->RegisterReference($id);
+            }
+        }
     }
 
     /** Status changes of the connected gateway (it becomes active after a restart or a new connection). */
@@ -398,11 +443,25 @@ class EMSESPArea extends IPSModule
         return $this->AreaName() === 'Heat' && is_array($stats) ? $stats : null;
     }
 
-    /** Group switched on in this area and deliverable by the system. */
+    /** Heat pump or boiler. */
+    private function StatsKind(): string
+    {
+        return (string) ($this->Stats()['Kind'] ?? EMSESPStats::KIND_HP);
+    }
+
+    /** Group of this kind of heat source, switched on in this area and deliverable by the system. */
     private function GroupOn(string $group): bool
     {
         $stats = $this->Stats();
-        return $stats !== null && !empty($stats['Available'][$group]) && $this->ReadPropertyBoolean('Eval' . $group);
+        return $stats !== null && in_array($group, EMSESPStats::Groups($this->StatsKind()), true)
+            && !empty($stats['Available'][$group]) && $this->ReadPropertyBoolean('Eval' . $group);
+    }
+
+    /** Name of a result ("Brennerstarts" at a boiler). */
+    private function StatsName(string $result): string
+    {
+        $name = $this->StatsKind() === EMSESPStats::KIND_BOILER ? (EMSESPStats::BOILER_NAMES[$result] ?? EMSESPStats::RESULTS[$result][1]) : EMSESPStats::RESULTS[$result][1];
+        return $this->Translate($name);
     }
 
     /** Results offered in the list (groups switched on), in their fixed order. */
@@ -427,7 +486,7 @@ class EMSESPArea extends IPSModule
     {
         $offered = $this->StatsKeys();
         $order = 0;
-        foreach (EMSESPStats::RESULTS as $result => [, $name, $kind]) {
+        foreach (EMSESPStats::RESULTS as $result => [, , $kind]) {
             $order++;
             $ident = self::STATS_IDENT . $result;
             $id = @$this->GetIDForIdent($ident);
@@ -440,7 +499,7 @@ class EMSESPArea extends IPSModule
             }
             if ($id === false) {
                 $type = $kind === 'count' ? VARIABLETYPE_INTEGER : VARIABLETYPE_FLOAT;
-                $this->MaintainVariable($ident, $this->Translate($name), $type, $this->StatsDisplay($kind), self::STATS_POSITION + $order, true);
+                $this->MaintainVariable($ident, $this->StatsName($result), $type, $this->StatsDisplay($kind), self::STATS_POSITION + $order, true);
                 $signatures[$ident] = 'stats';
             }
             $this->StoreStat($result);
@@ -478,6 +537,10 @@ class EMSESPArea extends IPSModule
                 return $this->DashDisplay(' min', 0);
             case 'kwh':
                 return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'SUFFIX' => ' kWh', 'DIGITS' => 2];
+            case 'percent':
+                return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'SUFFIX' => ' %', 'DIGITS' => 1];
+            case 'euro':
+                return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION, 'SUFFIX' => ' €', 'DIGITS' => 2];
         }
         return ['PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION];
     }
@@ -513,14 +576,15 @@ class EMSESPArea extends IPSModule
         if ((float) $value === 0.0 && in_array($kind, ['cop', 'minutes'], true)) {
             return '–';
         }
-        $digits = ['cop' => 2, 'kwh' => 2, 'count' => 0, 'minutes' => 0][$kind];
+        $digits = ['cop' => 2, 'kwh' => 2, 'percent' => 1, 'euro' => 2, 'count' => 0, 'minutes' => 0][$kind];
         $text = number_format((float) $value, $digits, $this->Translate('.'), '');
-        return $text . ['cop' => '', 'kwh' => ' kWh', 'count' => '', 'minutes' => ' min'][$kind];
+        return $text . ['cop' => '', 'kwh' => ' kWh', 'percent' => ' %', 'euro' => ' €', 'count' => '', 'minutes' => ' min'][$kind];
     }
 
     /**
-     * Warning when the compressor starts more often per day than set (once a day), and the all-clear
-     * on the next day if a warning was given.
+     * Warning when the heat source cycles (once a day): more starts per day than set, or – from 4 starts on – fewer
+     * minutes per start on average than set (the rule of EMS-ESP: 10 min heat pump, 5 min burner). The all-clear
+     * follows on the next day if a warning was given.
      */
     private function CheckStarts(): void
     {
@@ -532,22 +596,35 @@ class EMSESPArea extends IPSModule
         $day = (string) $stats['Day'];
         $warned = $this->ReadJson('StartsWarned');
         if (isset($warned['day']) && $warned['day'] !== $day) {
-            $this->LogMessage(sprintf($this->Translate('Compressor: new day, the count of starts begins again (yesterday %d starts).'), (int) $warned['starts']), KL_NOTIFY);
+            $this->LogMessage(sprintf($this->Translate('%s: new day, the count of starts begins again (yesterday %d starts).'), $this->Source(), (int) $warned['starts']), KL_NOTIFY);
             $this->WriteAttributeString('StartsWarned', '{}');
             $warned = [];
         }
+        $runtime = $this->StatsResult('runtime_day');
         $limit = $this->ReadPropertyInteger('StartsWarning');
-        if ($limit > 0 && (int) $starts >= $limit) {
-            if (!isset($warned['day'])) {
-                $runtime = $this->StatsText('runtime_day');
-                $this->LogMessage(sprintf($this->Translate('Compressor started %d times today (warning from %d) – on average %s per start. Many short runs point to cycling.'), (int) $starts, $limit, $runtime), KL_WARNING);
-                $this->PushIfEnabled('Starts', $this->PushValues('Starts'));
-            }
-            $now = ['day' => $day, 'starts' => (int) $starts];
-            if ($now !== $warned) {
-                $this->WriteAttributeString('StartsWarned', json_encode($now)); // starts of the day for the all-clear
-            }
+        $minutes = $this->ReadPropertyInteger('CyclesMinutes');
+        $tooMany = $limit > 0 && (int) $starts >= $limit;
+        $tooShort = $minutes > 0 && (int) $starts >= self::CYCLES_MIN_STARTS && is_numeric($runtime) && (float) $runtime < $minutes;
+        if (!$tooMany && !$tooShort) {
+            return;
         }
+        if (!isset($warned['day'])) {
+            $text = $tooMany
+                ? sprintf($this->Translate('%s started %d times today (warning from %d) – on average %s per start. Many short runs point to cycling.'), $this->Source(), (int) $starts, $limit, $this->StatsText('runtime_day'))
+                : sprintf($this->Translate('%s: on average only %s per start today (%d starts, warning below %d min) – the heat source is cycling.'), $this->Source(), $this->StatsText('runtime_day'), (int) $starts, $minutes);
+            $this->LogMessage($text, KL_WARNING);
+            $this->PushIfEnabled('Starts', $this->PushValues('Starts'));
+        }
+        $now = ['day' => $day, 'starts' => (int) $starts];
+        if ($now !== $warned) {
+            $this->WriteAttributeString('StartsWarned', json_encode($now)); // starts of the day for the all-clear
+        }
+    }
+
+    /** "Kompressor" or "Brenner" – what starts. */
+    private function Source(): string
+    {
+        return $this->StatsKind() === EMSESPStats::KIND_BOILER ? $this->Translate('Burner') : $this->Translate('Compressor');
     }
 
     // ------------------------------------------------------------ push messages (targets are set in the gateway)
@@ -558,6 +635,7 @@ class EMSESPArea extends IPSModule
         return [
             '{Starts}'      => $starts !== '' ? $starts : '0',
             '{Schwelle}'    => (string) $this->ReadPropertyInteger('StartsWarning'),
+            '{Minuten}'     => (string) $this->ReadPropertyInteger('CyclesMinutes'),
             '{Laufzeit}'    => $this->StatsText('runtime_day'),
             '{Arbeitszahl}' => $this->StatsText('cop_day')
         ];
@@ -686,7 +764,7 @@ class EMSESPArea extends IPSModule
             $id = @$this->GetIDForIdent($ident);
             $rows[] = [
                 'Show'    => ['all' => true, 'none' => false, 'basic' => false][$mode] ?? $this->IsShown($key),
-                'Name'    => sprintf($this->Translate('%s · calculated'), $id !== false ? IPS_GetName($id) : $this->Translate(EMSESPStats::RESULTS[$result][1])),
+                'Name'    => sprintf($this->Translate('%s · calculated'), $id !== false ? IPS_GetName($id) : $this->StatsName($result)),
                 'Value'   => $this->StatsText($result),
                 'Access'  => '',
                 'Archive' => $this->IsArchived($ident) ? $this->Translate('archived – stays') : '',
@@ -745,7 +823,7 @@ class EMSESPArea extends IPSModule
     private function ShowDetails(string $key): void
     {
         if (strncmp($key, EMSESPStats::LIST_PREFIX, strlen(EMSESPStats::LIST_PREFIX)) === 0) {
-            $this->UpdateFormField('Details', 'caption', $this->Translate('Calculated by the module from the counters of the heat pump – see "Evaluation" above.'));
+            $this->UpdateFormField('Details', 'caption', $this->Translate('Calculated by the module from the counters of the heat source – see "Evaluation" above.'));
             return;
         }
         if (!in_array($key, $this->Known(), true)) {
@@ -804,6 +882,7 @@ class EMSESPArea extends IPSModule
                     }
                     break;
                 case 'StatsPanel':
+                case 'CyclesPanel':
                     if ($this->Stats() === null) {
                         continue 2;
                     }
@@ -811,10 +890,45 @@ class EMSESPArea extends IPSModule
                 case 'EvalCop':
                 case 'EvalSplit':
                 case 'EvalEnergy':
+                case 'EvalDefrost':
+                case 'EvalFuel':
+                case 'EvalCost':
+                case 'EvalCompare':
                 case 'EvalCycles':
-                    if (empty($this->Stats()['Available'][substr($item['name'], 4)])) {
+                    $group = substr($item['name'], 4);
+                    if (!in_array($group, EMSESPStats::Groups($this->StatsKind()), true)) {
+                        continue 2;
+                    }
+                    if (empty($this->Stats()['Available'][$group])) {
                         $item['enabled'] = false;
-                        $item['caption'] = sprintf($this->Translate('%s – not reported by the system'), $this->Translate($item['caption']));
+                        $reasons = ['Cost' => $this->Translate('set a price below'), 'Compare' => $this->Translate('needs an own electricity meter')];
+                        $item['caption'] = $this->Translate($item['caption']) . ' – ' . ($reasons[$group] ?? $this->Translate('not reported by the system'));
+                    }
+                    break;
+                case 'ExtTitle':
+                case 'ExtInfo':
+                case 'ExtMeterRow':
+                case 'ExtPowerRow':
+                    if ($this->StatsKind() !== EMSESPStats::KIND_HP) {
+                        continue 2;
+                    }
+                    break;
+                case 'PriceTitle':
+                    $item['caption'] = $this->StatsKind() === EMSESPStats::KIND_HP ? $this->Translate('Electricity price') : $this->Translate('Energy price (gas or oil per kWh)');
+                    break;
+                case 'CyclesMinutesInfo':
+                    $item['caption'] = $this->StatsKind() === EMSESPStats::KIND_HP
+                        ? $this->Translate('0 = off. EMS-ESP marks a day below 10 min per start as cycling (heat pump).')
+                        : $this->Translate('0 = off. EMS-ESP marks a day below 5 min per start as cycling (burner).');
+                    break;
+                case 'StatsHow':
+                    if ($this->StatsKind() === EMSESPStats::KIND_BOILER) {
+                        $item['caption'] = $this->Translate('Energy input = growth of the counters of the boiler for heating and hot water in the period. Costs = energy input × price. Running time per start = burner running time ÷ burner starts.');
+                    }
+                    break;
+                case 'StatsArchive':
+                    if ($this->StatsKind() === EMSESPStats::KIND_BOILER) {
+                        $item['caption'] = $this->Translate('Values for "today", "month" and "year" start again at 0 at the beginning of the period – archive them as standard, not as counter. For your own daily and monthly charts archive the counters of the boiler for heating and hot water (e.g. "Messung Heizen") as counter – Symcon then calculates every day from the start of the archive.');
                     }
                     break;
                 case 'StatsSince':

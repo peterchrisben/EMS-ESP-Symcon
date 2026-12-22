@@ -42,3 +42,12 @@
 | Kachel klein | Kachel auf klein stellen: Zustand, Leistung, Außen, WW lesbar | Build 13 | offen |
 | Kachel Verlauf | Nach einigen Stunden: Leistungskurve füllt sich (orange Heizen, rosa Warmwasser); mit archivierter Außentemperatur sofort volle Kurve | Build 13 | offen |
 | Erklärungen einrichten | Im EMS-ESP Benutzer ohne Admin anlegen, im Gateway „Erklärungen einrichten …“ → eintragen → „Anmeldung prüfen“: „Angemeldet · 1 Paket(e) gefunden: buderus …“; nach Übernehmen Zeile „Angemeldet als …“, im Protokoll Spalte „Erklärung“ gefüllt bzw. „nicht im Fehlercode-Paket“ | Build 14 | offen |
+| Formular Wärmepumpe | Bereich Wärmepumpe → „Auswertung“: neue Schalter Abtauen, Heizkosten (gesperrt „Preis unten eintragen“), eigener Stromzähler, Preis; eigener Abschnitt „Takt-Warnung“ | Build 15 | offen |
+| Eigener Stromzähler | Zählerstand-Variable (kWh) des Shelly wählen, Leistung (W) wählen → nach einigen Stunden Arbeitszahl heute mit Zähler (kleiner als laut WP), Kachel „gemessen“ | Build 15 | offen |
+| Heizkosten | Preis eintragen (z. B. 30 ct), Heizkosten anhaken → Kosten heute steigen mit dem Strom; mit Preis-Variable (€/kWh) Einheit umstellen | Build 15 | offen |
+| Abtauen | Abtauen anhaken → Abtauenergie heute/Anteil plausibel zur Weboberfläche (Abtauenergie %) | Build 15 | offen |
+| Kachel Energie | Reiter „Energie“: Heute/Monat/Jahr/Gesamt, Heizen/Warmwasser umschalten; Verlauf füllt sich ab dem nächsten Tag | Build 15 | offen |
+| Takt-Warnung Minuten | 10 min eintragen → bei Ø unter 10 min je Start (ab 4 Starts) eine Warnung, Kachel „Starts“ orange | Build 15 | offen |
+| Meldungen im Gateway | Gateway → „Meldungen“: drei Schalter, Überblick mit Takten des Bereichs, Knopf öffnet den Bereich; „Benachrichtigungen“ nur Ziele | Build 15 | offen |
+| Kessel (ralf) | Bereich Kessel → „Auswertung“: Energieeinsatz, Brennerstarts; Preis Gas → Heizkosten; Kachel „Heute“ und „Energie“ mit kWh | Build 15 | offen |
+| Verlauf Tageswechsel | Am nächsten Morgen: Reiter Energie → Verlauf Tag zeigt gestern mit Arbeitszahl/kWh und Ø außen | Build 15 | offen |

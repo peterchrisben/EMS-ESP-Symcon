@@ -30,17 +30,18 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "The module calculates further values from the counters of the heat pump. Evaluations switched on appear at the top of the list (after \"Apply changes\") and can be created there one by one."
+                    "name": "StatsIntro",
+                    "caption": "The module calculates further values from the counters of the heat source. Switched-on evaluations appear at the top of the list and are only created when ticked there."
                 },
                 {
                     "type": "CheckBox",
                     "name": "EvalCop",
-                    "caption": "Performance factor (heat ÷ electricity) – today, month, year, total"
+                    "caption": "Performance factor (heat ÷ electricity) – today, month, year, 7 days, total"
                 },
                 {
                     "type": "CheckBox",
                     "name": "EvalSplit",
-                    "caption": "Performance factor heating and hot water separately"
+                    "caption": "Performance factor heating and hot water apart"
                 },
                 {
                     "type": "CheckBox",
@@ -49,36 +50,118 @@
                 },
                 {
                     "type": "CheckBox",
+                    "name": "EvalDefrost",
+                    "caption": "Defrosting – energy and share – today, month, year"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "EvalFuel",
+                    "caption": "Energy input heating and hot water – today, month, year"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "EvalCost",
+                    "caption": "Heating costs – today, month, year"
+                },
+                {
+                    "type": "CheckBox",
                     "name": "EvalCycles",
-                    "caption": "Cycling – compressor starts and running time per start"
+                    "caption": "Cycles – starts and running time per start"
+                },
+                {
+                    "type": "Label",
+                    "name": "ExtTitle",
+                    "caption": "Own electricity meter (optional)",
+                    "bold": true
+                },
+                {
+                    "type": "Label",
+                    "name": "ExtInfo",
+                    "caption": "The heat pump counts its electricity itself – circulation pumps, control and standby are often missing. With an own meter (e.g. Shelly 3EM Pro) performance factor and heating costs use the measured electricity."
                 },
                 {
                     "type": "RowLayout",
-                    "valign": "bottom",
+                    "name": "ExtMeterRow",
                     "items": [
                         {
-                            "type": "NumberSpinner",
-                            "name": "StartsWarning",
-                            "caption": "Warning from starts per day",
-                            "minimum": 0,
-                            "width": "260px"
+                            "type": "SelectVariable",
+                            "name": "ExtMeter",
+                            "caption": "Electricity meter (kWh, reading)",
+                            "width": "340px"
                         },
                         {
                             "type": "Label",
-                            "caption": "0 = off. Above it a warning in the messages, once a day.",
+                            "caption": "Counted from the selection on.",
                             "italic": true
                         }
                     ]
                 },
                 {
                     "type": "RowLayout",
-                    "name": "PushRowStarts",
-                    "items": []
+                    "name": "ExtPowerRow",
+                    "items": [
+                        {
+                            "type": "SelectVariable",
+                            "name": "ExtPower",
+                            "caption": "Power (W)",
+                            "width": "340px"
+                        },
+                        {
+                            "type": "Label",
+                            "caption": "For the tile.",
+                            "italic": true
+                        }
+                    ]
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "EvalCompare",
+                    "caption": "Also offer the values \"according to heat pump\" (to compare)"
                 },
                 {
                     "type": "Label",
-                    "name": "PushTargetInfo",
-                    "caption": "",
+                    "name": "PriceTitle",
+                    "caption": "Electricity price",
+                    "bold": true
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "NumberSpinner",
+                            "name": "Price",
+                            "caption": "Price (ct/kWh)",
+                            "digits": 2,
+                            "minimum": 0,
+                            "width": "200px"
+                        },
+                        {
+                            "type": "SelectVariable",
+                            "name": "PriceVar",
+                            "caption": "or price variable",
+                            "width": "300px"
+                        },
+                        {
+                            "type": "Select",
+                            "name": "PriceUnit",
+                            "caption": "Unit",
+                            "width": "150px",
+                            "options": [
+                                {
+                                    "caption": "ct/kWh",
+                                    "value": 0
+                                },
+                                {
+                                    "caption": "€/kWh",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "A price variable wins (e.g. dynamic tariff) – each kWh is counted with the price of its moment.",
                     "italic": true
                 },
                 {
@@ -88,7 +171,8 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Performance factor = heat given off ÷ electricity taken in during the period, from the counters of the heat pump for heat and measured electricity (electric heater included). \"today\" from midnight, \"month\" from the 1st, \"year\" from 1 January, \"total\" since commissioning of the heat pump. Running time per start = compressor running time today ÷ starts today."
+                    "caption": "Performance factor = heat given off ÷ electricity taken in during the period, from the counters of the heat pump for heat and measured electricity (electric heater included). \"today\" from midnight, \"month\" from the 1st, \"year\" from 1 January, \"total\" since commissioning of the heat pump. Running time per start = compressor running time today ÷ starts today. With an own meter the electricity comes from it; heating and hot water apart and \"total\" stay according to the heat pump. Costs = electricity × price of the moment.",
+                    "name": "StatsHow"
                 },
                 {
                     "type": "Label",
@@ -102,7 +186,66 @@
                 },
                 {
                     "type": "Label",
+                    "name": "StatsArchive",
                     "caption": "Values for \"today\", \"month\" and \"year\" start again at 0 at the beginning of the period – archive them as standard, not as counter. For your own daily and monthly charts create the counters of the heat pump for heat and electricity (e.g. \"Gesamtenergie\" and \"Gesamtmessung\") and archive them as counter – Symcon then calculates every day from the start of the archive."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "CyclesPanel",
+            "caption": "Cycling warning",
+            "items": [
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "NumberSpinner",
+                            "name": "CyclesMinutes",
+                            "caption": "Warning below minutes per start",
+                            "minimum": 0,
+                            "width": "240px"
+                        },
+                        {
+                            "type": "Label",
+                            "name": "CyclesMinutesInfo",
+                            "caption": "",
+                            "italic": true
+                        }
+                    ]
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "NumberSpinner",
+                            "name": "StartsWarning",
+                            "caption": "Warning from starts per day",
+                            "minimum": 0,
+                            "width": "240px"
+                        },
+                        {
+                            "type": "Label",
+                            "caption": "0 = off.",
+                            "italic": true
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "At most one warning a day in the messages window, and the all-clear on the next day.",
+                    "italic": true
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowStarts",
+                    "items": []
+                },
+                {
+                    "type": "Label",
+                    "name": "PushTargetInfo",
+                    "caption": "",
+                    "italic": true
                 }
             ]
         },

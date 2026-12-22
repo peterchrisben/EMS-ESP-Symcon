@@ -110,6 +110,10 @@ trait EMSESPTile
         if ($heatPump && ($speed = $this->TileNumber('boiler.hpcompspd')) !== null) {
             $sub[] = sprintf($this->Translate('Compressor %s %%'), $this->Number($speed, 0));
         }
+        $measured = $heatPump ? $this->ExtPower() : null;
+        if ($measured !== null) {
+            $sub[] = $this->Translate('measured');
+        }
         $sub[] = $connected ? $this->Translate('connected') : $this->StatusText();
 
         $data = [
@@ -118,7 +122,7 @@ trait EMSESPTile
             'kind'  => $kind,
             'state' => $this->TileKindText($kind),
             'sub'   => implode(' · ', $sub),
-            'p'     => $this->TileNumber($this->TileSeries()['p']),
+            'p'     => $measured ?? $this->TileNumber($this->TileSeries()['p']),
             'pUnit' => $heatPump ? 'W' : '%',
             'speed' => $heatPump ? $this->TileNumber('boiler.hpcompspd') : $this->TileNumber('boiler.curburnpow'),
             'out'   => $this->TileNumber('boiler.outdoortemp'),
@@ -129,7 +133,8 @@ trait EMSESPTile
             'dhwSet' => $this->TileNumber('boiler.dhw.settemp') ?? $this->TileNumber('thermostat.dhw.settemp'),
             'dhwMode' => $this->TileText('thermostat.dhw.mode'),
             'hc'    => $this->TileCircuits(),
-            'today' => $heatPump ? $this->TileToday() : null,
+            'today' => $this->TileToday(),
+            'energy' => $this->TileEnergy(),
             'fault' => $this->TileFault(),
             'maint' => $this->HasMaintenance() ? $this->MaintenanceText() : '',
             'press' => $this->TileNumber('boiler.syspress'),
@@ -214,22 +219,49 @@ trait EMSESPTile
         return $circuits;
     }
 
-    /** Evaluation of today (heat pumps): performance factor, starts, heat and electricity. */
+    /** Evaluation of today: heat pump performance factor, heat and electricity; boiler energy input; starts. */
     private function TileToday(): ?array
     {
-        if (empty(EMSESPStats::Available($this->Values())['Cop'])) {
+        if (!$this->HasBoiler()) {
             return null;
         }
-        $results = EMSESPStats::Compute($this->ReadJson('Stats'), $this->Values());
-        if (!isset($results['heat_day'], $results['power_day'])) {
-            return null;
-        }
-        return [
-            'cop'    => $results['cop_day'] ?? null,
-            'starts' => $results['starts_day'] ?? null,
-            'heat'   => $results['heat_day'],
-            'power'  => $results['power_day']
+        $kind = $this->StatsKind();
+        $results = EMSESPStats::Compute($kind, $this->StatsState(), $this->StatsValues());
+        $minutes = (int) ($this->HeatSettings()['CyclesMinutes'] ?? 0);
+        $starts = $results['starts_day'] ?? null;
+        $runtime = $results['runtime_day'] ?? null;
+        $today = [
+            'kind'    => $kind,
+            'starts'  => $starts,
+            'runtime' => $runtime,
+            'cycling' => $minutes > 0 && $starts !== null && $starts >= 4 && $runtime !== null && $runtime < $minutes,
+            'cost'    => $this->StatsPrice() !== null ? ($results['cost_day'] ?? null) : null
         ];
+        if ($kind === EMSESPStats::KIND_HP) {
+            if (!isset($results['heat_day'], $results['power_day'])) {
+                return null;
+            }
+            $today += ['cop' => $results['cop_day'] ?? null, 'heat' => $results['heat_day'], 'power' => $results['power_day']];
+        } else {
+            $today += ['fuel' => $results['fuel_day'] ?? null, 'fuelHeat' => $results['fuelheat_day'] ?? null, 'fuelDhw' => $results['fueldhw_day'] ?? null];
+        }
+        return $today;
+    }
+
+    /** Page "Energie": periods, parts and history (see EMSESPStats::Tile). */
+    private function TileEnergy(): ?array
+    {
+        if (!$this->HasBoiler()) {
+            return null;
+        }
+        $kind = $this->StatsKind();
+        $values = $this->StatsValues();
+        $energy = EMSESPStats::Tile($kind, $this->StatsState(), $values);
+        $energy['kind'] = $kind;
+        $energy['ext'] = isset($values[EMSESPStats::EXT_KEY]);
+        $energy['price'] = $this->StatsPrice() !== null;
+        $energy['sinceText'] = $energy['since'] > 0 ? date('d.m.Y', $energy['since']) : '';
+        return $energy;
     }
 
     /** A fault reported by the system right now, or a new one of the last 24 hours. */
@@ -362,7 +394,31 @@ trait EMSESPTile
             'hist'    => $this->Translate('Power 24 h'),
             'histMax' => $this->Translate('max %s'),
             'now'     => $this->Translate('now'),
-            'filling' => $this->Translate('The curve fills up over the day.')
+            'filling' => $this->Translate('The curve fills up over the day.'),
+            'tabMain' => $this->Translate('Overview'),
+            'tabEnergy' => $this->Translate('Energy'),
+            'pDay'    => $this->Translate('Today'),
+            'pMonth'  => $this->Translate('Month'),
+            'pYear'   => $this->Translate('Year'),
+            'pTotal'  => $this->Translate('Total'),
+            'partAll' => $this->Translate('All'),
+            'partHeat' => $this->Translate('Heating'),
+            'partDhw' => $this->Translate('Hot water'),
+            'copName' => $this->Translate('performance factor'),
+            'copEms'  => $this->Translate('(in EMS-ESP: COP)'),
+            'meter'   => $this->Translate('(meter)'),
+            'wpSays'  => $this->Translate('according to heat pump: electricity %s · %s'),
+            'defrost' => $this->Translate('of which defrosting %s'),
+            'costs'   => $this->Translate('Heating costs'),
+            'history' => $this->Translate('History'),
+            'hDay'    => $this->Translate('Day'),
+            'cop7'    => $this->Translate('7 days: performance factor %s'),
+            'avgOut'  => $this->Translate('Ø %s outside'),
+            'input'   => $this->Translate('energy input'),
+            'perStart' => $this->Translate('Ø %s per start'),
+            'noData'  => $this->Translate('No figures yet – they come with the next messages of the heat source.'),
+            'since'   => $this->Translate('counted since %s'),
+            'todayW'  => $this->Translate('today')
         ];
     }
 }

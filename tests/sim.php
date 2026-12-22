@@ -225,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 14)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 15)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -617,24 +617,24 @@ check('Minuten-Variablen bleiben', vid($heat, 'boiler_uptimetotal') !== 0 && vid
 // Pure functions first: periods, counter reset, too little electricity, alternatives of the counters
 $base = ['boiler.nrgtotal' => 100.0, 'boiler.metertotal' => 30.0, 'boiler.totalcompstarts' => 10, 'boiler.uptimecompheating' => 600];
 $t1 = mktime(12, 0, 0, 3, 31, 2027);
-$st = EMSESPStats::Update([], $base, $t1);
+$st = EMSESPStats::Update('hp', [], $base, $t1);
 check('Zählbeginn gemerkt', $st['since'] === $t1 && $st['day']['id'] === '2027-03-31' && $st['month']['id'] === '2027-03' && $st['year']['id'] === '2027');
 $later = ['boiler.nrgtotal' => 112.0, 'boiler.metertotal' => 33.0, 'boiler.totalcompstarts' => 13, 'boiler.uptimecompheating' => 690];
-$r = EMSESPStats::Compute(EMSESPStats::Update($st, $later, $t1 + 3600), $later);
+$r = EMSESPStats::Compute('hp', EMSESPStats::Update('hp', $st, $later, $t1 + 3600), $later);
 check('Arbeitszahl Tag 12 ÷ 3', $r['cop_day'] === 4.0 && $r['cop_year'] === 4.0, json_encode($r));
 check('Arbeitszahl gesamt aus den Zählerständen', $r['cop_total'] === round(112 / 33, 2));
 check('Starts und Laufzeit je Start', $r['starts_day'] === 3 && $r['runtime_day'] === 30.0, json_encode($r));
 check('Wärme/Strom Tag', $r['heat_day'] === 12.0 && $r['power_day'] === 3.0);
 check('Ohne Zähler für Heizen kein Ergebnis', !isset($r['copheat_day']));
-$st2 = EMSESPStats::Update($st, $later, mktime(0, 0, 10, 4, 1, 2027));
+$st2 = EMSESPStats::Update('hp', $st, $later, mktime(0, 0, 10, 4, 1, 2027));
 check('Neuer Tag und Monat: Basis = aktueller Stand', $st2['day']['id'] === '2027-04-01' && $st2['month']['base']['boiler.nrgtotal'] === 112.0 && $st2['year']['base']['boiler.nrgtotal'] === 100.0);
-$r = EMSESPStats::Compute($st2, $later);
+$r = EMSESPStats::Compute('hp', $st2, $later);
 check('Neuer Tag: zu wenig Strom → 0 („–“), keine Starts → Laufzeit 0', $r['cop_day'] === 0.0 && $r['starts_day'] === 0 && $r['runtime_day'] === 0.0);
-$reset = EMSESPStats::Update($st, ['boiler.nrgtotal' => 5.0] + $base, $t1 + 60);
+$reset = EMSESPStats::Update('hp', $st, ['boiler.nrgtotal' => 5.0] + $base, $t1 + 60);
 check('Zähler zurückgesetzt: neue Basis', $reset['day']['base']['boiler.nrgtotal'] === 5.0);
 $whole = ['boiler.nrgsupptotal' => 471, 'boiler.nrgconstotal' => 145];
-check('Ersatzzähler (ganze kWh)', EMSESPStats::Compute(EMSESPStats::Update([], $whole, $t1), $whole)['cop_total'] === round(471 / 145, 2));
-check('Getrennt nicht verfügbar ohne Warmwasser-Zähler', EMSESPStats::Available($base) === ['Cop' => true, 'Split' => false, 'Energy' => true, 'Cycles' => true], json_encode(EMSESPStats::Available($base)));
+check('Ersatzzähler (ganze kWh)', EMSESPStats::Compute('hp', EMSESPStats::Update('hp', [], $whole, $t1), $whole)['cop_total'] === round(471 / 145, 2));
+check('Getrennt nicht verfügbar ohne Warmwasser-Zähler', EMSESPStats::Available('hp', $base) === ['Cop' => true, 'Split' => false, 'Energy' => true, 'Defrost' => false, 'Cost' => false, 'Compare' => false, 'Cycles' => true], json_encode(EMSESPStats::Available('hp', $base)));
 
 // In the modules: Stefan's heat pump
 $f = form($heat);
@@ -643,7 +643,7 @@ check('Kein Abschnitt in anderen Bereichen', item(form(area($gw, 'Hc1')), 'Stats
 check('Getrennt freigegeben (Anlage meldet die Zähler)', (item($f, 'EvalSplit')['enabled'] ?? true) === true);
 check('Gezählt seit …', str_starts_with(item($f, 'StatsSince')['caption'], 'Gezählt seit '), item($f, 'StatsSince')['caption']);
 $calc = array_values(array_filter(rows($f, 'Values'), fn($r) => str_starts_with($r['Key'], 'calc.')));
-check('Ab Werk: Arbeitszahl (4) und Takt (2) in der Liste', array_column($calc, 'Key') === ['calc.cop_day', 'calc.cop_month', 'calc.cop_year', 'calc.cop_total', 'calc.starts_day', 'calc.runtime_day'], json_encode(array_column($calc, 'Key')));
+check('Ab Werk: Arbeitszahl (5) und Takt (2) in der Liste', array_column($calc, 'Key') === ['calc.cop_day', 'calc.cop_month', 'calc.cop_year', 'calc.cop_7d', 'calc.cop_total', 'calc.starts_day', 'calc.runtime_day'], json_encode(array_column($calc, 'Key')));
 check('Berechnete Zeilen ganz oben', rows($f, 'Values')[0]['Key'] === 'calc.cop_day');
 check('Nicht angehakt, Name „· berechnet“', $calc[0]['Show'] === false && $calc[0]['Name'] === 'Arbeitszahl heute · berechnet', json_encode($calc[0]));
 check('Nichts angelegt', array_filter(vars($heat), fn($i) => str_starts_with($i, 'calc_')) === []);
@@ -673,7 +673,7 @@ check('Getrennt aus: keine Heizen-Zeilen', row($f, 'Values', 'calc.copheat_day')
 setProp($heat, 'EvalSplit', true);
 check('Getrennt an: Heizen 30 ÷ 7, Warmwasser 8,4 ÷ 2,1', row(form($heat), 'Values', 'calc.copheat_day')['Value'] === '4,29' && row(form($heat), 'Values', 'calc.copdhw_day')['Value'] === '4,00', json_encode(row(form($heat), 'Values', 'calc.copdhw_day')));
 Stub::$instances[$heat]->RequestAction('Details', 'calc.cop_day');
-check('Details: berechnet', str_contains(Stub::$instances[$heat]->__formFields()['Details']['caption'] ?? '', 'berechnet'));
+check('Details: gerechnet', str_contains(Stub::$instances[$heat]->__formFields()['Details']['caption'] ?? '', 'gerechnet'), Stub::$instances[$heat]->__formFields()['Details']['caption'] ?? '');
 
 // Warning about cycling: once a day, all-clear on the next day
 check('Warnschwelle ab Werk aus', IPS_GetProperty($heat, 'StartsWarning') === 0 && logs('gestartet') === 0);
@@ -684,8 +684,10 @@ receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 23]);
 check('Nur einmal am Tag', logs('gestartet') === 1);
 // Next day: the gateway starts a new day (its state says yesterday), the area warned yesterday
 $state = json_decode(Stub::$instances[$gw]->__getAttr('Stats'), true);
+$state = json_decode(Stub::$instances[$gw]->TestGetBuffer('StatsWork'), true) ?: $state;
 $state['day']['id'] = '2000-01-01';
 Stub::$instances[$gw]->__setAttr('Stats', json_encode($state));
+Stub::$instances[$gw]->TestBuffer('StatsWork', '');
 Stub::$instances[$heat]->__setAttr('StartsWarned', json_encode(['day' => '2000-01-01', 'starts' => 9]));
 receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 23]);
 check('Neuer Tag: Erledigt-Meldung', logs('[NOTIFY] Kompressor: neuer Tag, die Starts werden wieder neu gezählt (gestern 9 Starts)') === 1 && val($heat, 'calc_starts_day') === 0, implode(' | ', array_slice(Stub::$log, -3)));
@@ -701,7 +703,7 @@ Stub::$objects[$wf] = ['type' => 'instance', 'parent' => 0, 'name' => 'ERICHips'
 $f = form($gw);
 check('Gateway: Abschnitt Benachrichtigungen', item($f, 'PushVisu1') !== null && item($f, 'PushVisu2') !== null && item($f, 'PushResult') !== null);
 check('Bereich: Hinweis ohne Ziel', item(form($heat), 'PushTargetInfo')['caption'] === 'Im Gateway ist noch kein Ziel eingestellt („Benachrichtigungen“).', item(form($heat), 'PushTargetInfo')['caption']);
-check('Push-Schalter ab Werk aus, Standardtext', IPS_GetProperty($heat, 'StartsPush') === false && IPS_GetProperty($heat, 'StartsPushTitle') === 'Wärmepumpe taktet');
+check('Push-Schalter ab Werk aus, Standardtext', IPS_GetProperty($heat, 'StartsPush') === false && IPS_GetProperty($heat, 'StartsPushTitle') === 'Heizung taktet');
 Stub::$instances[$gw]->RequestAction('TargetTest', json_encode([0, 0]));
 check('Test-Push ohne Ziel: Hinweis', str_contains(Stub::$instances[$gw]->__formFields()['PushResult']['caption'] ?? '', 'kein Ziel'));
 Stub::$instances[$gw]->RequestAction('TargetTest', json_encode([$visu, $wf]));
@@ -711,12 +713,12 @@ IPS_SetProperty($gw, 'PushVisu1', $visu);
 IPS_ApplyChanges($gw);
 check('Ziel als Referenz angemeldet', in_array($visu, Stub::$instances[$gw]->__references(), true));
 check('Bereich nennt das Ziel', item(form($heat), 'PushTargetInfo')['caption'] === 'Ziel einstellen im Gateway unter „Benachrichtigungen“ – zurzeit: ERICHips (Kachel).', item(form($heat), 'PushTargetInfo')['caption']);
-check('Dialog mit Titel und Text', findItem(item(form($heat), 'StatsPanel')['items'], 'StartsPushText') !== null || str_contains(json_encode(item(form($heat), 'StatsPanel')), '"StartsPushText"'));
+check('Dialog mit Titel und Text im eigenen Feld „Takt-Warnung“', str_contains(json_encode(item(form($heat), 'CyclesPanel')), '"StartsPushText"') && !str_contains(json_encode(item(form($heat), 'StatsPanel')), '"StartsPushText"'));
 Stub::$pushes = [];
 Stub::$instances[$heat]->RequestAction('PushPreview', json_encode(['Starts', 'Takt!', '{Starts} Starts, Schwelle {Schwelle}, {Laufzeit}, AZ {Arbeitszahl}']));
 check('Vorschau mit Platzhaltern', (Stub::$instances[$heat]->__formFields()['StartsPushPreview']['caption'] ?? '') === 'Vorschau: Takt! – 1 Starts, Schwelle 5, –, AZ –', Stub::$instances[$heat]->__formFields()['StartsPushPreview']['caption'] ?? '');
 Stub::$instances[$heat]->RequestAction('PushDefault', 'Starts');
-check('Standardtext zurück', (Stub::$instances[$heat]->__formFields()['StartsPushText']['value'] ?? '') === 'Heute schon {Starts} Kompressorstarts (Warnung ab {Schwelle}), im Schnitt {Laufzeit} je Start.');
+check('Standardtext zurück', (Stub::$instances[$heat]->__formFields()['StartsPushText']['value'] ?? '') === 'Heute {Starts} Starts, im Schnitt {Laufzeit} je Start – die Heizung taktet.');
 Stub::$instances[$heat]->RequestAction('PushTest', json_encode(['Starts', 'Test Takt', 'Heute {Starts}']));
 check('Test aus dem Dialog über das Gateway', Stub::$pushes === [['visu', $visu, 'Test Takt', 'Heute 1']], json_encode(Stub::$pushes));
 check('Test-Ergebnis im Dialog', str_starts_with(Stub::$instances[$heat]->__formFields()['StartsPushTestResult']['caption'] ?? '', 'Test gesendet an ERICHips (Kachel)'));
@@ -725,7 +727,7 @@ IPS_SetProperty($heat, 'StartsPush', true);
 IPS_SetProperty($heat, 'StartsPushTitle', '');
 IPS_ApplyChanges($heat);
 receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 30]);
-check('Warnung als Push (leerer Titel → Standard)', Stub::$pushes === [['visu', $visu, 'Wärmepumpe taktet', 'Heute schon 7 Kompressorstarts (Warnung ab 5), im Schnitt – je Start.']], json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
+check('Warnung als Push (leerer Titel → Standard)', Stub::$pushes === [['visu', $visu, 'Heizung taktet', 'Heute 7 Starts, im Schnitt – je Start – die Heizung taktet.']], json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
 receive($gw, 'ems-esp/boiler_data', ['totalcompstarts' => 31]);
 check('Push nur einmal am Tag', count(Stub::$pushes) === 1);
 
@@ -941,7 +943,103 @@ IPS_SetProperty($gw, 'FaultUser', '');
 IPS_SetProperty($gw, 'FaultPassword', '');
 IPS_ApplyChanges($gw);
 
-// ------------------------------------------------------------------ 21. translations
+// ------------------------------------------------------------------ 21. Build 15: energy, own meter, costs, boiler, messages
+// Pure functions: defrost, costs, history, 7 days, own meter
+$t = mktime(10, 0, 0, 5, 10, 2027);
+$v0 = ['boiler.nrgtotal' => 100.0, 'boiler.metertotal' => 30.0, 'boiler.nrgdefrost' => 4.0, 'boiler.totalcompstarts' => 10, 'boiler.uptimecompheating' => 600];
+$s = EMSESPStats::Update('hp', [], $v0, $t, 30.0, 5.0);
+$v1 = ['boiler.nrgtotal' => 120.0, 'boiler.metertotal' => 35.0, 'boiler.nrgdefrost' => 5.0] + $v0;
+$s = EMSESPStats::Update('hp', $s, $v1, $t + 3600, 30.0, 7.0);
+$r = EMSESPStats::Compute('hp', $s, $v1);
+check('Abtauen heute 1 kWh, Anteil 5 %', $r['defrost_day'] === 1.0 && $r['defrostshare_day'] === 5.0, json_encode($r));
+check('Kosten 5 kWh × 30 ct = 1,50 €', $r['cost_day'] === 1.5 && $r['cost_month'] === 1.5, json_encode($r));
+check('Verfügbar: Kosten nur mit Preis', EMSESPStats::Available('hp', $v1, true)['Cost'] === true && EMSESPStats::Available('hp', $v1, false)['Cost'] === false);
+// next day: day closed into the history
+$v2 = ['boiler.nrgtotal' => 160.0, 'boiler.metertotal' => 45.0] + $v1;
+$s = EMSESPStats::Update('hp', $s, $v2, mktime(0, 0, 5, 5, 11, 2027), 30.0, 3.0);
+check('Tag im Verlauf: Wärme 60, Strom 15, Ø 6° außen', ($s['days'][0]['d'] ?? '') === '2027-05-10' && $s['days'][0]['heat'] == 60 && $s['days'][0]['power'] == 15 && $s['days'][0]['out'] == 6, json_encode($s['days'] ?? []));
+check('Monat summiert', ($s['months'][0]['d'] ?? '') === '2027-05' && $s['months'][0]['heat'] === 60.0);
+$v3 = ['boiler.nrgtotal' => 180.0, 'boiler.metertotal' => 50.0] + $v2;
+$r = EMSESPStats::Compute('hp', $s, $v3);
+check('7 Tage: (60 + 20) ÷ (15 + 5)', $r['cop_7d'] === 4.0, json_encode($r['cop_7d'] ?? null));
+$tile = EMSESPStats::Tile('hp', $s, $v3);
+check('Kachel: Tage gestern + heute, Gesamt aus Zählern', count($tile['history']['days']) === 2 && $tile['history']['days'][1]['heat'] === 20.0 && $tile['periods']['total']['heat'] === 180.0, json_encode($tile['history']['days']));
+// own meter: electricity from it, heat pump as comparison
+$e0 = $v3 + [EMSESPStats::EXT_KEY => 1000.0];
+$s2 = EMSESPStats::Update('hp', [], $e0, $t);
+$e1 = ['boiler.nrgtotal' => 190.0, 'boiler.metertotal' => 52.0, EMSESPStats::EXT_KEY => 1003.0] + $e0;
+$r = EMSESPStats::Compute('hp', EMSESPStats::Update('hp', $s2, $e1, $t + 600), $e1);
+check('Eigener Zähler: 10 ÷ 3, laut WP 10 ÷ 2', $r['cop_day'] === round(10 / 3, 2) && $r['copwp_day'] === 5.0 && $r['powerwp_day'] === 2.0 && $r['power_day'] === 3.0, json_encode($r));
+check('Ohne eigenen Zähler keine „laut WP“-Werte', !isset(EMSESPStats::Compute('hp', $s, $v3)['copwp_day']));
+check('Vergleich nur mit eigenem Zähler verfügbar', EMSESPStats::Available('hp', $e1)['Compare'] === true && EMSESPStats::Available('hp', $v3)['Compare'] === false);
+// boiler: energy input and burner
+$b0 = ['boiler.meterheat' => 20000.0, 'boiler.dhw.meter' => 8000.0, 'boiler.burnstarts' => 5000, 'boiler.burnworkmin' => 90000, 'boiler.gasmeterheat' => 1.0];
+$sb = EMSESPStats::Update('boiler', [], $b0, $t, 12.0);
+$b1 = ['boiler.meterheat' => 20010.5, 'boiler.dhw.meter' => 8002.0, 'boiler.burnstarts' => 5004, 'boiler.burnworkmin' => 90016] + $b0;
+$sb = EMSESPStats::Update('boiler', $sb, $b1, $t + 3600, 12.0);
+$r = EMSESPStats::Compute('boiler', $sb, $b1);
+check('Kessel: Energieeinsatz 10,5 + 2 (Messung vor Gaszähler)', $r['fuelheat_day'] === 10.5 && $r['fueldhw_day'] === 2.0 && $r['fuel_day'] === 12.5, json_encode($r));
+check('Kessel: Brennerstarts 4, Laufzeit 4 min', $r['starts_day'] === 4 && $r['runtime_day'] === 4.0);
+check('Kessel: Kosten 12,5 kWh × 12 ct', $r['cost_day'] === 1.5, json_encode($r['cost_day'] ?? null));
+check('Kessel: keine Arbeitszahl', !isset($r['cop_day']) && EMSESPStats::Available('boiler', $b1, true) === ['Fuel' => true, 'Cost' => true, 'Cycles' => true]);
+check('Wechsel der Art: Neubeginn', !isset(EMSESPStats::Update('hp', $sb, $v0, $t + 7200)['days']) && EMSESPStats::Update('hp', $sb, $v0, $t + 7200)['kind'] === 'hp');
+
+// In the modules: Stefan's heat pump with own meter and price
+$meter = Stub::NewID();
+Stub::$objects[$meter] = ['type' => 'variable', 'parent' => 0, 'name' => 'Shelly WP Energie', 'ident' => '', 'vtype' => 2, 'value' => 500.0, 'pos' => 0, 'profile' => []];
+$power = Stub::NewID();
+Stub::$objects[$power] = ['type' => 'variable', 'parent' => 0, 'name' => 'Shelly WP Leistung', 'ident' => '', 'vtype' => 2, 'value' => 1912.0, 'pos' => 0, 'profile' => []];
+$f = form($heat);
+check('Auswertung: Zähler-Felder bei der Wärmepumpe', findItem($f['elements'], 'ExtMeter') !== null && findItem($f['elements'], 'EvalFuel') === null);
+check('Kosten gesperrt ohne Preis', (findItem($f['elements'], 'EvalCost')['enabled'] ?? true) === false && str_contains(findItem($f['elements'], 'EvalCost')['caption'], 'Preis unten eintragen'));
+check('Takt-Warnung eigenes Feld mit Vorschlag 10 min', item($f, 'CyclesPanel') !== null && str_contains(findItem($f['elements'], 'CyclesMinutesInfo')['caption'], '10 min'));
+IPS_SetProperty($heat, 'ExtMeter', $meter);
+IPS_SetProperty($heat, 'ExtPower', $power);
+IPS_SetProperty($heat, 'Price', 30.0);
+IPS_SetProperty($heat, 'EvalCost', true);
+IPS_SetProperty($heat, 'EvalCompare', true);
+IPS_SetProperty($heat, 'CyclesMinutes', 10);
+IPS_ApplyChanges($heat);
+check('Einstellungen im Gateway', (json_decode(Stub::$instances[$gw]->__getAttr('HeatSettings'), true)['ExtMeter'] ?? 0) === $meter);
+check('Zähler als Referenz angemeldet', in_array($meter, Stub::$instances[$heat]->__references(), true) && in_array($power, Stub::$instances[$heat]->__references(), true));
+receive($gw, 'ems-esp/boiler_data', ['nrgtotal' => 520.0]);
+Stub::$objects[$meter]['value'] = 502.0;
+receive($gw, 'ems-esp/boiler_data', ['nrgtotal' => 528.0]);
+$f = form($heat);
+check('Kosten und Vergleich freigegeben', (findItem($f['elements'], 'EvalCost')['enabled'] ?? true) === true && (findItem($f['elements'], 'EvalCompare')['enabled'] ?? true) === true);
+check('Kosten heute 2 kWh × 30 ct', row($f, 'Values', 'calc.cost_day')['Value'] === '0,60 €', json_encode(row($f, 'Values', 'calc.cost_day')));
+check('Vergleich: Strom laut Wärmepumpe', row($f, 'Values', 'calc.powerwp_day') !== null);
+$t = tileData($gw);
+check('Kachel: Leistung vom Zähler, „gemessen“', $t['p'] == 1912 && str_contains($t['sub'], 'gemessen'), $t['sub']);
+check('Kachel: Seite Energie mit eigenem Zähler und Preis', ($t['energy']['kind'] ?? '') === 'hp' && $t['energy']['ext'] === true && $t['energy']['price'] === true && isset($t['energy']['periods']['total']['heat']));
+check('Kachel: Heute mit Laufzeit, Takten (unter 10 min)', isset($t['today']['runtime']) && $t['today']['kind'] === 'hp');
+// Gateway: messages in one place
+$f = form($gw);
+check('Gateway: Benachrichtigungen nur Ziele', !str_contains(json_encode(item($f, 'NotifyPanel')), 'OfflinePush') && str_contains(json_encode(item($f, 'MessagesPanel')), 'OfflinePush'));
+check('Übersicht nennt Takten im Bereich', str_contains(json_encode(item($f, 'MessagesPanel'), JSON_UNESCAPED_UNICODE), 'Takten  ·  Bereich') && str_contains(json_encode(item($f, 'MessagesPanel'), JSON_UNESCAPED_UNICODE), 'unter 10 min je Start'), json_encode(item($f, 'MessagesPanel'), JSON_UNESCAPED_UNICODE));
+check('Knopf öffnet den Bereich', (findItem($f['elements'], 'OpenHeatArea')['objectID'] ?? 0) === $heat);
+
+// A gas boiler (ralf): own gateway, no heat pump keys
+$gw2 = Stub::CreateInstance('EMSESPTest');
+receive($gw2, 'ems-esp/status', 'online');
+receive($gw2, 'ems-esp/boiler_data', ['curflowtemp' => 30.2, 'rettemp' => 29.6, 'syspress' => 1.5, 'curburnpow' => 0, 'outdoortemp' => 6.1,
+    'burnstarts' => 31234, 'burnworkmin' => 812345, 'meterheat' => 20873.0, 'servicecode' => '-H', 'servicecodenumber' => 200,
+    'dhw' => ['curtemp' => 53.4, 'meter' => 8749.0]]);
+$heat2 = area($gw2, 'Heat');
+$f = form($heat2);
+check('Kessel: Energieeinsatz statt Arbeitszahl, keine Zähler-Felder', findItem($f['elements'], 'EvalFuel') !== null && findItem($f['elements'], 'EvalCop') === null && findItem($f['elements'], 'ExtMeter') === null);
+check('Kessel: Preis heißt Energiepreis, Takten 5 min', str_contains(json_encode($f, JSON_UNESCAPED_UNICODE), 'Energiepreis (Gas oder Öl je kWh)') && str_contains(findItem($f['elements'], 'CyclesMinutesInfo')['caption'], '5 min'));
+receive($gw2, 'ems-esp/boiler_data', ['meterheat' => 20875.5, 'burnstarts' => 31237, 'burnworkmin' => 812354, 'dhw' => ['meter' => 8750.0]]);
+check('Kessel: Liste mit Energieeinsatz und Brennerstarts', row(form($heat2), 'Values', 'calc.fuel_day')['Value'] === '3,50 kWh' && row(form($heat2), 'Values', 'calc.starts_day')['Name'] === 'Brennerstarts heute · berechnet', json_encode(row(form($heat2), 'Values', 'calc.starts_day'), JSON_UNESCAPED_UNICODE));
+$t = tileData($gw2);
+check('Kessel-Kachel: Heute Energieeinsatz, Seite Energie', ($t['today']['kind'] ?? '') === 'boiler' && $t['today']['fuel'] === 3.5 && $t['energy']['kind'] === 'boiler', json_encode($t['today']));
+setProp($heat2, 'CyclesMinutes', 5);
+receive($gw2, 'ems-esp/boiler_data', ['burnstarts' => 31238, 'burnworkmin' => 812356]);
+check('Kessel taktet: Warnung (4 Starts, Ø 2,8 min)', logs('[WARNING] Brenner: heute im Schnitt nur 3 min je Start (4 Starts, Warnung unter 5 min)') === 1, implode(' | ', array_slice(Stub::$log, -3)));
+file_put_contents(sys_get_temp_dir() . '/emsesp_tile_boiler.html', Stub::$instances[$gw2]->GetVisualizationTile());
+file_put_contents(sys_get_temp_dir() . '/emsesp_tile.html', Stub::$instances[$gw]->GetVisualizationTile());
+
+// ------------------------------------------------------------------ 22. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;

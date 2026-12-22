@@ -118,7 +118,8 @@ class EMSESPGateway extends IPSModule
         $this->RegisterAttributeString('Info', '{}');          // version, host name and address (topic "info")
         $this->RegisterAttributeString('LoadSignature', '');
         $this->RegisterAttributeString('LoadResult', '');
-        $this->RegisterAttributeString('Stats', '{}');         // counter readings at the start of day, month and year (evaluation)
+        $this->RegisterAttributeString('Stats', '{}');         // counter readings at the start of day, month and year, history (evaluation)
+        $this->RegisterAttributeString('HeatSettings', '{}');  // settings of the area "Wärmepumpe/Kessel": own meter, price, warnings
         $this->RegisterAttributeString('DeviceInfo', '{}');    // device type => [{name, brand, product}] (fault code packs)
         $this->RegisterAttributeString('Faults', '[]');        // fault log, newest first
         $this->RegisterAttributeString('LastCodes', '{}');     // key "<device>.lastcode" => last text seen
@@ -297,6 +298,12 @@ class EMSESPGateway extends IPSModule
                 return json_encode($this->Adopt((string) ($data['Area'] ?? ''), (int) ($data['Target'] ?? 0)), self::JSON_FLAGS);
             case 'Push':
                 return json_encode($this->SendPush((string) ($data['Title'] ?? ''), (string) ($data['Text'] ?? '')), self::JSON_FLAGS);
+            case 'Settings':
+                $settings = is_array($data['Settings'] ?? null) ? $data['Settings'] : [];
+                if (json_encode($settings) !== $this->ReadAttributeString('HeatSettings')) {
+                    $this->WriteAttributeString('HeatSettings', json_encode($settings, self::JSON_FLAGS));
+                }
+                return json_encode(['ok' => true]);
         }
         return '';
     }
@@ -503,7 +510,7 @@ class EMSESPGateway extends IPSModule
         foreach ($byArea as $area => $areaValues) {
             $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $area, 'Event' => 'values', 'Values' => $areaValues], self::JSON_FLAGS));
         }
-        if ($device === 'boiler' && $this->IsHeatPump()) {
+        if ($device === 'boiler') {
             $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => 'Heat', 'Event' => 'stats', 'Stats' => $this->StatsData()], self::JSON_FLAGS));
         }
         $this->ConfirmPending($flat);
@@ -590,7 +597,7 @@ class EMSESPGateway extends IPSModule
             'Connected'   => $this->GetStatus() === 102 && (int) $this->GetBuffer('LastMessage') > 0,
             'Gateway'     => IPS_GetName($this->InstanceID),
             'TimeText'    => $this->ReadPropertyBoolean('TimeText'),
-            'Stats'       => $area === 'Heat' && $this->IsHeatPump() ? $this->StatsData() : null,
+            'Stats'       => $area === 'Heat' && $this->HasBoiler() ? $this->StatsData() : null,
             'PushTargets' => array_map('IPS_GetName', $this->PushTargets())
         ];
     }
@@ -745,25 +752,109 @@ class EMSESPGateway extends IPSModule
     }
 
     /**
-     * Evaluation of the heat pump for the area "Wärmepumpe": brings the counter readings at the start of day,
-     * month and year up to date (saved only when they change) and returns the results.
+     * Evaluation of the heat source for the area "Wärmepumpe/Kessel": brings the counter readings at the start of day,
+     * month and year, the costs and the history up to date and returns the results.
      * Readings are kept from the first message on, whatever the area shows – switching a group on later
-     * still gives "today", "month" and "year" since then.
+     * still gives "today", "month" and "year" since then. The state is worked on in memory and saved every
+     * 10 minutes and at the start of a new day (costs and the average outside temperature change with every message).
      */
     private function StatsData(): array
     {
-        $values = $this->Values();
-        $state = $this->ReadJson('Stats');
-        $updated = EMSESPStats::Update($state, $values, time());
+        $kind = $this->StatsKind();
+        $values = $this->StatsValues();
+        $state = $this->StatsState();
+        $updated = EMSESPStats::Update($kind, $state, $values, time(), $this->StatsPrice(), $this->StatsOutside());
         if ($updated !== $state) {
-            $this->WriteAttributeString('Stats', json_encode($updated));
+            $this->SaveStats($updated, ($updated['day']['id'] ?? '') !== ($state['day']['id'] ?? ''));
         }
         return [
-            'Results'   => (object) EMSESPStats::Compute($updated, $values),
-            'Available' => EMSESPStats::Available($values),
+            'Kind'      => $kind,
+            'Results'   => (object) EMSESPStats::Compute($kind, $updated, $values),
+            'Available' => EMSESPStats::Available($kind, $values, $this->StatsPrice() !== null),
             'Since'     => (int) ($updated['since'] ?? 0),
-            'Day'       => (string) ($updated['day']['id'] ?? '')
+            'Day'       => (string) ($updated['day']['id'] ?? ''),
+            'Ext'       => isset($values[EMSESPStats::EXT_KEY])
         ];
+    }
+
+    /** Heat pump or boiler (the boiler device of EMS-ESP stands for both). */
+    private function StatsKind(): string
+    {
+        return $this->IsHeatPump() ? EMSESPStats::KIND_HP : EMSESPStats::KIND_BOILER;
+    }
+
+    private function HasBoiler(): bool
+    {
+        foreach ($this->Known() as $key) {
+            if (strncmp($key, 'boiler.', 7) === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Settings of the area "Wärmepumpe/Kessel" (own meter, price, warnings) – the area sends them. */
+    private function HeatSettings(): array
+    {
+        return $this->ReadJson('HeatSettings');
+    }
+
+    /** Values of EMS-ESP plus the reading of the own electricity meter (kWh) of a heat pump. */
+    private function StatsValues(): array
+    {
+        $values = $this->Values();
+        $meter = (int) ($this->HeatSettings()['ExtMeter'] ?? 0);
+        if ($this->IsHeatPump() && $meter >= 10000 && IPS_VariableExists($meter)) {
+            $reading = GetValue($meter);
+            if (is_numeric($reading)) {
+                $values[EMSESPStats::EXT_KEY] = (float) $reading;
+            }
+        }
+        return $values;
+    }
+
+    /** Price in ct/kWh: the price variable if set (in ct or €), else the fixed price; null = no price. */
+    private function StatsPrice(): ?float
+    {
+        $settings = $this->HeatSettings();
+        $variable = (int) ($settings['PriceVar'] ?? 0);
+        if ($variable >= 10000 && IPS_VariableExists($variable) && is_numeric(GetValue($variable))) {
+            $price = (float) GetValue($variable) * ((int) ($settings['PriceUnit'] ?? 0) === 1 ? 100 : 1);
+            return $price > 0 ? $price : null;
+        }
+        $price = (float) ($settings['Price'] ?? 0);
+        return $price > 0 ? $price : null;
+    }
+
+    /** Current power of the own meter in W (for the tile), null if none is set. */
+    private function ExtPower(): ?float
+    {
+        $variable = (int) ($this->HeatSettings()['ExtPower'] ?? 0);
+        if ($variable < 10000 || !IPS_VariableExists($variable) || !is_numeric(GetValue($variable))) {
+            return null;
+        }
+        return (float) GetValue($variable);
+    }
+
+    private function StatsOutside(): ?float
+    {
+        $value = $this->Values()['boiler.outdoortemp'] ?? null;
+        return is_numeric($value) && (float) $value > -60 && (float) $value < 60 ? (float) $value : null;
+    }
+
+    private function StatsState(): array
+    {
+        $work = json_decode($this->GetBuffer('StatsWork'), true);
+        return is_array($work) ? $work : $this->ReadJson('Stats');
+    }
+
+    private function SaveStats(array $state, bool $now): void
+    {
+        $this->SetBuffer('StatsWork', json_encode($state));
+        if ($now || time() - (int) $this->GetBuffer('StatsSaved') >= 600) {
+            $this->WriteAttributeString('Stats', json_encode($state));
+            $this->SetBuffer('StatsSaved', (string) time());
+        }
     }
 
     /** Areas the system reports values for (for the configurator). */
@@ -1112,6 +1203,36 @@ class EMSESPGateway extends IPSModule
         return [$body === false ? 0 : $code, is_string($body) ? $body : ''];
     }
 
+    /** All messages of the module in one place: name · where it is set · condition · push. */
+    private function MessagesOverview(): array
+    {
+        $on = $this->Translate('push on');
+        $off = $this->Translate('push off');
+        $here = $this->Translate('gateway');
+        $lines = [
+            [$this->Translate('New fault'), $here, $this->Translate('new entry in "last fault" of a device'), $this->ReadPropertyBoolean('FaultPush')],
+            [$this->Translate('Maintenance due'), $here, $this->Translate('maintenance message of the boiler'), $this->ReadPropertyBoolean('MaintenancePush')],
+            [$this->Translate('EMS-ESP offline'), $here, $this->Translate('EMS-ESP leaves MQTT'), $this->ReadPropertyBoolean('OfflinePush')],
+            [$this->Translate('No messages'), $here, $this->Translate('10 minutes nothing from EMS-ESP'), $this->ReadPropertyBoolean('SilentPush')],
+            [$this->Translate('Command not taken over'), $here, $this->Translate('the system reports another value'), $this->ReadPropertyBoolean('CommandPush')]
+        ];
+        $settings = $this->HeatSettings();
+        $area = (int) ($settings['Instance'] ?? 0);
+        if ($area > 0 && IPS_InstanceExists($area)) {
+            $conditions = [];
+            if ((int) ($settings['CyclesMinutes'] ?? 0) > 0) {
+                $conditions[] = sprintf($this->Translate('below %d min per start'), (int) $settings['CyclesMinutes']);
+            }
+            if ((int) ($settings['StartsWarning'] ?? 0) > 0) {
+                $conditions[] = sprintf($this->Translate('from %d starts a day'), (int) $settings['StartsWarning']);
+            }
+            $lines[] = [$this->Translate('Cycling'), sprintf($this->Translate('area "%s"'), IPS_GetName($area)), $conditions === [] ? $this->Translate('off') : implode(', ', $conditions), !empty($settings['StartsPush'])];
+        }
+        return array_map(function (array $line) use ($on, $off): string {
+            return '• ' . $line[0] . '  ·  ' . $line[1] . '  ·  ' . $line[2] . '  ·  ' . ($line[3] ? $on : $off);
+        }, $lines);
+    }
+
     // ------------------------------------------------------------ form
 
     private function FillForm(array $items): array
@@ -1200,6 +1321,19 @@ class EMSESPGateway extends IPSModule
                 case 'PushRowMaintenance':
                     $reported = in_array('boiler.maintenancemessage', $this->Known(), true);
                     $item = $this->PushElements('Maintenance', $reported, $reported ? '' : $this->Translate('not reported by the system'));
+                    break;
+                case 'MessagesOverview':
+                    foreach ($this->MessagesOverview() as $line) {
+                        $result[] = ['type' => 'Label', 'caption' => $line];
+                    }
+                    continue 2;
+                case 'OpenHeatArea':
+                    $area = (int) ($this->HeatSettings()['Instance'] ?? 0);
+                    if ($area > 0 && IPS_InstanceExists($area)) {
+                        $item['objectID'] = $area;
+                        $item['visible'] = true;
+                        $item['caption'] = sprintf($this->Translate('Open "%s"'), IPS_GetName($area));
+                    }
                     break;
                 case 'FaultTargetInfo':
                     $targets = array_map('IPS_GetName', $this->PushTargets());

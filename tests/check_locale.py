@@ -56,6 +56,12 @@ def stats_texts():
     return set(unescape(m) for m in re.findall(r"=>\s*\[" + STR + r",\s*" + STR, block) for m in [m[1]])
 
 
+def boiler_texts():
+    """Names of the results that differ for a boiler (BOILER_NAMES)."""
+    block = re.search(r"const BOILER_NAMES\s*=\s*\[(.*?)\];", stats, re.S).group(1)
+    return set(unescape(m) for m in re.findall(r"=>\s*" + STR, block))
+
+
 def const_texts(php):
     """Texts in the constants PUSH_MESSAGES (all strings of an entry) and CENTRAL (the name), translated with Translate($var)."""
     texts = set()
@@ -89,7 +95,7 @@ for module in sorted(p.parent for p in root.glob("*/module.json")):
     if "use EMSESPValues" in php:
         texts |= php_texts(values) | catalog_texts()
     if "EMSESPStats::RESULTS" in php:
-        texts |= stats_texts()
+        texts |= stats_texts() | (boiler_texts() if "BOILER_NAMES" in php else set())
     for trait in ("EMSESPPush", "EMSESPCentral", "EMSESPTile", "EMSESPLogin"):
         if re.search(r"^\s*use " + trait + r";", php, re.M):
             texts |= php_texts((root / "libs" / (trait + ".php")).read_text(encoding="utf-8"))

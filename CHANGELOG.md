@@ -2,6 +2,24 @@
 
 ## Version 1.1
 
+### Build 15 (22.12.2026)
+
+#### Neu
+- Kessel (Gas/Öl): Auswertung mit Energieeinsatz Heizen, Warmwasser und zusammen (heute, Monat, Jahr), Brennerstarts und Laufzeit je Start, Heizkosten.
+- Eigener Stromzähler für die Wärmepumpe (optional, z. B. Shelly 3EM Pro): Arbeitszahl und Heizkosten mit dem gemessenen Strom; Leistungs-Variable für die Kachel („gemessen“); auf Wunsch die Werte „laut Wärmepumpe“ zum Vergleich.
+- Heizkosten: fester Preis (ct/kWh) oder Preis-Variable (ct oder €/kWh, z. B. dynamischer Tarif); jede kWh mit dem Preis ihres Zeitpunkts.
+- Abtauen: Abtauenergie und Anteil an der Wärme (heute, Monat, Jahr).
+- Arbeitszahl 7 Tage.
+- Verlauf je Tag, Monat und Jahr mit Außentemperatur (62 Tage, 24 Monate, 10 Jahre) für die Kachel.
+- Kachel: Reiter „Übersicht“ und „Energie“. „Energie“ mit Zeitraum, Heizen/Warmwasser, Ring (Arbeitszahl bzw. Energieeinsatz), Strom + Umwelt = Wärme, Abtauen, Heizkosten und Balken-Verlauf; „Heute“ auch für Kessel, mit Laufzeit je Start (orange bei Takten) und Heizkosten. Hinweis „(im EMS-ESP: COP)“ bei der Arbeitszahl.
+- Takt-Warnung als eigener Abschnitt im Bereich: neu „Warnung unter Minuten je Start“ (ab 4 Starts; Vorschlag wie das EMS-ESP: 10 min Wärmepumpe, 5 min Brenner), Platzhalter {Minuten}.
+- Gateway: neuer Abschnitt „Meldungen“ mit den Meldungen des Gateways und „Alle Meldungen im Überblick“ (Ort, Bedingung, Push an/aus) samt Knopf zum Bereich.
+
+#### Geändert
+- „Benachrichtigungen“ im Gateway enthält nur noch die Ziele.
+- Takt-Warnung nicht mehr unter „Auswertung“; Standardtext der Push-Nachricht für beide Anlagen („Heizung taktet“).
+- Gesperrte Schalter der Auswertung sagen, warum.
+
 ### Build 14 (22.12.2026)
 
 #### Neu

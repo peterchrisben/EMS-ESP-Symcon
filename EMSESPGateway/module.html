@@ -80,6 +80,33 @@ svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width:
 .small .bigp small { font-size: .5em; opacity: .62; }
 .small .line { display: block; font-size: .78em; margin-top: .35em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bigp, .line { display: none; }
+/* Tabs and segmented choices (plates: tappable) */
+.tabs { display: flex; width: 100%; margin: 0 0 .7em; flex: none; }
+.tabs span { flex: 1; text-align: center; font-size: .86em; padding: .45em 0; border: 1.5px solid var(--edge); background: var(--plate); cursor: pointer; user-select: none; }
+.tabs span:first-child { border-radius: .55em 0 0 .55em; }
+.tabs span:last-child { border-radius: 0 .55em .55em 0; }
+.tabs span + span { border-left: 0; }
+.tabs span.on { background: var(--pressed); color: var(--env); box-shadow: inset 0 2px 3px var(--shade); font-weight: 600; }
+.tabs.ts span { font-size: .78em; padding: .33em 0; }
+.tabs.ts { margin-bottom: .45em; }
+.small .tabs { display: none; }
+/* Energy page */
+.ring { display: flex; gap: 1em; align-items: center; flex: none; margin-top: .3em; }
+.ring svg.r { width: 7.6em; height: 7.6em; flex: none; }
+.ring .vals { flex: 1; font-size: .86em; }
+.ring .vals div { display: flex; justify-content: space-between; padding: .18em 0; gap: .5em; }
+.ring .vals .sum { border-top: 1px solid var(--line); margin-top: .25em; padding-top: .4em; font-weight: 600; }
+.cost { display: flex; justify-content: space-between; font-size: .84em; margin-top: .7em; padding: .55em .7em; border-radius: .6em; background: var(--soft); flex: none; }
+.hhead { display: flex; justify-content: space-between; align-items: center; flex: none; }
+.hhead .tabs { width: 11em; margin: 0; }
+.bars { display: flex; align-items: flex-end; gap: .45em; height: 6em; margin-top: .5em; flex: none; }
+.bars .b { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.bars .b i { display: block; }
+.bl { display: flex; gap: .45em; font-size: .7em; text-align: center; margin-top: .3em; flex: none; }
+.bl div { flex: 1; opacity: .62; }
+.bl b { display: block; font-weight: 500; font-size: 1.1em; opacity: 1; }
+.efoot { display: flex; justify-content: space-between; font-size: .84em; margin-top: .7em; flex: none; }
+.warn { color: var(--heat); }
 </style>
 </head>
 <body>
@@ -100,7 +127,8 @@ svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width:
 </svg>
 <div class="ems" id="ems"></div>
 <script>
-var EMS = { data: null };
+var EMS = { data: null, tab: 'main', period: 'day', part: 'all', hist: 'days' };
+try { EMS.tab = localStorage.getItem('emsesp-tab') || 'main'; } catch (e) { }
 
 function handleMessage(message) {
     var data = typeof message === 'string' ? JSON.parse(message) : message;
@@ -139,6 +167,12 @@ function setColours() {
     var root = document.getElementById('ems').style;
     root.setProperty('--line', 'rgba(' + rgb + ',.13)');
     root.setProperty('--soft', 'rgba(' + rgb + ',.07)');
+    root.setProperty('--plate', 'rgba(' + rgb + ',.06)');
+    // Pressed tab: a darker hollow on dark ground, a light one on light ground (dark text = light theme)
+    var light = (+m[0] * 299 + +m[1] * 587 + +m[2] * 114) / 1000 < 128;
+    root.setProperty('--pressed', light ? 'rgba(' + rgb + ',.10)' : 'rgba(0,0,0,.22)');
+    root.setProperty('--shade', light ? 'rgba(0,0,0,.12)' : 'rgba(0,0,0,.35)');
+    root.setProperty('--edge', 'rgba(' + rgb + ',.16)');
 }
 
 var COLOURS = { heat: 'var(--heat)', dhw: 'var(--dhw)', defrost: 'var(--cold)', cool: 'var(--cold)', alarm: 'var(--err)', offline: 'var(--err)' };
@@ -188,12 +222,129 @@ function powerChart(hist) {
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + out + '</svg>';
 }
 
+/** Segmented choice: plates with data-k (what) and data-v (value). */
+function seg(what, options, current) {
+    return options.map(function (o) {
+        return '<span data-k="' + what + '" data-v="' + o[0] + '"' + (o[0] === current ? ' class="on"' : '') + '>' + esc(o[1]) + '</span>';
+    }).join('');
+}
+
+function startsText(t) {
+    var parts = [];
+    if (t.starts !== null && t.starts !== undefined) { parts.push(fill(EMS.data.l.starts, t.starts)); }
+    if (t.runtime !== null && t.runtime !== undefined && t.runtime > 0) { parts.push(fill(EMS.data.l.perStart, num(t.runtime, 0) + ' min')); }
+    return parts.join(' · ');
+}
+
+/** Figures of one record for a part: [heat, electricity] (heat pump) or [heating, hot water] (boiler). */
+function partOf(e, r) {
+    if (!r) { return [null, null]; }
+    if (e.kind === 'hp') {
+        if (EMS.part === 'heat') { return [r.heatH, r.powerH]; }
+        if (EMS.part === 'dhw') { return [r.heatW, r.powerW]; }
+        return [r.heat, r.power];
+    }
+    if (EMS.part === 'heat') { return [r.fuelH, 0]; }
+    if (EMS.part === 'dhw') { return [0, r.fuelW]; }
+    return [r.fuelH, r.fuelW];
+}
+
+function cop(heat, power) {
+    return heat !== null && heat !== undefined && power !== null && power !== undefined && power >= 0.2 ? heat / power : null;
+}
+
+function dateText(id, list) {
+    var l = EMS.data.l, days = EMS.data.energy.history.days;
+    if (list === 'days') {
+        return id === days[days.length - 1].d ? l.todayW : id.substr(8, 2) + '.';
+    }
+    return list === 'months' ? id.substr(5, 2) + '/' + id.substr(2, 2) : id;
+}
+
+/** Page "Energie": ring of the period, costs, history. */
+function energyPage(d) {
+    var e = d.energy, l = d.l, html = '', C = 302;
+    html += '<div class="tabs ts">' + seg('period', [['day', l.pDay], ['month', l.pMonth], ['year', l.pYear], ['total', l.pTotal]], EMS.period) + '</div>';
+    html += '<div class="tabs ts">' + seg('part', [['all', l.partAll], ['heat', l.partHeat], ['dhw', l.partDhw]], EMS.part) + '</div>';
+    var r = e.periods[EMS.period] || {}, p = partOf(e, r);
+    if ((p[0] === null || p[0] === undefined) && (p[1] === null || p[1] === undefined)) {
+        return html + '<div class="mut" style="margin-top:1em;font-size:.86em">' + esc(l.noData) + '</div>';
+    }
+    if (e.kind === 'hp') {
+        var heat = p[0] || 0, power = p[1] || 0, env = Math.max(0, heat - power), f = cop(heat, power), sh = heat > 0 ? Math.min(1, power / heat) : 0;
+        html += '<div class="ring"><svg class="r" viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--line)" stroke-width="12"/>'
+            + '<circle cx="60" cy="60" r="48" fill="none" stroke="var(--env)" stroke-width="12" stroke-dasharray="' + ((1 - sh) * C).toFixed(1) + ' ' + C + '" transform="rotate(-90 60 60)"/>'
+            + '<circle cx="60" cy="60" r="48" fill="none" stroke="currentColor" stroke-opacity=".8" stroke-width="12" stroke-dasharray="' + (sh * C).toFixed(1) + ' ' + C + '" stroke-dashoffset="' + (-(1 - sh) * C).toFixed(1) + '" transform="rotate(-90 60 60)"/>'
+            + '<text x="60" y="63" text-anchor="middle" font-size="25" font-weight="300" fill="currentColor">' + num(f, 2) + '</text>'
+            + '<text x="60" y="80" text-anchor="middle" font-size="9.5" fill="currentColor" fill-opacity=".62">' + esc(l.copName) + '</text></svg>'
+            + '<div class="vals"><div><span><span class="sq" style="background:currentColor"></span>' + esc(l.elec) + (e.ext && EMS.part === 'all' && EMS.period !== 'total' ? ' <span class="mut">' + esc(l.meter) + '</span>' : '') + '</span><span>' + num(power, 1) + ' kWh</span></div>'
+            + '<div><span><span class="sq" style="background:var(--env)"></span>' + esc(l.env) + '</span><span>' + num(env, 1) + ' kWh</span></div>'
+            + '<div class="sum"><span>' + fill(l.heat, '') + '</span><span>' + num(heat, 1) + ' kWh</span></div>';
+        if (EMS.part === 'all' && r.defrost !== undefined && heat > 0) {
+            html += '<div class="mut"><span>' + fill(l.defrost, num(r.defrost / heat * 100, 1) + ' %') + '</span><span>' + num(r.defrost, 1) + ' kWh</span></div>';
+        }
+        if (e.ext && EMS.part === 'all' && EMS.period !== 'total' && r.powerWp !== undefined) {
+            html += '<div class="mut" style="font-size:.88em">' + esc(l.wpSays).replace('%s', num(r.powerWp, 1) + ' kWh').replace('%s', num(cop(heat, r.powerWp), 2)) + '</div>';
+        }
+        html += '</div></div>';
+    } else {
+        var a = p[0] || 0, w = p[1] || 0, sum = a + w, sa = sum > 0 ? a / sum : 0;
+        html += '<div class="ring"><svg class="r" viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--line)" stroke-width="12"/>'
+            + '<circle cx="60" cy="60" r="48" fill="none" stroke="var(--heat)" stroke-width="12" stroke-dasharray="' + (sa * C).toFixed(1) + ' ' + C + '" transform="rotate(-90 60 60)"/>'
+            + '<circle cx="60" cy="60" r="48" fill="none" stroke="var(--dhw)" stroke-width="12" stroke-dasharray="' + ((1 - sa) * C).toFixed(1) + ' ' + C + '" stroke-dashoffset="' + (-sa * C).toFixed(1) + '" transform="rotate(-90 60 60)"/>'
+            + '<text x="60" y="63" text-anchor="middle" font-size="22" font-weight="300" fill="currentColor">' + num(sum, sum < 100 ? 1 : 0) + '</text>'
+            + '<text x="60" y="80" text-anchor="middle" font-size="9.5" fill="currentColor" fill-opacity=".62">kWh</text></svg>'
+            + '<div class="vals"><div><span><span class="sq" style="background:var(--heat)"></span>' + esc(l.partHeat) + '</span><span>' + num(a, 1) + ' kWh</span></div>'
+            + '<div><span><span class="sq" style="background:var(--dhw)"></span>' + esc(l.partDhw) + '</span><span>' + num(w, 1) + ' kWh</span></div>'
+            + '<div class="sum"><span>' + esc(l.input) + '</span><span>' + num(sum, 1) + ' kWh</span></div></div></div>';
+    }
+    if (e.price && EMS.period !== 'total' && r.cost !== undefined) {
+        html += '<div class="cost"><span>' + esc(l.costs) + '</span><span>' + num(r.cost, 2) + ' €</span></div>';
+    }
+    // History: bars per day, month or year
+    var list = e.history[EMS.hist] || [], max = 0;
+    list.forEach(function (x) {
+        var q = partOf(e, x), t = e.kind === 'hp' ? (q[0] || 0) : (q[0] || 0) + (q[1] || 0);
+        if (t > max) { max = t; }
+    });
+    html += '<div class="div"></div><div class="hhead"><span class="lab">' + esc(l.history) + '</span><div class="tabs ts">' + seg('hist', [['days', l.hDay], ['months', l.pMonth], ['years', l.pYear]], EMS.hist) + '</div></div>';
+    var bars = '', labels = '';
+    list.forEach(function (x) {
+        var q = partOf(e, x), lower, upper, top, under;
+        if (e.kind === 'hp') {
+            lower = Math.min(q[1] || 0, q[0] || 0); upper = Math.max(0, (q[0] || 0) - lower); top = 'var(--env)'; under = 'currentColor';
+        } else {
+            lower = q[0] || 0; upper = q[1] || 0; top = 'var(--dhw)'; under = 'var(--heat)';
+        }
+        bars += '<div class="b"><i style="height:' + (max > 0 ? upper / max * 100 : 0).toFixed(1) + '%;background:' + top + '"></i>'
+            + '<i style="height:' + (max > 0 ? lower / max * 100 : 0).toFixed(1) + '%;background:' + under + ';opacity:.8"></i></div>';
+        var figure = e.kind === 'hp' ? num(cop(q[0], q[1]), 2) : num((q[0] || 0) + (q[1] || 0), 0);
+        labels += '<div>' + esc(dateText(x.d, EMS.hist)) + '<b>' + figure + '</b>' + (x.out !== undefined ? num(x.out, 0) + '°' : '') + '</div>';
+    });
+    html += '<div class="bars">' + bars + '</div><div class="bl">' + labels + '</div>';
+    var days = (e.history.days || []).slice(-7), outs = days.filter(function (x) { return x.out !== undefined; });
+    var outAvg = outs.length ? outs.reduce(function (s, x) { return s + x.out; }, 0) / outs.length : null;
+    html += '<div class="efoot"><span>' + (e.kind === 'hp' && e.cop7 !== null && e.cop7 !== undefined ? fill(l.cop7, num(e.cop7, 2)) : '') + '</span>'
+        + '<span class="mut">' + (outAvg !== null ? fill(l.avgOut, num(outAvg, 0) + '°') : '') + '</span></div>';
+    if (e.sinceText) {
+        html += '<div class="mut" style="font-size:.72em;margin-top:.3em">' + fill(l.since, e.sinceText) + '</div>';
+    }
+    return html;
+}
+
 function draw() {
     var d = EMS.data, l = d.l, root = document.getElementById('ems');
     setColours();
     var small = window.innerHeight < 230 || window.innerWidth < 260;
     root.className = 'ems' + (small ? ' small' : '');
     var kind = d.kind, html = '';
+    if (d.energy && !small) {
+        html += '<div class="tabs">' + seg('tab', [['main', l.tabMain], ['energy', l.tabEnergy]], EMS.tab) + '</div>';
+        if (EMS.tab === 'energy') {
+            root.innerHTML = html + energyPage(d);
+            return;
+        }
+    }
 
     // Head: what the heat source does, power
     var speed = d.speed !== null && d.speed !== undefined ? Math.max(0, Math.min(100, d.speed)) : null;
@@ -248,16 +399,27 @@ function draw() {
         html += '<div class="hcs"></div>';
     }
 
-    // Today (heat pumps)
-    if (d.today) {
+    // Today (from the evaluation of the gateway)
+    if (d.today && d.today.kind === 'hp') {
         var t = d.today, env = Math.max(0, t.heat - t.power), total = t.power + env;
         var share = total > 0 ? t.power / total * 100 : 0;
         html += '<div class="tdy"><div class="div"></div><div class="lab">' + esc(l.today) + '</div><div class="today">'
-            + '<div class="cop"><div class="v">' + num(t.cop, 2) + '</div><div class="s mut">' + esc(l.cop) + (t.starts !== null ? ' · ' + fill(l.starts, t.starts) : '') + '</div></div>'
+            + '<div class="cop"><div class="v">' + num(t.cop, 2) + '</div><div class="s mut">' + esc(l.cop) + ' ' + esc(l.copEms) + '</div>'
+            + '<div class="s' + (t.cycling ? ' warn' : ' mut') + '">' + startsText(t) + '</div></div>'
             + '<div class="split"><div class="bar"><i style="width:' + share.toFixed(1) + '%;background:currentColor;opacity:.85"></i><i style="width:' + (100 - share).toFixed(1) + '%;background:var(--env)"></i></div>'
             + '<div class="leg"><span class="mut"><span class="sq" style="background:currentColor"></span>' + esc(l.elec) + ' ' + num(t.power, 1) + '</span>'
             + '<span class="mut"><span class="sq" style="background:var(--env)"></span>' + esc(l.env) + ' ' + num(env, 1) + '</span></div>'
-            + '<div class="leg mut"><span>' + fill(l.heat, num(t.heat, 1) + ' kWh') + '</span></div></div></div></div>';
+            + '<div class="leg mut"><span>' + fill(l.heat, num(t.heat, 1) + ' kWh') + '</span>' + (t.cost !== null && t.cost !== undefined ? '<span>' + num(t.cost, 2) + ' €</span>' : '') + '</div></div></div></div>';
+    } else if (d.today && d.today.kind === 'boiler') {
+        var b = d.today, sum = (b.fuelHeat || 0) + (b.fuelDhw || 0), part = sum > 0 ? (b.fuelHeat || 0) / sum * 100 : 0;
+        html += '<div class="tdy"><div class="div"></div><div class="lab">' + esc(l.today) + '</div><div class="today">'
+            + '<div class="cop"><div class="v">' + num(b.fuel, 1) + '<small style="font-size:.4em;opacity:.62"> kWh</small></div><div class="s mut">' + esc(l.input) + '</div>'
+            + '<div class="s' + (b.cycling ? ' warn' : ' mut') + '">' + startsText(b) + '</div></div>'
+            + (b.fuelHeat !== null && b.fuelHeat !== undefined ? '<div class="split"><div class="bar"><i style="width:' + part.toFixed(1) + '%;background:var(--heat)"></i><i style="width:' + (100 - part).toFixed(1) + '%;background:var(--dhw)"></i></div>'
+            + '<div class="leg"><span class="mut"><span class="sq" style="background:var(--heat)"></span>' + esc(l.partHeat) + ' ' + num(b.fuelHeat, 1) + '</span>'
+            + '<span class="mut"><span class="sq" style="background:var(--dhw)"></span>' + esc(l.partDhw) + ' ' + num(b.fuelDhw, 1) + '</span></div>'
+            + (b.cost !== null && b.cost !== undefined ? '<div class="leg mut"><span>' + esc(l.costs) + '</span><span>' + num(b.cost, 2) + ' €</span></div>' : '') + '</div>' : '')
+            + '</div></div>';
     }
     html += '<div class="gap"></div>';
 
@@ -273,6 +435,18 @@ function draw() {
     }
     root.innerHTML = html;
 }
+
+document.getElementById('ems').addEventListener('click', function (event) {
+    var plate = event.target.closest('[data-k]');
+    if (!plate || !EMS.data) {
+        return;
+    }
+    EMS[plate.getAttribute('data-k')] = plate.getAttribute('data-v');
+    if (plate.getAttribute('data-k') === 'tab') {
+        try { localStorage.setItem('emsesp-tab', EMS.tab); } catch (e) { }
+    }
+    draw();
+});
 
 window.addEventListener('resize', function () {
     if (EMS.data) {
