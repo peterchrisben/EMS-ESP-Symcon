@@ -13,6 +13,9 @@ final class EMSESPCatalog
     /** Areas in a fixed order. Each area is an instance "EMS-ESP Bereich" (until version 1.0: a list in the gateway). */
     public const AREAS = ['Heat', 'Dhw', 'Hc1', 'Hc2', 'Hc3', 'Hc4', 'Hc5', 'Hc6', 'Hc7', 'Hc8', 'Solar', 'Controller', 'Sensors', 'Other'];
 
+    /** Area of the calculated values – an own instance, reported values never belong to it. */
+    public const EVAL = 'Eval';
+
     /** Basic selection: created from the start so that one sees at once that data arrives. */
     public const BASIC = [
         'boiler.outdoortemp'  => ['Outside temperature', '°C'],

@@ -67,7 +67,7 @@ class EMSESPConfigurator extends IPSModule
                 'instanceID' => $existing[$area] ?? 0,
                 'create'     => [
                     'moduleID'      => EMSESPGUID::AREA,
-                    'configuration' => ['Area' => $area],
+                    'configuration' => ['Area' => $area] + (is_array($entry['Configuration'] ?? null) ? $entry['Configuration'] : []),
                     'name'          => $caption
                 ]
             ];

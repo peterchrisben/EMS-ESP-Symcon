@@ -23,19 +23,36 @@
             ]
         },
         {
+            "type": "RowLayout",
+            "name": "EvalHint",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Performance factor or energy input, heating costs and the cycling warning have their own area \"Evaluation\"."
+                },
+                {
+                    "type": "OpenObjectButton",
+                    "name": "EvalOpen",
+                    "caption": "Open configurator",
+                    "objectID": 0,
+                    "visible": false
+                }
+            ]
+        },
+        {
             "type": "ExpansionPanel",
-            "name": "StatsPanel",
-            "caption": "Evaluation",
+            "name": "ArchivePanel",
+            "caption": "Archive",
             "expanded": true,
             "items": [
                 {
                     "type": "Label",
                     "name": "StatsIntro",
-                    "caption": "All figures come from the archive of Symcon – the module stores nothing itself. Without archived counters there are no values and no charts. Only \"total\" comes directly from EMS-ESP."
+                    "caption": "All values come from the archive of Symcon – the module stores nothing itself. Only \"total\" comes directly from EMS-ESP."
                 },
                 {
                     "type": "Label",
-                    "caption": "Needed counters in the archive",
+                    "caption": "Counters for the evaluation",
                     "bold": true
                 },
                 {
@@ -44,40 +61,39 @@
                     "caption": ""
                 },
                 {
-                    "type": "CheckBox",
-                    "name": "EvalCop",
-                    "caption": "Performance factor (heat ÷ electricity) – today, month, year, 7 days, total"
+                    "type": "Label",
+                    "caption": "Values for the curves in the tile",
+                    "bold": true
                 },
                 {
-                    "type": "CheckBox",
-                    "name": "EvalSplit",
-                    "caption": "Performance factor heating and hot water apart"
+                    "type": "Label",
+                    "name": "CurvesArchive",
+                    "caption": ""
                 },
                 {
-                    "type": "CheckBox",
-                    "name": "EvalEnergy",
-                    "caption": "Heat and electricity – today, month, year"
-                },
-                {
-                    "type": "CheckBox",
-                    "name": "EvalDefrost",
-                    "caption": "Defrosting – energy and share – today, month, year"
-                },
-                {
-                    "type": "CheckBox",
-                    "name": "EvalFuel",
-                    "caption": "Energy input heating and hot water – today, month, year"
-                },
-                {
-                    "type": "CheckBox",
-                    "name": "EvalCost",
-                    "caption": "Heating costs – today, month, year"
-                },
-                {
-                    "type": "CheckBox",
-                    "name": "EvalCycles",
-                    "caption": "Cycles – starts and running time per start"
-                },
+                    "type": "RowLayout",
+                    "name": "ArchiveButtonRow",
+                    "items": [
+                        {
+                            "type": "Button",
+                            "caption": "Archive missing ones now",
+                            "confirm": "Create the missing variables and switch on archiving in Symcon for everything marked with ✗?",
+                            "onClick": "IPS_RequestAction($id, 'ArchiveNow', '');"
+                        },
+                        {
+                            "type": "Label",
+                            "caption": "Creates missing variables and switches on archiving correctly. Asks first.",
+                            "italic": true
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "PricePanel",
+            "caption": "Own electricity meter and price",
+            "items": [
                 {
                     "type": "Label",
                     "name": "ExtTitle",
@@ -124,11 +140,6 @@
                     ]
                 },
                 {
-                    "type": "CheckBox",
-                    "name": "EvalCompare",
-                    "caption": "Also offer the values \"according to heat pump\" (to compare)"
-                },
-                {
                     "type": "Label",
                     "name": "PriceTitle",
                     "caption": "Electricity price",
@@ -173,16 +184,6 @@
                     "type": "Label",
                     "caption": "A price variable wins (e.g. dynamic tariff) and must be archived – each hour is calculated with its price. A fixed price applies to the whole period.",
                     "italic": true
-                },
-                {
-                    "type": "Label",
-                    "caption": "How it is calculated",
-                    "bold": true
-                },
-                {
-                    "type": "Label",
-                    "caption": "Performance factor = heat given off ÷ electricity taken in during the period, from the counters of the heat pump for heat and measured electricity (electric heater included). \"today\" from midnight, \"month\" from the 1st, \"year\" from 1 January, \"total\" since commissioning of the heat pump. Running time per start = compressor running time today ÷ starts today. With an own meter the electricity comes from it; heating and hot water apart and \"total\" stay according to the heat pump. Costs = electricity × price.",
-                    "name": "StatsHow"
                 }
             ]
         },
@@ -228,7 +229,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "At most one warning a day in the messages window, and the all-clear on the next day. Needs starts and running time in the archive (see \"Evaluation\").",
+                    "caption": "At most one warning a day in the messages window, and the all-clear on the next day. Needs starts and running time in the archive.",
                     "italic": true
                 },
                 {
@@ -241,6 +242,30 @@
                     "name": "PushTargetInfo",
                     "caption": "",
                     "italic": true
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "ResultsPanel",
+            "caption": "Values",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Tick what should be created. \"–\" means: nothing yet in this period, or not archived."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "HowPanel",
+            "caption": "How it is calculated",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Performance factor = heat given off ÷ electricity taken in during the period, from the counters of the heat pump for heat and measured electricity (electric heater included). \"today\" from midnight, \"month\" from the 1st, \"year\" from 1 January, \"total\" since commissioning of the heat pump. Running time per start = compressor running time today ÷ starts today. With an own meter the electricity comes from it; heating and hot water apart and \"total\" stay according to the heat pump. Costs = electricity × price.",
+                    "name": "StatsHow"
                 }
             ]
         },
@@ -343,6 +368,62 @@
                             "caption": "Changes go out via the gateway: at most 10 commands per minute for all areas together. A change counts as done when EMS-ESP reports the new value – otherwise a warning appears in the messages."
                         }
                     ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Link with switches in the house",
+                    "name": "LinkTitle",
+                    "bold": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "Switch and system follow each other – without a script.",
+                    "name": "LinkInfo"
+                },
+                {
+                    "type": "List",
+                    "name": "Links",
+                    "caption": "",
+                    "rowCount": 4,
+                    "add": true,
+                    "delete": true,
+                    "columns": [
+                        {
+                            "caption": "Switch (variable in Symcon)",
+                            "name": "Switch",
+                            "width": "auto",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectVariable",
+                                "validVariableTypes": [
+                                    0
+                                ]
+                            }
+                        },
+                        {
+                            "caption": "switches",
+                            "name": "Key",
+                            "width": "300px",
+                            "add": "",
+                            "edit": {
+                                "type": "Select",
+                                "options": []
+                            }
+                        },
+                        {
+                            "caption": "Direction",
+                            "name": "State",
+                            "width": "330px",
+                            "add": ""
+                        }
+                    ],
+                    "values": []
+                },
+                {
+                    "type": "Label",
+                    "caption": "Works only with control allowed. If the system goes on or off by itself, the switch follows – the variable must be switchable for that. After a restart the state of the system applies.",
+                    "name": "LinkHint",
+                    "italic": true
                 }
             ]
         }

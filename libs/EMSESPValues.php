@@ -194,6 +194,8 @@ trait EMSESPValues
                 return $this->IsHeatPump() ? $this->Translate('Heat pump') : $this->Translate('Boiler');
             case 'Dhw':
                 return $this->Translate('Hot water');
+            case EMSESPCatalog::EVAL:
+                return $this->Translate('Evaluation');
             case 'Solar':
                 return $this->Translate('Solar');
             case 'Controller':

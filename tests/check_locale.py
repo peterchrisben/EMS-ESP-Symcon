@@ -56,6 +56,12 @@ def stats_texts():
     return set(unescape(m) for m in re.findall(r"=>\s*\[" + STR + r",\s*" + STR, block) for m in [m[1]])
 
 
+def group_texts():
+    """Column "Group" of the list of results (GROUP_NAMES)."""
+    block = re.search(r"const GROUP_NAMES\s*=\s*\[(.*?)\];", stats, re.S).group(1)
+    return set(unescape(m) for m in re.findall(r"=>\s*" + STR, block))
+
+
 def boiler_texts():
     """Names of the results that differ for a boiler (BOILER_NAMES)."""
     block = re.search(r"const BOILER_NAMES\s*=\s*\[(.*?)\];", stats, re.S).group(1)
@@ -94,9 +100,9 @@ for module in sorted(p.parent for p in root.glob("*/module.json")):
     texts = php_texts(php)
     if "use EMSESPValues" in php:
         texts |= php_texts(values) | catalog_texts()
-    if "EMSESPStats::RESULTS" in php:
-        texts |= stats_texts() | (boiler_texts() if "BOILER_NAMES" in php else set())
-    for trait in ("EMSESPPush", "EMSESPCentral", "EMSESPTile", "EMSESPLogin"):
+    if "BOILER_NAMES" in php:  # the area shows results and groups by name
+        texts |= stats_texts() | boiler_texts() | group_texts()
+    for trait in ("EMSESPPush", "EMSESPCentral", "EMSESPTile", "EMSESPLogin", "EMSESPLinks"):
         if re.search(r"^\s*use " + trait + r";", php, re.M):
             texts |= php_texts((root / "libs" / (trait + ".php")).read_text(encoding="utf-8"))
     texts |= const_texts(php)

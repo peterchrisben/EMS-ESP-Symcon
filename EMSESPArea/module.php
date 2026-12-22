@@ -9,7 +9,8 @@ declare(strict_types=1);
  * Area ("EMS-ESP Bereich"): one part of the heating system – heat pump or boiler, hot water, a heating circuit,
  * solar, controller or the sensors of the gateway. Hangs at the EMS-ESP gateway, creates the values ticked
  * in its list directly below itself (switchable ones too – the action of a variable goes to the instance
- * directly above it) and sends changes to the gateway.
+ * directly above it) and sends changes to the gateway. The area "Auswertung" holds the calculated values instead
+ * (performance factor, costs, cycling) with their settings.
  */
 
 require_once __DIR__ . '/../libs/EMSESPVersion.php';
@@ -18,6 +19,7 @@ require_once __DIR__ . '/../libs/EMSESPGUID.php';
 require_once __DIR__ . '/../libs/EMSESPValues.php';
 require_once __DIR__ . '/../libs/EMSESPStats.php';
 require_once __DIR__ . '/../libs/EMSESPPush.php';
+require_once __DIR__ . '/../libs/EMSESPLinks.php';
 
 class EMSESPArea extends IPSModule
 {
@@ -25,14 +27,13 @@ class EMSESPArea extends IPSModule
         DisplayName as private ReportedName;
     }
     use EMSESPPush;
+    use EMSESPLinks;
 
     private const STATUS_NO_GATEWAY = 201;
     private const LIST_ROWS = 15;
     private const TEXT_SUFFIX = '#text';   // list key of the text row of an operating time
-    private const STATS_IDENT = 'calc_';   // ident prefix of the evaluation variables
     private const STATS_SIGNATURE = 'stats17'; // raise it when StatsDisplay changes
     private const CYCLES_MIN_STARTS = 4;   // the warning "minutes per start" needs this many starts a day
-    private const STATS_POSITION = 9000;   // evaluation variables after the reported values
     /** Push messages of the area (targets are set in the gateway): name => [switch, title, text, placeholders, dialog]. */
     private const PUSH_MESSAGES = [
         'Starts' => ['Also send the warning as push message', 'Heating is cycling',
@@ -55,10 +56,8 @@ class EMSESPArea extends IPSModule
         $this->RegisterPropertyString('Area', '');
         $this->RegisterPropertyBoolean('AllowControl', false);
         $this->RegisterPropertyString('Values', '[]');
-        // Evaluation (only area "Wärmepumpe" of a heat pump): which groups are offered in the list
-        foreach (EMSESPStats::GROUPS_ON as $group => $on) {
-            $this->RegisterPropertyBoolean('Eval' . $group, $on);
-        }
+        $this->RegisterPropertyString('Links', '[]');        // switches in the house linked to on/off values
+        // Evaluation (area "Auswertung"; up to build 17 in the area "Wärmepumpe/Kessel")
         $this->RegisterPropertyInteger('StartsWarning', 0);  // warning from this many starts per day, 0 = off
         $this->RegisterPropertyInteger('CyclesMinutes', 0);  // warning below this many minutes per start (from 4 starts a day), 0 = off
         $this->RegisterPropertyInteger('ExtMeter', 0);       // own electricity meter of the heat pump (kWh, reading)
@@ -71,6 +70,7 @@ class EMSESPArea extends IPSModule
         $this->RegisterAttributeString('Signatures', '{}');   // ident => md5 of type and display, to update only on change
         $this->RegisterAttributeString('Defaults', '{}');     // selection taken over from the gateway (version 1.0)
         $this->RegisterAttributeBoolean('Adopted', false);
+        $this->RegisterAttributeBoolean('StatsMoved', false); // area "Wärmepumpe/Kessel": the evaluation has its own instance now
         $this->RegisterAttributeString('StartsWarned', '{}'); // day and starts of the last warning (for the all-clear)
     }
 
@@ -86,6 +86,7 @@ class EMSESPArea extends IPSModule
         $this->RegisterMessage($this->InstanceID, FM_DISCONNECT);
         $this->WatchGateway();
         $this->SyncReferences();
+        $this->WatchLinks();
 
         $area = $this->AreaName();
         $this->SetReceiveDataFilter($area === '' ? '.*"Area":"-none-".*' : '.*"Area":"(' . $area . '|\*)".*');
@@ -102,6 +103,11 @@ class EMSESPArea extends IPSModule
             case FM_CONNECT:
             case FM_DISCONNECT:
                 $this->ApplyChanges();
+                break;
+            case VM_UPDATE:
+                if (IPS_GetKernelRunlevel() === KR_READY) {
+                    $this->LinkSwitched((int) $SenderID, (bool) ($Data[0] ?? false));
+                }
                 break;
             case IM_CHANGESTATUS:
                 if ($SenderID === (int) $this->GetBuffer('Gateway') && (int) ($Data[0] ?? 0) === 102) {
@@ -136,6 +142,10 @@ class EMSESPArea extends IPSModule
                     $this->StoreValue((string) $key, $value);
                     $this->StoreTimeText((string) $key, $value);
                 }
+                $this->FollowLinks(array_map('strval', array_keys($data['Values'])));
+                break;
+            case 'create':
+                $this->CreateValues(is_array($data['Keys'] ?? null) ? $data['Keys'] : []);
                 break;
             case 'stats':
                 if (!is_array($data['Stats'] ?? null) || $this->GetStatus() !== 102) {
@@ -161,6 +171,9 @@ class EMSESPArea extends IPSModule
             case 'Details':
                 $this->ShowDetails((string) $Value);
                 return;
+            case 'ArchiveNow':
+                $this->ArchiveNow();
+                return;
         }
         if ($this->HandlePushAction((string) $Ident, (string) $Value)) {
             return;
@@ -175,10 +188,10 @@ class EMSESPArea extends IPSModule
     public function GetConfigurationForm()
     {
         if ($this->AreaName() !== '') {
-            $this->Refresh();
+            $this->Refresh(true);
         }
         $form = json_decode((string) file_get_contents(__DIR__ . '/form.json'), true);
-        $form['elements'] = $this->FillForm($form['elements']);
+        $form['elements'] = $this->FillForm($this->IsEval() ? $this->EvalLayout($form['elements']) : $form['elements']);
         return json_encode(EMSESPVersion::Append($form), self::JSON_FLAGS);
     }
 
@@ -191,20 +204,30 @@ class EMSESPArea extends IPSModule
             $this->SetStatusIfChanged(104);
             return;
         }
+        if ($this->IsEval()) {
+            $this->SendSettings(); // first, the figures depend on them
+        }
         if (!$this->Refresh()) {
             $this->SetStatusIfChanged(self::STATUS_NO_GATEWAY);
             return;
         }
         $this->AdoptOnce();
         $this->MaintainValues();
-        $this->SendSettings();
+        if ($this->AreaName() === 'Heat') {
+            if ((int) ($this->Data()['EvalInstance'] ?? 0) > 0) {
+                $this->WriteAttributeBoolean('StatsMoved', true);
+            } elseif (!$this->ReadAttributeBoolean('StatsMoved')) {
+                $this->SendSettings(); // up to build 17 the evaluation was set here – goes on until "Auswertung" exists
+            }
+        }
+        $this->FollowLinks(array_map('strval', array_keys($this->Values())));
         $this->SetStatusIfChanged(102);
     }
 
     /** The gateway calculates the evaluation: it needs the own meter, the price and the warnings of this area. */
     private function SendSettings(): void
     {
-        if ($this->AreaName() !== 'Heat' || !$this->HasActiveParent()) {
+        if (!$this->HasActiveParent()) {
             return;
         }
         $settings = ['Instance' => $this->InstanceID, 'StartsPush' => $this->ReadPropertyBoolean('StartsPush')];
@@ -225,6 +248,7 @@ class EMSESPArea extends IPSModule
                 $wanted[] = $id;
             }
         }
+        $wanted = array_unique(array_merge($wanted, array_column($this->Links(), 'Switch')));
         foreach ($this->GetReferenceList() as $id) {
             if (!in_array($id, $wanted, true)) {
                 $this->UnregisterReference($id);
@@ -255,12 +279,12 @@ class EMSESPArea extends IPSModule
     }
 
     /** Fetches keys, names, lists and values of this area from the gateway. */
-    private function Refresh(): bool
+    private function Refresh(bool $fresh = false): bool
     {
         if (!$this->HasActiveParent()) {
             return false;
         }
-        $raw = @$this->SendDataToParent(json_encode(['DataID' => EMSESPGUID::TO_GATEWAY, 'Function' => 'Data', 'Area' => $this->AreaName()]));
+        $raw = @$this->SendDataToParent(json_encode(['DataID' => EMSESPGUID::TO_GATEWAY, 'Function' => 'Data', 'Area' => $this->AreaName(), 'Fresh' => $fresh]));
         $data = is_string($raw) ? json_decode($raw, true) : null;
         if (!is_array($data) || !isset($data['Keys'])) {
             return false;
@@ -329,6 +353,21 @@ class EMSESPArea extends IPSModule
         if ($signatures !== $before) {
             $this->WriteAttributeString('Signatures', json_encode($signatures));
         }
+    }
+
+    /** Creates variables the evaluation needs (its button archives them at once – archived ones stay without a tick). */
+    private function CreateValues(array $keys): void
+    {
+        if (!$this->Refresh()) {
+            return;
+        }
+        $signatures = $this->ReadJson('Signatures');
+        foreach ($this->AreaKeys($this->AreaName()) as $order => $key) {
+            if (in_array($key, $keys, true)) {
+                $this->EnsureVariable($key, ($order + 1) * 10, $signatures);
+            }
+        }
+        $this->WriteAttributeString('Signatures', json_encode($signatures));
     }
 
     private function EnsureVariable(string $key, int $position, array &$signatures): void
@@ -435,27 +474,25 @@ class EMSESPArea extends IPSModule
         return !empty($this->Data()['TimeText']);
     }
 
-    // ------------------------------------------------------------ evaluation (heat pump)
+    // ------------------------------------------------------------ evaluation
 
-    /** Data of the evaluation from the gateway – only in the area "Wärmepumpe" of a heat pump. */
+    private function IsEval(): bool
+    {
+        return $this->AreaName() === EMSESPCatalog::EVAL;
+    }
+
+    /** Data of the evaluation from the gateway – in the area "Auswertung", until it exists in "Wärmepumpe/Kessel". */
     private function Stats(): ?array
     {
         $stats = $this->Data()['Stats'] ?? null;
-        return $this->AreaName() === 'Heat' && is_array($stats) ? $stats : null;
+        $here = $this->IsEval() || ($this->AreaName() === 'Heat' && !$this->ReadAttributeBoolean('StatsMoved'));
+        return $here && is_array($stats) ? $stats : null;
     }
 
     /** Heat pump or boiler. */
     private function StatsKind(): string
     {
-        return (string) ($this->Stats()['Kind'] ?? EMSESPStats::KIND_HP);
-    }
-
-    /** Group of this kind of heat source, switched on in this area and deliverable by the system. */
-    private function GroupOn(string $group): bool
-    {
-        $stats = $this->Stats();
-        return $stats !== null && in_array($group, EMSESPStats::Groups($this->StatsKind()), true)
-            && !empty($stats['Available'][$group]) && $this->ReadPropertyBoolean('Eval' . $group);
+        return $this->IsHeatPump() ? EMSESPStats::KIND_HP : EMSESPStats::KIND_BOILER;
     }
 
     /** Name of a result ("Brennerstarts" at a boiler). */
@@ -465,16 +502,34 @@ class EMSESPArea extends IPSModule
         return $this->Translate($name);
     }
 
-    /** Results offered in the list (groups switched on), in their fixed order. */
+    /** Results offered in the list: what the system can deliver, and whatever already exists. */
     private function StatsKeys(): array
     {
         $keys = [];
         foreach (EMSESPStats::RESULTS as $result => [$group]) {
-            if ($this->GroupOn($group)) {
+            if (!in_array($group, EMSESPStats::Groups($this->StatsKind()), true)) {
+                continue;
+            }
+            if (!empty($this->Stats()['Available'][$group]) || @$this->GetIDForIdent(EMSESPStats::IDENT . $result) !== false) {
                 $keys[] = $result;
             }
         }
         return $keys;
+    }
+
+    /** Groups the ticked results (and the cycling warning) need figures of a period for. */
+    private function StatsGroups(): array
+    {
+        $groups = [];
+        foreach ($this->StatsKeys() as $result) {
+            if ($this->IsShown(EMSESPStats::LIST_PREFIX . $result) && !str_ends_with($result, '_total')) {
+                $groups[EMSESPStats::RESULTS[$result][0]] = true; // "total" comes directly from EMS-ESP
+            }
+        }
+        if ($this->ReadPropertyInteger('StartsWarning') > 0 || $this->ReadPropertyInteger('CyclesMinutes') > 0) {
+            $groups['Cycles'] = true;
+        }
+        return array_keys($groups);
     }
 
     private function StatsResult(string $result)
@@ -482,25 +537,37 @@ class EMSESPArea extends IPSModule
         return $this->Stats()['Results'][$result] ?? null;
     }
 
-    /** Creates or removes the evaluation variables; archived ones stay (like the reported values). */
+    /**
+     * Creates or removes the evaluation variables; archived ones stay. Removed is only what is not ticked – never
+     * because the counters are missing for a moment (after a restart the values of EMS-ESP come a little later).
+     */
     private function MaintainStats(array &$signatures): void
     {
+        if (!$this->IsEval()) {
+            $this->StoreStats(); // variables from before build 18: go on until the area "Auswertung" takes them over
+            return;
+        }
         $offered = $this->StatsKeys();
         $order = 0;
         foreach (EMSESPStats::RESULTS as $result => [, , $kind]) {
             $order++;
-            $ident = self::STATS_IDENT . $result;
+            $ident = EMSESPStats::IDENT . $result;
             $id = @$this->GetIDForIdent($ident);
-            if (!in_array($result, $offered, true) || !$this->IsShown(EMSESPStats::LIST_PREFIX . $result)) {
+            if (!$this->IsShown(EMSESPStats::LIST_PREFIX . $result)) {
                 if ($id !== false && !$this->IsArchived($ident)) {
                     $this->UnregisterVariable($ident);
                     unset($signatures[$ident]);
                 }
                 continue;
             }
+            if ($id === false && !in_array($result, $offered, true)) {
+                continue;
+            }
             if ($id === false || ($signatures[$ident] ?? '') !== self::STATS_SIGNATURE) {
                 $type = $kind === 'count' ? VARIABLETYPE_INTEGER : VARIABLETYPE_FLOAT;
-                $this->MaintainVariable($ident, $this->StatsName($result), $type, $this->StatsDisplay($kind), self::STATS_POSITION + $order, true);
+                $name = $id !== false ? IPS_GetName($id) : $this->StatsName($result);
+                $position = $id !== false ? (int) IPS_GetObject($id)['ObjectPosition'] : $order * 10;
+                $this->MaintainVariable($ident, $name, $type, $this->StatsDisplay($kind), $position, true);
                 $signatures[$ident] = self::STATS_SIGNATURE;
             }
             $this->StoreStat($result);
@@ -516,7 +583,7 @@ class EMSESPArea extends IPSModule
 
     private function StoreStat(string $result): void
     {
-        $ident = self::STATS_IDENT . $result;
+        $ident = EMSESPStats::IDENT . $result;
         $id = @$this->GetIDForIdent($ident);
         $value = $this->StatsResult($result);
         if ($id === false || $this->Stats() === null) {
@@ -748,7 +815,8 @@ class EMSESPArea extends IPSModule
     private function IsShown(string $key): bool
     {
         if (strncmp($key, EMSESPStats::LIST_PREFIX, strlen(EMSESPStats::LIST_PREFIX)) === 0) {
-            return $this->Selection()[$key] ?? false; // evaluation: offered, but nothing ticked from the start
+            return $this->Selection()[$key] ?? $this->ReadJson('Defaults')[$key]
+                ?? ($this->ReadJson('Defaults') === [] && in_array(substr($key, strlen(EMSESPStats::LIST_PREFIX)), EMSESPStats::DEFAULTS[$this->StatsKind()], true));
         }
         if (str_ends_with($key, self::TEXT_SUFFIX)) {
             // Text row: ticked for every operating time that is created, until changed in the list
@@ -760,13 +828,15 @@ class EMSESPArea extends IPSModule
     private function SelectionRows(?string $mode = null): array
     {
         $rows = [];
-        foreach ($this->StatsKeys() as $result) {
+        foreach ($this->IsEval() ? $this->StatsKeys() : [] as $result) {
             $key = EMSESPStats::LIST_PREFIX . $result;
-            $ident = self::STATS_IDENT . $result;
+            $ident = EMSESPStats::IDENT . $result;
             $id = @$this->GetIDForIdent($ident);
+            $basic = in_array($result, EMSESPStats::DEFAULTS[$this->StatsKind()], true);
             $rows[] = [
-                'Show'    => ['all' => true, 'none' => false, 'basic' => false][$mode] ?? $this->IsShown($key),
-                'Name'    => sprintf($this->Translate('%s · calculated'), $id !== false ? IPS_GetName($id) : $this->StatsName($result)),
+                'Show'    => ['all' => true, 'none' => false, 'basic' => $basic][$mode] ?? $this->IsShown($key),
+                'Group'   => $this->Translate(EMSESPStats::GROUP_NAMES[EMSESPStats::RESULTS[$result][0]]),
+                'Name'    => $id !== false ? IPS_GetName($id) : $this->StatsName($result),
                 'Value'   => $this->StatsText($result) !== '' ? $this->StatsText($result) : '–',
                 'Access'  => '',
                 'Archive' => $this->IsArchived($ident) ? $this->Translate('archived – stays') : '',
@@ -787,7 +857,7 @@ class EMSESPArea extends IPSModule
                     $show = $this->IsBasic($key);
                     break;
                 default:
-                    $show = $this->IsShown($key);
+                    $show = $this->IsShown($key) || $this->IsArchived($ident); // archived ones stay in any case
             }
             $rows[] = [
                 'Show'    => $show,
@@ -825,7 +895,6 @@ class EMSESPArea extends IPSModule
     private function ShowDetails(string $key): void
     {
         if (strncmp($key, EMSESPStats::LIST_PREFIX, strlen(EMSESPStats::LIST_PREFIX)) === 0) {
-            $this->UpdateFormField('Details', 'caption', $this->Translate('Calculated from the counters in the archive of Symcon – see "Evaluation" above.'));
             return;
         }
         if (!in_array($key, $this->Known(), true)) {
@@ -855,12 +924,20 @@ class EMSESPArea extends IPSModule
     private function FillForm(array $items): array
     {
         $result = [];
-        $keys = $this->AreaName() !== '' ? $this->AreaKeys($this->AreaName()) : [];
+        $keys = $this->IsEval() ? $this->StatsKeys() : ($this->AreaName() !== '' ? $this->AreaKeys($this->AreaName()) : []);
         foreach ($items as $item) {
             if (isset($item['items'])) {
                 $item['items'] = $this->FillForm($item['items']);
             }
+            if (in_array($item['name'] ?? '', ['ArchivePanel', 'PricePanel', 'CyclesPanel', 'ResultsPanel', 'HowPanel'], true) && (!$this->IsEval() || $this->Stats() === null)) {
+                continue;
+            }
             switch ($item['name'] ?? '') {
+                case 'EvalHint':
+                    if ($this->AreaName() !== 'Heat' || $this->Data() === []) {
+                        continue 2;
+                    }
+                    break;
                 case 'Overview':
                     $item['caption'] = $this->OverviewText();
                     break;
@@ -883,29 +960,46 @@ class EMSESPArea extends IPSModule
                         continue 2;
                     }
                     break;
-                case 'StatsPanel':
-                case 'CyclesPanel':
-                    if ($this->Stats() === null) {
+                case 'EvalOpen':
+                    $target = (int) ($this->Data()['EvalInstance'] ?? 0);
+                    $item['caption'] = $target > 0 ? $this->Translate('Open evaluation') : $this->Translate('Open configurator');
+                    $target = $target > 0 ? $target : (int) ($this->Data()['Configurator'] ?? 0);
+                    $item['objectID'] = $target;
+                    $item['visible'] = $target > 0;
+                    break;
+                case 'ArchivePanel':
+                    $missing = count(array_filter($this->ArchiveEntries(), static function (array $entry): bool { return $entry['State'] !== 'ok'; }));
+                    $item['caption'] = $this->ArchiveCaption($missing);
+                    $item['expanded'] = $missing > 0;
+                    break;
+                case 'ArchiveButtonRow':
+                    $item['visible'] = $this->ArchiveOpen() !== [];
+                    break;
+                case 'PricePanel':
+                    if ($this->StatsKind() !== EMSESPStats::KIND_HP) {
+                        $item['caption'] = $this->Translate('Energy price');
+                    }
+                    break;
+                case 'LinkTitle':
+                case 'LinkInfo':
+                case 'LinkHint':
+                    if ($this->LinkOptions() === []) {
                         continue 2;
                     }
                     break;
-                case 'EvalCop':
-                case 'EvalSplit':
-                case 'EvalEnergy':
-                case 'EvalDefrost':
-                case 'EvalFuel':
-                case 'EvalCost':
-                case 'EvalCompare':
-                case 'EvalCycles':
-                    $group = substr($item['name'], 4);
-                    if (!in_array($group, EMSESPStats::Groups($this->StatsKind()), true)) {
+                case 'Links':
+                    $options = $this->LinkOptions();
+                    if ($options === []) {
                         continue 2;
                     }
-                    if (empty($this->Stats()['Available'][$group])) {
-                        $item['enabled'] = false;
-                        $reasons = ['Cost' => $this->Translate('set a price below'), 'Compare' => $this->Translate('needs an own electricity meter')];
-                        $item['caption'] = $this->Translate($item['caption']) . ' – ' . ($reasons[$group] ?? $this->Translate('not reported by the system'));
+                    foreach ($item['columns'] as &$column) {
+                        if ($column['name'] === 'Key') {
+                            $column['add'] = $options[0]['value'];
+                            $column['edit']['options'] = $options;
+                        }
                     }
+                    unset($column);
+                    $item['values'] = $this->LinkStates();
                     break;
                 case 'ExtTitle':
                 case 'ExtInfo':
@@ -929,8 +1023,11 @@ class EMSESPArea extends IPSModule
                     }
                     break;
                 case 'StatsArchive':
-                    foreach ($this->ArchiveLines() as $line) {
-                        $result[] = ['type' => 'Label', 'caption' => $line];
+                case 'CurvesArchive':
+                    foreach ($this->ArchiveEntries() as $index => $entry) {
+                        if ($entry['Curve'] === ($item['name'] === 'CurvesArchive')) {
+                            $result[] = ['type' => 'Label', 'name' => 'ArchiveLine' . $index, 'caption' => $this->ArchiveLine($entry)];
+                        }
                     }
                     continue 2;
                 case 'PushTargetInfo':
@@ -951,7 +1048,7 @@ class EMSESPArea extends IPSModule
     private function AreaOptions(): array
     {
         $options = [['caption' => $this->Translate('– please select –'), 'value' => '']];
-        foreach (EMSESPCatalog::AREAS as $area) {
+        foreach (array_merge(EMSESPCatalog::AREAS, [EMSESPCatalog::EVAL]) as $area) {
             $options[] = ['caption' => $this->AreaCaption($area), 'value' => $area];
         }
         return $options;
@@ -967,6 +1064,9 @@ class EMSESPArea extends IPSModule
         if ($data === [] || !$this->HasActiveParent()) {
             return '● ' . $this->Translate('No connection to the EMS-ESP gateway – check the gateway at the top ("Change gateway").');
         }
+        if ($this->IsEval()) {
+            return $this->EvalOverview();
+        }
         $keys = $this->AreaKeys($area);
         $created = 0;
         foreach ($keys as $key) {
@@ -977,12 +1077,26 @@ class EMSESPArea extends IPSModule
         if (empty($data['Connected'])) {
             $parts[] = sprintf($this->Translate('gateway "%s" receives no data'), (string) ($data['Gateway'] ?? ''));
         }
+        return implode('  ·  ', $parts);
+    }
+
+    private function EvalOverview(): string
+    {
+        $parts = ['● ' . $this->AreaCaption(EMSESPCatalog::EVAL)];
+        if (empty($this->Data()['Connected'])) {
+            $parts[] = sprintf($this->Translate('gateway "%s" receives no data'), (string) ($this->Data()['Gateway'] ?? ''));
+        }
+        $entries = $this->ArchiveEntries();
+        $ok = count(array_filter($entries, static function (array $entry): bool { return $entry['State'] === 'ok'; }));
+        $parts[] = $ok === count($entries) ? $this->Translate('everything archived') : sprintf($this->Translate('%d of %d archived'), $ok, count($entries));
         $today = [];
-        if ($this->GroupOn('Cycles') && $this->StatsText('starts_day') !== '') {
+        if ($this->StatsText('starts_day') !== '') {
             $today[] = sprintf($this->Translate('%s starts'), $this->StatsText('starts_day'));
         }
-        if ($this->GroupOn('Cop') && $this->StatsText('cop_day') !== '') {
+        if ($this->StatsText('cop_day') !== '') {
             $today[] = sprintf($this->Translate('performance factor %s'), $this->StatsText('cop_day'));
+        } elseif ($this->StatsText('fuel_day') !== '') {
+            $today[] = $this->StatsText('fuel_day');
         }
         if ($today !== []) {
             $parts[] = $this->Translate('today') . ' ' . implode(', ', $today);
@@ -990,32 +1104,138 @@ class EMSESPArea extends IPSModule
         return implode('  ·  ', $parts);
     }
 
-    /** One line per counter the switched-on evaluations need: archived or what is still to do. */
-    private function ArchiveLines(): array
+    /** Order of the form in the area "Auswertung": the list of values moves into its own panel, reported values and control are left out. */
+    private function EvalLayout(array $elements): array
+    {
+        $take = [];
+        foreach ($elements as $index => $element) {
+            $name = $element['name'] ?? '';
+            if ($name === 'Values') {
+                $element['columns'] = array_values(array_filter($element['columns'], static function (array $column): bool { return $column['name'] !== 'Access'; }));
+                array_splice($element['columns'], 1, 0, [['caption' => 'Group', 'name' => 'Group', 'width' => '220px']]);
+                unset($element['onSelectionChanged']);
+            }
+            if ($name === 'Values' || $name === 'Buttons') {
+                $take[] = $element;
+            }
+            if (in_array($name, ['Values', 'Buttons', 'Details', 'ValuesInfo', 'ControlPanel', 'EvalHint'], true)) {
+                unset($elements[$index]);
+            }
+        }
+        foreach ($elements as &$element) {
+            if (($element['name'] ?? '') === 'ResultsPanel') {
+                $element['items'] = array_merge($element['items'], $take);
+            }
+        }
+        unset($element);
+        return array_values($elements);
+    }
+
+    // ------------------------------------------------------------ archive (area "Auswertung")
+
+    /**
+     * What has to be archived: counters of the ticked results, price variable, values of the curves in the tile.
+     * Each: Key, Id, Name, State, Curve, Counter (archive as counter or as standard).
+     */
+    private function ArchiveEntries(): array
     {
         $stats = $this->Stats();
         if ($stats === null) {
             return [];
         }
-        $groups = array_values(array_filter(EMSESPStats::Groups($this->StatsKind()), function (string $group): bool {
-            return $this->GroupOn($group);
-        }));
-        $texts = [
-            'ok'      => $this->Translate('archived as counter'),
-            'type'    => $this->Translate('archived as standard – please change to counter'),
-            'off'     => $this->Translate('not archived – please archive as counter'),
-            'missing' => $this->Translate('not created – tick it in its area, then archive as counter')
-        ];
-        $lines = [];
+        $entries = [];
+        $groups = $this->StatsGroups();
         foreach (EMSESPStats::CountersOf($this->StatsKind(), $groups) as $counter) {
             foreach ($stats['Counters'][$counter] ?? [] as $entry) {
-                $lines[$entry['Name']] = ($entry['State'] === 'ok' ? '✓ ' : '✗ ') . $entry['Name'] . ' – ' . ($texts[$entry['State']] ?? '');
+                $entries[$entry['Key']] = $entry + ['Curve' => false, 'Counter' => true];
             }
         }
-        if (in_array('Cost', $groups, true) && empty($stats['PriceOk'])) {
-            $lines['price'] = '✗ ' . $this->Translate('Price variable – not archived, without it no heating costs');
+        if (in_array('Cost', $groups, true)) {
+            $variable = (int) ($stats['PriceVar'] ?? 0);
+            if ($variable > 0) {
+                $entries['price'] = ['Key' => 'price', 'Id' => $variable, 'Name' => IPS_GetName($variable), 'State' => empty($stats['PriceOk']) ? 'off' : 'ok', 'Curve' => false, 'Counter' => false];
+            } elseif (empty($stats['HasPrice'])) {
+                $entries['price'] = ['Key' => 'price', 'Id' => 0, 'Name' => $this->Translate('Price'), 'State' => 'price', 'Curve' => false, 'Counter' => false];
+            }
         }
-        return array_values($lines);
+        foreach ($stats['Curves'] ?? [] as $entry) {
+            $entries['curve.' . $entry['Key']] = $entry + ['Curve' => true, 'Counter' => false];
+        }
+        return array_values($entries);
+    }
+
+    /** Entries the button can do something about. */
+    private function ArchiveOpen(): array
+    {
+        return array_filter($this->ArchiveEntries(), static function (array $entry): bool {
+            return in_array($entry['State'], ['missing', 'off', 'type'], true);
+        });
+    }
+
+    private function ArchiveLine(array $entry): string
+    {
+        $texts = [
+            'ok'      => $entry['Curve'] || !$entry['Counter'] ? $this->Translate('archived') : $this->Translate('archived as counter'),
+            'type'    => $this->Translate('archived as standard instead of counter'),
+            'off'     => $this->Translate('not archived'),
+            'missing' => empty($this->Data()['NamesLoaded']) ? $this->Translate('not created – needs the API key in the gateway') : $this->Translate('not created'),
+            'noarea'  => $this->Translate('its area is missing – create it in the configurator'),
+            'price'   => $this->Translate('enter a price below')
+        ];
+        return ($entry['State'] === 'ok' ? '✓ ' : '✗ ') . $entry['Name'] . ' – ' . ($texts[$entry['State']] ?? '');
+    }
+
+    private function ArchiveCaption(int $missing): string
+    {
+        return $missing === 0 ? $this->Translate('Archive – everything archived') : sprintf($this->Translate('Archive – %d missing'), $missing);
+    }
+
+    /**
+     * Button "Archive missing ones now" (the form asks before): creates missing variables in their areas and switches
+     * on logging – counters as counter, everything else as standard. Only on this click, never by itself.
+     */
+    private function ArchiveNow(): void
+    {
+        if (!$this->IsEval() || !$this->Refresh(true)) {
+            return;
+        }
+        $archives = IPS_GetInstanceListByModuleID(EMSESPGUID::ARCHIVE);
+        if ($archives === []) {
+            return;
+        }
+        $missing = array_column(array_filter($this->ArchiveOpen(), static function (array $entry): bool { return $entry['State'] === 'missing'; }), 'Key');
+        if ($missing !== []) {
+            $this->SendDataToParent(json_encode(['DataID' => EMSESPGUID::TO_GATEWAY, 'Function' => 'CreateValues', 'Keys' => array_values(array_unique($missing))]));
+            $this->Refresh(true);
+        }
+        $done = 0;
+        foreach ($this->ArchiveOpen() as $entry) {
+            if ($entry['Id'] <= 0 || !IPS_VariableExists($entry['Id'])) {
+                continue;
+            }
+            $wrongType = $entry['State'] === 'type';
+            if (!$wrongType) {
+                AC_SetLoggingStatus($archives[0], $entry['Id'], true);
+            }
+            if ($entry['Counter']) {
+                AC_SetAggregationType($archives[0], $entry['Id'], 1);
+                if ($wrongType) {
+                    @AC_ReAggregateVariable($archives[0], $entry['Id']); // values from before count, too
+                }
+            }
+            $done++;
+        }
+        $this->Refresh(true);
+        $entries = $this->ArchiveEntries();
+        $open = 0;
+        foreach ($entries as $index => $entry) {
+            $open += $entry['State'] !== 'ok' ? 1 : 0;
+            $this->UpdateFormField('ArchiveLine' . $index, 'caption', $this->ArchiveLine($entry));
+        }
+        $this->UpdateFormField('ArchivePanel', 'caption', $this->ArchiveCaption($open));
+        $this->UpdateFormField('ArchiveButtonRow', 'visible', $this->ArchiveOpen() !== []);
+        $this->UpdateFormField('Overview', 'caption', $this->EvalOverview());
+        $this->LogMessage(sprintf($this->Translate('Archiving switched on for %d variables.'), $done), KL_NOTIFY);
     }
 
     private function ValuesInfoText(): string
@@ -1121,7 +1341,7 @@ class EMSESPArea extends IPSModule
     private function AreaName(): string
     {
         $area = $this->ReadPropertyString('Area');
-        return in_array($area, EMSESPCatalog::AREAS, true) ? $area : '';
+        return in_array($area, EMSESPCatalog::AREAS, true) || $area === EMSESPCatalog::EVAL ? $area : '';
     }
 
     private function KeyForIdent(string $ident): ?string

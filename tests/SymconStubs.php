@@ -53,6 +53,7 @@ final class Stub
     public static array $archived = [];         // variable id => true
     public static array $raw = [];              // variable id => archived values [time => value]; aggregated like Symcon does
     public static array $counter = [];          // variable id => archived as counter
+    public static int $linked = 0;              // variable a test switch belongs to
     public static array $aggregated = [];       // variable id => rows of AC_GetAggregatedValues (newest first)
     public static array $pushes = [];           // sent push messages [kind, instance, title, text]
     public static array $moduleGuids = [];      // class => module GUID (from module.json)
@@ -231,6 +232,14 @@ function IPS_GetObjectIDByIdent(string $ident, int $parent)
     return false;
 }
 function AC_GetLoggingStatus(int $archive, int $id): bool { return Stub::$archived[$id] ?? false; }
+function AC_SetLoggingStatus(int $archive, int $id, bool $on): bool
+{
+    Stub::$archived[$id] = $on;
+    Stub::$raw[$id] ??= [time() => Stub::$objects[$id]['value']]; // Symcon logs the current value at once
+    return true;
+}
+function AC_SetAggregationType(int $archive, int $id, int $type): bool { Stub::$counter[$id] = $type === 1; return true; }
+function AC_ReAggregateVariable(int $archive, int $id): bool { return true; }
 function AC_GetAggregationType(int $archive, int $id): int { return empty(Stub::$counter[$id]) ? 0 : 1; }
 function AC_GetAggregationVariables(int $archive, bool $query): array
 {

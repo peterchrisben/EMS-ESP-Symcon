@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 17)
+**Aktuelle Version:** 1.1 (Build 18)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -25,7 +25,7 @@ Das Modul besteht aus drei Instanzen:
 |---|---|---|
 | **EMS-ESP Gateway** | MQTT-Server | Verbindung zum EMS-ESP, API-Schlüssel, Status-Zeile. Verteilt die Werte an die Bereiche und schickt deren Befehle ans EMS-ESP. |
 | **EMS-ESP Konfigurator** | Gateway | Zeigt die Bereiche, zu denen die Anlage Werte meldet, und legt sie an. |
-| **EMS-ESP Bereich** | Gateway | Ein Teil der Anlage (Wärmepumpe bzw. Kessel, Warmwasser, Heizkreis 1–8, Solar, Regler, Sensoren). Eigene Werteliste, die Variablen liegen direkt darunter – auch die schaltbaren. Die Instanz lässt sich im Objektbaum frei verschieben. |
+| **EMS-ESP Bereich** | Gateway | Ein Teil der Anlage (Wärmepumpe bzw. Kessel, Warmwasser, Heizkreis 1–8, Solar, Regler, Sensoren) oder die Auswertung mit den berechneten Werten. Eigene Werteliste, die Variablen liegen direkt darunter – auch die schaltbaren. Die Instanz lässt sich im Objektbaum frei verschieben. |
 
 - Alle Werte, die das EMS-ESP meldet: Wärmepumpe bzw. Kessel, Warmwasser, Heizkreise 1–8 (Regler und Mischer zusammen), Solar, Regler, Temperatur- und Analogsensoren des Gateways (die eingebauten Sensoren der BBQKees-Gateways mit deutschem Namen, Einheiten aus der API).
 - **Kein Abfragen:** Das EMS-ESP schickt seine Werte per MQTT von selbst an den MQTT-Server von Symcon.
@@ -89,28 +89,28 @@ Grundauswahl (ab Werk angehakt, sobald die Anlage den Wert meldet): Wärmepumpe 
 
 ### Auswertung
 
-Im Bereich „Wärmepumpe“ bzw. „Kessel“ gibt es den Abschnitt „Auswertung“. **Alle Werte kommen aus dem Symcon-Archiv, das Modul zählt und speichert selbst nichts.** Sind die Zähler nicht archiviert, gibt es keine Werte und keine Grafiken. Nur „gesamt“ kommt direkt vom EMS-ESP.
+Arbeitszahl, Energieeinsatz, Heizkosten und Takt haben eine eigene Instanz: den Bereich **„Auswertung“**. Man legt ihn wie jeden anderen Bereich im Konfigurator an. **Alle Werte kommen aus dem Symcon-Archiv, das Modul zählt und speichert selbst nichts.** Ohne archivierte Zähler gibt es keine Werte und keine Grafiken. Nur „gesamt“ kommt direkt vom EMS-ESP.
 
 **So richtet man es ein:**
 
-1. Die benötigten Zähler im Bereich anhaken und übernehmen. Unter „Benötigte Zähler im Archiv“ steht für jeden Zähler, ob er angelegt und richtig archiviert ist (✓) oder was noch fehlt (✗). Voraussetzung sind die Namen über den API-Schlüssel.
-2. In Symcon die Archivierung der Zähler einschalten und die Aggregation auf **Zähler** stellen. Das Modul schaltet die Archivierung nie selbst ein.
-3. Die Werte in der Liste anhaken. Nach dem Einschalten dauert es bis zu einer Minute, bis sie erscheinen; gerechnet wird ab Archivbeginn.
+1. Bereich „Auswertung“ im Konfigurator anlegen (vorher Wärmepumpe bzw. Kessel und Warmwasser). Voraussetzung sind die Namen über den API-Schlüssel.
+2. Unter „Archiv“ steht, was gebraucht wird: ✓ archiviert oder ✗ mit dem, was fehlt. **„Fehlende jetzt archivieren“** legt nach einer Rückfrage die fehlenden Variablen in ihren Bereichen an und schaltet die Archivierung ein – Zähler als „Zähler“, die Werte für die Kurven der Kachel als „Standard“. Auch ein gewählter Stromzähler und eine Preis-Variable werden so archiviert. Von selbst schaltet das Modul nichts ein.
+3. Unter „Werte“ anhaken, was angelegt werden soll. Gebraucht werden nur die Zähler, die zu den angehakten Werten gehören. Gerechnet wird ab Archivbeginn.
 
 Falsche Werte korrigiert man im Archiv von Symcon (löschen oder ergänzen, danach neu aggregieren) – die Auswertung rechnet dann mit den korrigierten Werten.
 
-Schalter legen fest, welche Gruppen in der Liste erscheinen – angelegt wird erst, was man dort anhakt (ab Werk nichts):
+**Update von Build 9–17:** Dort lag die Auswertung im Bereich Wärmepumpe bzw. Kessel. Angelegte Werte laufen dort weiter, bis es den Bereich „Auswertung“ gibt. Beim Anlegen über den Konfigurator ziehen sie um (gleiche ID, Name, Archiv und Verknüpfungen bleiben) und die Einstellungen kommen mit.
 
-| Schalter | Werte | Anlage | ab Werk |
+| Gruppe | Werte | Anlage | ab Werk angehakt |
 |---|---|---|---|
-| Arbeitszahl (Wärme ÷ Strom) | heute, Monat, Jahr, 7 Tage, gesamt | Wärmepumpe | an |
-| Arbeitszahl Heizen und Warmwasser getrennt | je heute, Monat, Jahr, gesamt | Wärmepumpe | aus |
-| Wärme und Strom | je heute, Monat, Jahr (kWh) | Wärmepumpe | aus |
-| Abtauen | Abtauenergie und Anteil an der Wärme, heute, Monat, Jahr | Wärmepumpe | aus |
-| Energieeinsatz | Heizen, Warmwasser und zusammen, heute, Monat, Jahr (kWh) | Kessel | an |
-| Heizkosten | heute, Monat, Jahr (€) – braucht einen Preis | beide | aus |
-| Werte „laut Wärmepumpe“ | Strom und Arbeitszahl nach den Zählern der Wärmepumpe – zum Vergleich, nur mit eigenem Stromzähler | Wärmepumpe | aus |
-| Takt | Starts heute, Laufzeit je Start heute (Kompressor bzw. Brenner) | beide | an |
+| Arbeitszahl (Wärme ÷ Strom) | heute, Monat, Jahr, 7 Tage, gesamt | Wärmepumpe | heute, Monat, gesamt |
+| Arbeitszahl Heizen und Warmwasser getrennt | je heute, Monat, Jahr, gesamt | Wärmepumpe | – |
+| Wärme und Strom | je heute, Monat, Jahr (kWh) | Wärmepumpe | – |
+| Abtauen | Abtauenergie und Anteil an der Wärme, heute, Monat, Jahr | Wärmepumpe | – |
+| Energieeinsatz | Heizen, Warmwasser und zusammen, heute, Monat, Jahr (kWh) | Kessel | zusammen: heute, Monat |
+| Heizkosten | heute, Monat, Jahr (€) – braucht einen Preis | beide | – |
+| Werte „laut Wärmepumpe“ | Strom und Arbeitszahl nach den Zählern der Wärmepumpe – zum Vergleich, nur mit eigenem Stromzähler | Wärmepumpe | – |
+| Takt | Starts heute, Laufzeit je Start heute (Kompressor bzw. Brenner) | beide | beide Werte |
 
 - **Rechnung Wärmepumpe:** Arbeitszahl = abgegebene Wärme ÷ aufgenommener Strom im Zeitraum. Das Modul nimmt die Zähler mit zwei Nachkommastellen („Gesamtenergie“, „Gesamtmessung“, „Energie Heizen“, „Messung Heizen“, Warmwasser „Energie“/„Messung“, jeweils mit Messung E-Heizer), sonst die ganzen kWh („gesamte Energieabgabe“, „Gesamtenergieverbrauch“ …). „heute“ ab Mitternacht, „Monat“ ab dem 1., „Jahr“ ab 1. Januar, „7 Tage“ heute und die sechs Tage davor, „gesamt“ seit Inbetriebnahme. Unter 0,2 kWh Strom im Zeitraum zeigt die Arbeitszahl „–“. Das EMS-ESP nennt die Arbeitszahl seit Inbetriebnahme „COP“ – gemeint ist dasselbe wie hier „Arbeitszahl gesamt“.
 - **Eigener Stromzähler (nur Wärmepumpe, optional):** Die Wärmepumpe zählt ihren Strom selbst; Umwälzpumpen, Steuerung und Standby fehlen dabei oft. Mit einem eigenen Zähler (Zählerstand in kWh, z. B. Shelly 3EM Pro) rechnen Arbeitszahl und Heizkosten mit dem gemessenen Strom; „gesamt“ sowie Heizen und Warmwasser getrennt bleiben laut Wärmepumpe (der Zähler trennt das nicht). Der Zähler muss als Zähler archiviert sein. Beginnt sein Archiv später als das der Wärmepumpe, rechnet das Modul Wärme und Strom erst ab dann, damit die Arbeitszahl stimmt. Eine Leistungs-Variable (W) zeigt die Kachel als „gemessen“.
@@ -118,11 +118,10 @@ Schalter legen fest, welche Gruppen in der Liste erscheinen – angelegt wird er
 - **Heizkosten:** Fester Preis in ct/kWh – er gilt für den ganzen Zeitraum, eine Änderung wirkt also auch rückwirkend. Oder eine Preis-Variable (ct oder €/kWh, z. B. dynamischer Tarif) – sie hat Vorrang und muss archiviert sein; jede Stunde wird mit ihrem Durchschnittspreis gerechnet.
 - Weitere Zähler (Messung E-Heizer, Kompressorzeit für Kühlen oder Pool) werden erst verlangt, wenn sie etwas gezählt haben.
 - Ohne Archiv zeigen angelegte Auswertungs-Variablen „–“ (Wert 0).
-- Schalter, die nicht gehen, sind gesperrt und sagen warum („meldet die Anlage nicht“, „Preis unten eintragen“, „braucht einen eigenen Stromzähler“).
 
 ### Takt-Warnung
 
-Eigener Abschnitt im Bereich Wärmepumpe bzw. Kessel. Braucht Starts und Laufzeit als Zähler im Archiv, sonst gibt es keine Warnung:
+Eigener Abschnitt im Bereich „Auswertung“. Braucht Starts und Laufzeit als Zähler im Archiv, sonst gibt es keine Warnung:
 
 - **Warnung unter Minuten je Start:** ab 4 Starts am Tag gilt eine mittlere Laufzeit darunter als Takten. Das EMS-ESP selbst markiert einen Tag unter 10 min je Start (Wärmepumpe) bzw. 5 min (Brenner) – das ist ein guter Wert. 0 = aus.
 - **Warnung ab Starts pro Tag:** zusätzlich bei sehr vielen Starts. 0 = aus.
@@ -163,7 +162,7 @@ Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen – je
 | EMS-ESP offline | Gateway → Meldungen | {Name}, {Seit} |
 | Keine Meldungen seit 10 Minuten | Gateway → Meldungen | {Name}, {Seit} |
 | Befehl nicht übernommen | Gateway → Meldungen | {Wert}, {Gesendet}, {Gemeldet} |
-| Takt-Warnung | Bereich Wärmepumpe/Kessel → Takt-Warnung | {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl} |
+| Takt-Warnung | Bereich Auswertung → Takt-Warnung | {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl} |
 
 Push gibt es nur beim Problem; die Erledigt-Meldungen stehen im Meldungsfenster. Bei einer Visualisierung geht die Nachricht an alle Geräte mit „Empfange Nachrichten“ (ein einzelnes Gerät lässt sich in Symcon nicht wählen), bei Pushover an die Geräte des Pushover-Kontos. Titel werden nach 32, Texte nach 256 Zeichen abgeschnitten.
 
@@ -175,6 +174,15 @@ Push gibt es nur beim Problem; die Erledigt-Meldungen stehen im Meldungsfenster.
 - Die Variable ändert sich erst, wenn das EMS-ESP den neuen Wert meldet. Kommt er nicht innerhalb von 90 Sekunden, steht eine Warnung in den Meldungen.
 - Das EMS-ESP schützt den Heizungsregler vor zu häufigem Schreiben (ab Werk 10 Befehle pro Minute). Alle Befehle laufen über das Gateway, es hält mehr als 10 Befehle pro Minute zurück – für alle Bereiche zusammen.
 - Viele Werte sind Einstellungen der Anlage, die im Regler dauerhaft gespeichert werden. Solche Werte nicht im Minutentakt per Skript ändern.
+
+### Mit Schaltern im Haus verknüpfen
+
+Im Bereich unter „Steuerung“ lässt sich ein Ein/Aus-Wert der Anlage mit einer beliebigen Boolean-Variable in Symcon verknüpfen, z. B. einem KNX-Taster mit „Zirkulation aktiv“ im Bereich Warmwasser – ohne Skript:
+
+- **Beide Richtungen:** Der Schalter schaltet die Anlage. Geht die Anlage von selbst an oder aus, zieht der Schalter nach. Dafür muss seine Variable schaltbar sein (eine Aktion haben), sonst gilt nur Schalter → Anlage. Die Spalte „Richtung“ zeigt, was geht.
+- Nach einem Neustart und wenn die Anlage einen Befehl nicht übernimmt (nach 90 Sekunden), zeigt der Schalter wieder den echten Stand.
+- Geht nur mit „Steuerung freigeben“. Mehrere Schalter für denselben Wert sind möglich.
+- Ob die Anlage einen Befehl ausführt, hängt vom Gerät ab.
 
 ## 6. PHP-Befehle
 

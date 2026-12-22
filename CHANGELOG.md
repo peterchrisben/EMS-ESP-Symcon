@@ -2,6 +2,21 @@
 
 ## Version 1.1
 
+### Build 18 (22.12.2026)
+
+#### Neu
+- Bereich „Auswertung“: eigene Instanz für Arbeitszahl, Energieeinsatz, Heizkosten und Takt samt Einstellungen (Stromzähler, Preis, Takt-Warnung). Angelegt wird sie im Konfigurator. Vorhandene Werte ziehen mit gleicher ID um, die Einstellungen kommen mit; bis dahin laufen sie im Bereich Wärmepumpe bzw. Kessel weiter.
+- Knopf „Fehlende jetzt archivieren“: legt nach Rückfrage fehlende Variablen in ihren Bereichen an und schaltet die Archivierung richtig ein (Zähler als Zähler, Werte für die Kurven der Kachel als Standard).
+- Schalter im Haus verknüpfen (Bereich → Steuerung): Ein/Aus-Werte der Anlage, z. B. „Zirkulation aktiv“, folgen einer Variable in Symcon und umgekehrt, ohne Skript.
+
+#### Geändert
+- Auswahl nur noch über die Häkchen in der Liste (mit Spalte „Gruppe“), die Schalter je Gruppe entfallen. Verlangt werden nur die Zähler für angehakte Werte.
+- Das Formular zeigt den Stand des Archivs beim Öffnen sofort, nicht erst nach einer Minute.
+- Archivierte Werte sind in den Listen der Bereiche immer angehakt, weil sie ohnehin bleiben.
+
+#### Behoben
+- Berechnete Variablen konnten nach einem Neustart von Symcon gelöscht und neu angelegt werden, wenn das EMS-ESP seine Werte noch nicht gemeldet hatte.
+
 ### Build 17 (22.12.2026)
 
 #### Geändert

@@ -18,8 +18,17 @@ final class EMSESPStats
         self::KIND_BOILER => ['Fuel', 'Cost', 'Cycles']
     ];
 
-    /** Groups switched on in a new area (they only offer rows in the list, nothing is created). */
-    public const GROUPS_ON = ['Cop' => true, 'Split' => false, 'Energy' => false, 'Defrost' => false, 'Cost' => false, 'Compare' => false, 'Cycles' => true, 'Fuel' => true];
+    /** Ticked from the start in a new area "Auswertung". */
+    public const DEFAULTS = [
+        self::KIND_HP     => ['cop_day', 'cop_month', 'cop_total', 'starts_day', 'runtime_day'],
+        self::KIND_BOILER => ['fuel_day', 'fuel_month', 'starts_day', 'runtime_day']
+    ];
+
+    /** Column "Group" of the list. */
+    public const GROUP_NAMES = [
+        'Cop' => 'Performance factor', 'Split' => 'Heating/hot water apart', 'Energy' => 'Heat and electricity', 'Defrost' => 'Defrosting',
+        'Fuel' => 'Energy input', 'Cost' => 'Heating costs', 'Compare' => 'According to heat pump', 'Cycles' => 'Cycles'
+    ];
 
     public const PERIODS = ['day', 'month', 'year'];
 
@@ -141,6 +150,9 @@ final class EMSESPStats
     public const BOILER_NAMES = [
         'starts_day' => 'Burner starts today'
     ];
+
+    /** Ident prefix of the variables. */
+    public const IDENT = 'calc_';
 
     /** Key of a result in the list of an area (never collides with an EMS-ESP key, those start with the device). */
     public const LIST_PREFIX = 'calc.';

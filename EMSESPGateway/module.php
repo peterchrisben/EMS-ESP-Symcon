@@ -289,6 +289,9 @@ class EMSESPGateway extends IPSModule
         }
         switch ($data['Function'] ?? '') {
             case 'Data':
+                if (!empty($data['Fresh'])) {
+                    $this->SetBuffer('StatsCache', ''); // a form was opened: show the archive as it is now
+                }
                 return json_encode($this->AreaData((string) ($data['Area'] ?? '')), self::JSON_FLAGS);
             case 'Areas':
                 return json_encode($this->AreaList(), self::JSON_FLAGS);
@@ -299,12 +302,18 @@ class EMSESPGateway extends IPSModule
                     return json_encode(['error' => $e->getMessage()], self::JSON_FLAGS);
                 }
                 return json_encode(['ok' => true]);
+            case 'CreateValues':
+                $this->CreateValues(is_array($data['Keys'] ?? null) ? $data['Keys'] : []);
+                return json_encode(['ok' => true]);
             case 'Adopt':
                 return json_encode($this->Adopt((string) ($data['Area'] ?? ''), (int) ($data['Target'] ?? 0)), self::JSON_FLAGS);
             case 'Push':
                 return json_encode($this->SendPush((string) ($data['Title'] ?? ''), (string) ($data['Text'] ?? '')), self::JSON_FLAGS);
             case 'Settings':
                 $settings = is_array($data['Settings'] ?? null) ? $data['Settings'] : [];
+                if ($this->EvalInstance() > 0 && (int) ($settings['Instance'] ?? 0) !== $this->EvalInstance()) {
+                    return json_encode(['ok' => false]); // the area "Auswertung" has taken over
+                }
                 if (json_encode($settings) !== $this->ReadAttributeString('HeatSettings')) {
                     $this->WriteAttributeString('HeatSettings', json_encode($settings, self::JSON_FLAGS));
                     $this->SetBuffer('StatsCache', '');
@@ -517,7 +526,7 @@ class EMSESPGateway extends IPSModule
             $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $area, 'Event' => 'values', 'Values' => $areaValues], self::JSON_FLAGS));
         }
         if ($device === 'boiler') {
-            $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => 'Heat', 'Event' => 'stats', 'Stats' => $this->StatsData()], self::JSON_FLAGS));
+            $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $this->EvalInstance() > 0 ? EMSESPCatalog::EVAL : 'Heat', 'Event' => 'stats', 'Stats' => $this->StatsData()], self::JSON_FLAGS));
         }
         $this->ConfirmPending($flat);
         $this->CheckFaults($flat);
@@ -603,7 +612,10 @@ class EMSESPGateway extends IPSModule
             'Connected'   => $this->GetStatus() === 102 && (int) $this->GetBuffer('LastMessage') > 0,
             'Gateway'     => IPS_GetName($this->InstanceID),
             'TimeText'    => $this->ReadPropertyBoolean('TimeText'),
-            'Stats'       => $area === 'Heat' && $this->HasBoiler() ? $this->StatsData() : null,
+            // Up to build 17 the evaluation belonged to the area "Wärmepumpe/Kessel" – it stays there until "Auswertung" exists
+            'Stats'       => $area === ($this->EvalInstance() > 0 ? EMSESPCatalog::EVAL : 'Heat') && $this->HasBoiler() ? $this->StatsData() : null,
+            'EvalInstance' => $this->EvalInstance(),
+            'Configurator' => $this->ConfiguratorID(),
             'PushTargets' => array_map('IPS_GetName', $this->PushTargets())
         ];
     }
@@ -764,7 +776,10 @@ class EMSESPGateway extends IPSModule
         return [
             'Kind'      => $this->StatsKind(),
             'Results'   => (object) $stats['Results'],
-            'Available' => EMSESPStats::Available($this->StatsKind(), $this->StatsValues(), $this->StatsPrice() !== []),
+            'Available' => EMSESPStats::Available($this->StatsKind(), $this->StatsValues(), true),
+            'HasPrice'  => $this->StatsPrice() !== [],
+            'PriceVar'  => $this->StatsPrice()['var'] ?? 0,
+            'Curves'    => $stats['Curves'],
             'Day'       => date('Y-m-d'),
             'Counters'  => $stats['Counters'],
             'PriceOk'   => $stats['PriceOk'],
@@ -788,9 +803,10 @@ class EMSESPGateway extends IPSModule
         $data = EMSESPStats::Evaluate($this->StatsKind(), $values, $this->StatsVariables(), $archive, $now, $price, $this->ValueVariable('boiler.outdoortemp'), $costs);
         foreach ($data['Counters'] as $counter => $states) {
             foreach ($states as $index => [$key, $state]) {
-                $data['Counters'][$counter][$index] = ['Name' => $this->CounterName($key), 'State' => $state];
+                $data['Counters'][$counter][$index] = $this->ArchiveEntry($key, $key === EMSESPStats::EXT_KEY ? (int) ($this->HeatSettings()['ExtMeter'] ?? 0) : $this->ValueVariable($key), $state);
             }
         }
+        $data['Curves'] = $this->CurveEntries($archive);
         $data['PriceOk'] = !isset($price['var']) || $archive->IsLogged($price['var']);
         $this->SetBuffer('StatsCosts', json_encode($costs));
         $this->SetBuffer('StatsCache', json_encode(['minute' => $minute, 'kind' => $this->StatsKind(), 'data' => $data]));
@@ -816,6 +832,55 @@ class EMSESPGateway extends IPSModule
     {
         $area = $this->AreaInstances()[$this->Area($key)] ?? 0;
         return $area > 0 ? (int) @IPS_GetObjectIDByIdent(EMSESPCatalog::Ident($key), $area) : 0;
+    }
+
+    /** A variable the archive is needed for: key, variable, name and state (ok, type, off, missing, noarea). */
+    private function ArchiveEntry(string $key, int $id, string $state): array
+    {
+        if ($state === 'missing' && $key !== EMSESPStats::EXT_KEY && !isset($this->AreaInstances()[$this->Area($key)])) {
+            $state = 'noarea';
+        }
+        return ['Key' => $key, 'Id' => $id, 'Name' => $this->CounterName($key), 'State' => $state];
+    }
+
+    /** Values of the 24-hour curves in the tile (archived as standard is fine). */
+    private function CurveEntries(EMSESPArchive $archive): array
+    {
+        $entries = [];
+        foreach ($this->TileSeries() as $name => $key) {
+            $power = $name === 'p' && $this->IsHeatPump() ? (int) ($this->HeatSettings()['ExtPower'] ?? 0) : 0;
+            if ($power === 0 && !in_array($key, $this->Known(), true)) {
+                continue;
+            }
+            $id = $power > 0 ? $power : $this->ValueVariable($key);
+            $state = $archive->State($id);
+            $entry = $this->ArchiveEntry($key, $id, $state === 'type' ? 'ok' : $state);
+            if ($power > 0 && IPS_VariableExists($power)) {
+                $entry['Name'] = IPS_GetName($power);
+            }
+            $entries[] = $entry;
+        }
+        return $entries;
+    }
+
+    /** Asks the areas to create variables (button "archive now" of the evaluation). */
+    private function CreateValues(array $keys): void
+    {
+        $byArea = [];
+        foreach ($keys as $key) {
+            if (in_array($key, $this->Known(), true)) {
+                $byArea[$this->Area($key)][] = $key;
+            }
+        }
+        foreach ($byArea as $area => $areaKeys) {
+            $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $area, 'Event' => 'create', 'Keys' => $areaKeys]));
+        }
+    }
+
+    /** Instance "Auswertung" at this gateway, 0 = none. */
+    private function EvalInstance(): int
+    {
+        return $this->AreaInstances()[EMSESPCatalog::EVAL] ?? 0;
     }
 
     /** "Gesamtenergie (Wärmepumpe)" – how the user finds the counter. */
@@ -845,10 +910,11 @@ class EMSESPGateway extends IPSModule
         return false;
     }
 
-    /** Settings of the area "Wärmepumpe/Kessel" (own meter, price, warnings) – the area sends them. */
+    /** Settings of the evaluation (own meter, price, warnings) – its area sends them; gone with the instance. */
     private function HeatSettings(): array
     {
-        return $this->ReadJson('HeatSettings');
+        $settings = $this->ReadJson('HeatSettings');
+        return IPS_InstanceExists((int) ($settings['Instance'] ?? 0)) ? $settings : [];
     }
 
     /** Values of EMS-ESP plus the reading of the own electricity meter (kWh) of a heat pump. */
@@ -904,7 +970,41 @@ class EMSESPGateway extends IPSModule
                 'Writable' => count(array_filter($keys, fn(string $key): bool => (bool) ($this->Meta()[$key]['w'] ?? false)))
             ];
         }
+        if ($this->HasBoiler()) {
+            $available = EMSESPStats::Available($this->StatsKind(), $this->StatsValues(), true);
+            $list[] = [
+                'Area'          => EMSESPCatalog::EVAL,
+                'Caption'       => $this->AreaCaption(EMSESPCatalog::EVAL),
+                'Count'         => count(array_filter(EMSESPStats::RESULTS, static fn(array $result): bool => !empty($available[$result[0]]))),
+                'Writable'      => 0,
+                'Configuration' => $this->EvalConfiguration()
+            ];
+        }
         return $list;
+    }
+
+    /** Settings and ticked results the area "Wärmepumpe/Kessel" had up to build 17 – the configurator hands them to the new instance. */
+    private function EvalConfiguration(): array
+    {
+        $heat = $this->AreaInstances()['Heat'] ?? 0;
+        if ($heat === 0) {
+            return [];
+        }
+        $configuration = [];
+        foreach (['StartsWarning', 'CyclesMinutes', 'ExtMeter', 'ExtPower', 'Price', 'PriceVar', 'PriceUnit', 'StartsPush', 'StartsPushTitle', 'StartsPushText'] as $name) {
+            $configuration[$name] = IPS_GetProperty($heat, $name);
+        }
+        $rows = [];
+        $found = false;
+        foreach (array_keys(EMSESPStats::RESULTS) as $result) {
+            $exists = @IPS_GetObjectIDByIdent(EMSESPStats::IDENT . $result, $heat) !== false;
+            $found = $found || $exists;
+            $rows[] = ['Show' => $exists, 'Key' => EMSESPStats::LIST_PREFIX . $result];
+        }
+        if ($found) {
+            $configuration['Values'] = json_encode($rows);
+        }
+        return $configuration;
     }
 
     /** Area instances connected to this gateway: area => instance ID. */
@@ -926,6 +1026,9 @@ class EMSESPGateway extends IPSModule
      */
     private function Adopt(string $area, int $target): array
     {
+        if ($area === EMSESPCatalog::EVAL) {
+            return $this->AdoptResults($target);
+        }
         $selection = [];
         $rows = in_array($area, EMSESPCatalog::AREAS, true) ? json_decode($this->ReadPropertyString('Values' . $area), true) : [];
         foreach (is_array($rows) ? $rows : [] as $row) {
@@ -951,6 +1054,27 @@ class EMSESPGateway extends IPSModule
             $this->LogMessage(sprintf($this->Translate('%d variables of "%s" moved to the area instance (same ID, archive stays).'), $moved, $this->AreaCaption($area)), KL_NOTIFY);
         }
         return ['Moved' => $moved, 'Selection' => (object) $selection];
+    }
+
+    /** The calculated values move from the area "Wärmepumpe/Kessel" (up to build 17) to "Auswertung": same ID, archive and links stay. */
+    private function AdoptResults(int $target): array
+    {
+        $selection = [];
+        $heat = $this->AreaInstances()['Heat'] ?? 0;
+        if ($heat > 0 && $target === $this->EvalInstance()) {
+            foreach (array_keys(EMSESPStats::RESULTS) as $result) {
+                $id = @IPS_GetObjectIDByIdent(EMSESPStats::IDENT . $result, $heat);
+                if ($id !== false && IPS_VariableExists($id)) {
+                    IPS_SetParent($id, $target);
+                    $selection[EMSESPStats::LIST_PREFIX . $result] = true;
+                }
+            }
+            $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => 'Heat', 'Event' => 'refresh']));
+        }
+        if ($selection !== []) {
+            $this->LogMessage(sprintf($this->Translate('%d variables of "%s" moved to the area instance (same ID, archive stays).'), count($selection), $this->AreaCaption(EMSESPCatalog::EVAL)), KL_NOTIFY);
+        }
+        return ['Moved' => count($selection), 'Selection' => (object) $selection];
     }
 
     /** Configurator connected to this gateway, 0 = none. */

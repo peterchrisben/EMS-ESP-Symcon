@@ -54,3 +54,6 @@
 | Archiv-Umbau | Nach dem Update ohne Archiv: Auswertung „–“, Kachel ohne Grafiken; unter „Benötigte Zähler im Archiv“ steht, was fehlt | Build 17 | offen |
 | Zähler archivieren | Zähler anhaken, als Zähler archivieren → ✓, nach einigen Stunden heute-Werte plausibel zur EMS-ESP-Oberfläche (laufender Tag kommt aus der Tagesaggregation) | Build 17 | offen |
 | Korrektur im Archiv | Wert löschen, neu aggregieren → Auswertung ändert sich innerhalb einer Minute | Build 17 | offen |
+| Umzug Auswertung | Konfigurator → „Auswertung“ anlegen: berechnete Werte ziehen mit gleicher ID um, Preis/Warnung übernommen | Build 18 | offen |
+| Archiv-Knopf | „Fehlende jetzt archivieren“ → alles ✓, Zähler als Zähler | Build 18 | offen |
+| Schalter verknüpfen | Warmwasser → Steuerung: Taster ↔ Zirkulation aktiv, beide Richtungen; führt die Anlage den Befehl aus? | Build 18 | offen |
