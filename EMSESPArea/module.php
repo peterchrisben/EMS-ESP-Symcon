@@ -17,20 +17,27 @@ require_once __DIR__ . '/../libs/EMSESPCatalog.php';
 require_once __DIR__ . '/../libs/EMSESPGUID.php';
 require_once __DIR__ . '/../libs/EMSESPValues.php';
 require_once __DIR__ . '/../libs/EMSESPStats.php';
+require_once __DIR__ . '/../libs/EMSESPPush.php';
 
 class EMSESPArea extends IPSModule
 {
     use EMSESPValues {
         DisplayName as private ReportedName;
     }
+    use EMSESPPush;
 
     private const STATUS_NO_GATEWAY = 201;
     private const LIST_ROWS = 15;
     private const TEXT_SUFFIX = '#text';   // list key of the text row of an operating time
     private const STATS_IDENT = 'calc_';   // ident prefix of the evaluation variables
     private const STATS_POSITION = 9000;   // evaluation variables after the reported values
-    private const STARTS_PUSH_TITLE = 'Heat pump is cycling';
-    private const STARTS_PUSH_TEXT = 'Already {Starts} compressor starts today (warning from {Schwelle}), on average {Laufzeit} per start.';
+    /** Push messages of the area (targets are set in the gateway): name => [switch, title, text, placeholders, dialog]. */
+    private const PUSH_MESSAGES = [
+        'Starts' => ['Also send the warning as push message', 'Heat pump is cycling',
+            'Already {Starts} compressor starts today (warning from {Schwelle}), on average {Laufzeit} per start.',
+            'Placeholders: {Starts} = starts today, {Schwelle} = warning threshold, {Laufzeit} = running time per start (e.g. "12 min"), {Arbeitszahl} = performance factor today. At most 256 characters.',
+            'Push message for the cycling warning']
+    ];
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
 
     /** Data of the gateway, read once per call. */
@@ -51,9 +58,7 @@ class EMSESPArea extends IPSModule
             $this->RegisterPropertyBoolean('Eval' . $group, $on);
         }
         $this->RegisterPropertyInteger('StartsWarning', 0);  // warning from this many compressor starts per day, 0 = off
-        $this->RegisterPropertyBoolean('StartsPush', false);  // the warning also as push message (targets in the gateway)
-        $this->RegisterPropertyString('StartsPushTitle', $this->Translate(self::STARTS_PUSH_TITLE));
-        $this->RegisterPropertyString('StartsPushText', $this->Translate(self::STARTS_PUSH_TEXT));
+        $this->RegisterPushProperties();                      // StartsPush, StartsPushTitle, StartsPushText
 
         $this->RegisterAttributeString('Signatures', '{}');   // ident => md5 of type and display, to update only on change
         $this->RegisterAttributeString('Defaults', '{}');     // selection taken over from the gateway (version 1.0)
@@ -147,18 +152,9 @@ class EMSESPArea extends IPSModule
             case 'Details':
                 $this->ShowDetails((string) $Value);
                 return;
-            case 'PushPreview':
-                $this->UpdateFormField('PushPreview', 'caption', $this->PushPreviewText(...$this->PushFields((string) $Value)));
-                return;
-            case 'PushDefault':
-                $this->UpdateFormField('StartsPushTitle', 'value', $this->Translate(self::STARTS_PUSH_TITLE));
-                $this->UpdateFormField('StartsPushText', 'value', $this->Translate(self::STARTS_PUSH_TEXT));
-                $this->UpdateFormField('PushPreview', 'caption', $this->PushPreviewText($this->Translate(self::STARTS_PUSH_TITLE), $this->Translate(self::STARTS_PUSH_TEXT)));
-                return;
-            case 'PushTest':
-                [$title, $text] = $this->PushFields((string) $Value);
-                $this->UpdateFormField('PushTestResult', 'caption', $this->PushResultText($this->SendPush($title, $text)));
-                return;
+        }
+        if ($this->HandlePushAction((string) $Ident, (string) $Value)) {
+            return;
         }
         $key = $this->KeyForIdent((string) $Ident);
         if ($key === null) {
@@ -545,12 +541,7 @@ class EMSESPArea extends IPSModule
             if (!isset($warned['day'])) {
                 $runtime = $this->StatsText('runtime_day');
                 $this->LogMessage(sprintf($this->Translate('Compressor started %d times today (warning from %d) – on average %s per start. Many short runs point to cycling.'), (int) $starts, $limit, $runtime), KL_WARNING);
-                if ($this->ReadPropertyBoolean('StartsPush')) {
-                    $result = $this->SendPush($this->ReadPropertyString('StartsPushTitle'), $this->ReadPropertyString('StartsPushText'));
-                    foreach ($result['errors'] as $error) {
-                        $this->LogMessage(sprintf($this->Translate('Push message not sent: %s'), $error), KL_WARNING);
-                    }
-                }
+                $this->PushIfEnabled('Starts', $this->PushValues('Starts'));
             }
             $now = ['day' => $day, 'starts' => (int) $starts];
             if ($now !== $warned) {
@@ -561,25 +552,20 @@ class EMSESPArea extends IPSModule
 
     // ------------------------------------------------------------ push messages (targets are set in the gateway)
 
-    /** Title and text with the placeholders filled in; empty fields fall back to the default text. */
-    private function PushMessage(string $title, string $text): array
+    protected function PushValues(string $name): array
     {
-        $title = trim($title) !== '' ? $title : $this->Translate(self::STARTS_PUSH_TITLE);
-        $text = trim($text) !== '' ? $text : $this->Translate(self::STARTS_PUSH_TEXT);
         $starts = $this->StatsText('starts_day');
-        $fill = [
+        return [
             '{Starts}'      => $starts !== '' ? $starts : '0',
             '{Schwelle}'    => (string) $this->ReadPropertyInteger('StartsWarning'),
-            '{Laufzeit}'    => $this->StatsText('runtime_day') !== '' ? $this->StatsText('runtime_day') : '–',
-            '{Arbeitszahl}' => $this->StatsText('cop_day') !== '' ? $this->StatsText('cop_day') : '–'
+            '{Laufzeit}'    => $this->StatsText('runtime_day'),
+            '{Arbeitszahl}' => $this->StatsText('cop_day')
         ];
-        return [strtr($title, $fill), strtr($text, $fill)];
     }
 
     /** Sends through the gateway; returns ['sent' => names, 'errors' => texts]. */
-    private function SendPush(string $title, string $text): array
+    protected function DeliverPush(string $title, string $text): array
     {
-        [$title, $text] = $this->PushMessage($title, $text);
         $raw = $this->HasActiveParent() ? @$this->SendDataToParent(json_encode(['DataID' => EMSESPGUID::TO_GATEWAY, 'Function' => 'Push', 'Title' => $title, 'Text' => $text], self::JSON_FLAGS)) : null;
         $result = is_string($raw) ? json_decode($raw, true) : null;
         if (!is_array($result)) {
@@ -588,34 +574,12 @@ class EMSESPArea extends IPSModule
         return ['sent' => (array) ($result['sent'] ?? []), 'errors' => (array) ($result['errors'] ?? [])];
     }
 
-    /** Title and text from the form fields of the dialog (also before "Apply changes"). */
-    private function PushFields(string $value): array
-    {
-        $fields = json_decode($value, true);
-        return is_array($fields) ? [(string) ($fields[0] ?? ''), (string) ($fields[1] ?? '')] : ['', ''];
-    }
-
-    private function PushPreviewText(string $title, string $text): string
-    {
-        [$title, $text] = $this->PushMessage($title, $text);
-        return sprintf($this->Translate('Preview: %s – %s'), mb_substr($title, 0, 32), mb_substr($text, 0, 256));
-    }
-
-    private function PushResultText(array $result): string
-    {
-        $parts = [];
-        if ($result['sent'] !== []) {
-            $parts[] = sprintf($this->Translate('Test sent to %s – %s'), implode(', ', $result['sent']), date('H:i'));
-        }
-        return implode(' · ', array_merge($parts, $result['errors']));
-    }
-
     /** Where the push messages go – the visualizations are set in the gateway. */
     private function PushTargetText(): string
     {
         $targets = $this->DataList('PushTargets');
         if ($targets === []) {
-            return $this->Translate('No visualization is set in the gateway yet ("Notifications").');
+            return $this->Translate('No target is set in the gateway yet ("Notifications").');
         }
         return sprintf($this->Translate('Set the target in the gateway under "Notifications" – currently: %s.'), implode(', ', $targets));
     }
@@ -859,8 +823,8 @@ class EMSESPArea extends IPSModule
                 case 'PushTargetInfo':
                     $item['caption'] = $this->PushTargetText();
                     break;
-                case 'PushPreview':
-                    $item['caption'] = $this->PushPreviewText($this->ReadPropertyString('StartsPushTitle'), $this->ReadPropertyString('StartsPushText'));
+                case 'PushRowStarts':
+                    $item = $this->PushElements('Starts');
                     break;
                 case 'ControlPanel':
                     $item['caption'] = $this->ReadPropertyBoolean('AllowControl') ? $this->Translate('Control – allowed') : $this->Translate('Control – not allowed');

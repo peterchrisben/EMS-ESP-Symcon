@@ -215,7 +215,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 10)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 11)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -227,7 +227,7 @@ check('Konfigurator ohne Daten: Hinweis', str_contains(form($cfg)['actions'][0][
 receive($gw, 'ems-esp/status', 'online', true);
 receive($gw, 'ems-esp/info', ['event' => 'connected', 'version' => '3.10.0-dev.32', 'systemName' => 'EMS-ESP', 'hostname' => 'ems-esp', 'network' => 'ethernet', 'IPv4 address' => '192.168.0.105/255.255.255.0'], true);
 stefan($gw);
-check('Gateway: nur Variable Verbindung', vars($gw) === ['Connection'], implode(',', vars($gw)));
+check('Gateway: Grundauswahl der Zentrale', vars($gw) === ['Connection', 'Status', 'LastFault', 'Maintenance'], implode(',', vars($gw)));
 check('Verbindung an', val($gw, 'Connection') === true);
 $f = form($gw);
 $overview = item($f, 'Overview')['caption'];
@@ -278,8 +278,10 @@ setProp($gw, 'ApiKey', $key);
 check('Laden geplant', $m->__timers()['Load']['interval'] === 5000);
 Stub::FireTimer($gw, 'Load');
 check('Laden-Timer wieder aus', $m->__timers()['Load']['interval'] === 0);
-check('Abfragen mit Bearer-Schlüssel', count(EMSESPTest::$requests) === 6 && EMSESPTest::$requests[0][1] === $key);
-check('Adresse aus info', str_starts_with(EMSESPTest::$requests[0][0], 'http://192.168.0.105/api/'), EMSESPTest::$requests[0][0]);
+$apiCalls = array_values(array_filter(EMSESPTest::$requests, fn($r) => str_contains($r[0], '/api/')));
+check('Abfragen mit Bearer-Schlüssel', count($apiCalls) === 6 && $apiCalls[0][1] === $key, json_encode(array_column(EMSESPTest::$requests, 0)));
+check('Adresse aus info', str_starts_with($apiCalls[0][0], 'http://192.168.0.105/api/'), $apiCalls[0][0]);
+check('Fehlercode-Pakete abgefragt', in_array('http://192.168.0.105/rest/faultPacks', array_column(EMSESPTest::$requests, 0), true));
 $f = form($gw);
 check('Ergebnis geladen', str_contains(item($f, 'LoadResult')['caption'], 'geladen (boiler, thermostat, mixer)'), item($f, 'LoadResult')['caption']);
 check('Bereiche mit Schlüssel', array_column(rows($f, 'Areas'), 'Area') === ['Wärmepumpe', 'Warmwasser', 'Heizkreis 1', 'Heizkreis 2', 'Regler', 'Sensoren des Gateways'], implode(',', array_column(rows($f, 'Areas'), 'Area')));
@@ -684,11 +686,11 @@ $wf = Stub::NewID();
 Stub::$objects[$wf] = ['type' => 'instance', 'parent' => 0, 'name' => 'ERICHips', 'class' => 'WebFront', 'module' => '{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}', 'status' => 102];
 $f = form($gw);
 check('Gateway: Abschnitt Benachrichtigungen', item($f, 'PushVisu1') !== null && item($f, 'PushVisu2') !== null && item($f, 'PushResult') !== null);
-check('Bereich: Hinweis ohne Ziel', item(form($heat), 'PushTargetInfo')['caption'] === 'Im Gateway ist noch keine Visualisierung eingestellt („Benachrichtigungen“).', item(form($heat), 'PushTargetInfo')['caption']);
+check('Bereich: Hinweis ohne Ziel', item(form($heat), 'PushTargetInfo')['caption'] === 'Im Gateway ist noch kein Ziel eingestellt („Benachrichtigungen“).', item(form($heat), 'PushTargetInfo')['caption']);
 check('Push-Schalter ab Werk aus, Standardtext', IPS_GetProperty($heat, 'StartsPush') === false && IPS_GetProperty($heat, 'StartsPushTitle') === 'Wärmepumpe taktet');
-Stub::$instances[$gw]->RequestAction('PushTest', json_encode([0, 0]));
-check('Test-Push ohne Ziel: Hinweis', str_contains(Stub::$instances[$gw]->__formFields()['PushResult']['caption'] ?? '', 'keine Visualisierung'));
-Stub::$instances[$gw]->RequestAction('PushTest', json_encode([$visu, $wf]));
+Stub::$instances[$gw]->RequestAction('TargetTest', json_encode([0, 0]));
+check('Test-Push ohne Ziel: Hinweis', str_contains(Stub::$instances[$gw]->__formFields()['PushResult']['caption'] ?? '', 'kein Ziel'));
+Stub::$instances[$gw]->RequestAction('TargetTest', json_encode([$visu, $wf]));
 check('Test-Push an beide (Feldwerte vor dem Übernehmen)', count(Stub::$pushes) === 2 && Stub::$pushes[0][0] === 'visu' && Stub::$pushes[1][0] === 'webfront', json_encode(Stub::$pushes));
 check('Ergebniszeile', str_starts_with(Stub::$instances[$gw]->__formFields()['PushResult']['caption'], 'Test gesendet an ERICHips (Kachel), ERICHips – '));
 IPS_SetProperty($gw, 'PushVisu1', $visu);
@@ -697,13 +699,13 @@ check('Ziel als Referenz angemeldet', in_array($visu, Stub::$instances[$gw]->__r
 check('Bereich nennt das Ziel', item(form($heat), 'PushTargetInfo')['caption'] === 'Ziel einstellen im Gateway unter „Benachrichtigungen“ – zurzeit: ERICHips (Kachel).', item(form($heat), 'PushTargetInfo')['caption']);
 check('Dialog mit Titel und Text', findItem(item(form($heat), 'StatsPanel')['items'], 'StartsPushText') !== null || str_contains(json_encode(item(form($heat), 'StatsPanel')), '"StartsPushText"'));
 Stub::$pushes = [];
-Stub::$instances[$heat]->RequestAction('PushPreview', json_encode(['Takt!', '{Starts} Starts, Schwelle {Schwelle}, {Laufzeit}, AZ {Arbeitszahl}']));
-check('Vorschau mit Platzhaltern', (Stub::$instances[$heat]->__formFields()['PushPreview']['caption'] ?? '') === 'Vorschau: Takt! – 1 Starts, Schwelle 5, –, AZ –', Stub::$instances[$heat]->__formFields()['PushPreview']['caption'] ?? '');
-Stub::$instances[$heat]->RequestAction('PushDefault', '');
+Stub::$instances[$heat]->RequestAction('PushPreview', json_encode(['Starts', 'Takt!', '{Starts} Starts, Schwelle {Schwelle}, {Laufzeit}, AZ {Arbeitszahl}']));
+check('Vorschau mit Platzhaltern', (Stub::$instances[$heat]->__formFields()['StartsPushPreview']['caption'] ?? '') === 'Vorschau: Takt! – 1 Starts, Schwelle 5, –, AZ –', Stub::$instances[$heat]->__formFields()['StartsPushPreview']['caption'] ?? '');
+Stub::$instances[$heat]->RequestAction('PushDefault', 'Starts');
 check('Standardtext zurück', (Stub::$instances[$heat]->__formFields()['StartsPushText']['value'] ?? '') === 'Heute schon {Starts} Kompressorstarts (Warnung ab {Schwelle}), im Schnitt {Laufzeit} je Start.');
-Stub::$instances[$heat]->RequestAction('PushTest', json_encode(['Test Takt', 'Heute {Starts}']));
+Stub::$instances[$heat]->RequestAction('PushTest', json_encode(['Starts', 'Test Takt', 'Heute {Starts}']));
 check('Test aus dem Dialog über das Gateway', Stub::$pushes === [['visu', $visu, 'Test Takt', 'Heute 1']], json_encode(Stub::$pushes));
-check('Test-Ergebnis im Dialog', str_starts_with(Stub::$instances[$heat]->__formFields()['PushTestResult']['caption'] ?? '', 'Test gesendet an ERICHips (Kachel)'));
+check('Test-Ergebnis im Dialog', str_starts_with(Stub::$instances[$heat]->__formFields()['StartsPushTestResult']['caption'] ?? '', 'Test gesendet an ERICHips (Kachel)'));
 Stub::$pushes = [];
 IPS_SetProperty($heat, 'StartsPush', true);
 IPS_SetProperty($heat, 'StartsPushTitle', '');
@@ -718,7 +720,117 @@ setProp($heat, 'EvalCop', false);
 check('Arbeitszahl aus: Variable und Zeilen weg', vid($heat, 'calc_cop_day') === 0 && row(form($heat), 'Values', 'calc.cop_day') === null);
 check('Takt bleibt', vid($heat, 'calc_starts_day') !== 0);
 
-// ------------------------------------------------------------------ 18. translations
+// ------------------------------------------------------------------ 18. central unit, faults, fault code pack, maintenance, more push (Build 11)
+// Pure functions with an invented pack (the real packs are the property of the manufacturers – not in the repo)
+$pack = [
+    'type' => 'faultpack', 'format' => 1, 'brand' => 'buderus', 'lang' => 'de', 'version' => 'test',
+    'applies' => ['unbranded_with_boiler' => true],
+    'classes' => ['A' => ['title' => 'Testklasse', 'severity' => 'warn']],
+    'scopes' => ['hp' => ['name' => 'Testwärmepumpe', 'products' => [8]]],
+    'codes' => [
+        ['A11', 801, 'A', 'Allgemeiner Testfehler', 'Ursache 801', 'Maßnahme 801'],
+        ['A11', 1183, 'A', 'Testfehler nur Wärmepumpe', 'Ursache 1183', 'Maßnahme 1183', '', 'hp'],
+        ['H07', null, 'A', 'Test ohne Zusatzcode', '', '']
+    ]
+];
+$hp = ['brand' => 'Buderus', 'product' => 8, 'name' => 'XCU_THH'];
+$rc = ['brand' => '', 'product' => 200, 'name' => 'BC400'];
+check('Zerlegen „Letzter Fehler“', EMSESPFaults::Parse('A11(1183) 18.12.2026 15:47-18.12.2026 16:01') === ['code' => 'A11', 'number' => 1183, 'period' => '18.12.2026 15:47 – 18.12.2026 16:01']);
+check('Zerlegen ohne Code', EMSESPFaults::Parse(' --(5192) 20.12.2026 08:29 - 20.12.2026 08:29')['code'] === '--');
+check('Paket: Eintrag mit Scope für die Wärmepumpe', EMSESPFaults::Lookup($pack, 'A11', 1183, $hp, 'Buderus')['title'] === 'Testfehler nur Wärmepumpe');
+check('Paket: Scope passt nicht zum Regler → nicht in der Datenbank (wie EMS-ESP)', EMSESPFaults::Lookup($pack, 'A11', 1183, $rc, 'Buderus') === null);
+check('Paket: Regler ohne Marke nutzt die Kesselmarke', EMSESPFaults::Lookup($pack, 'a11', 801, $rc, 'Buderus')['cause'] === 'Ursache 801');
+check('Paket: andere Marke → nichts', EMSESPFaults::Lookup($pack, 'A11', 801, ['brand' => 'Junkers', 'product' => 1, 'name' => ''], 'Junkers') === null);
+check('Paket: Eintrag ohne Zusatzcode als Ersatz', EMSESPFaults::Lookup($pack, 'H07', 55, $hp, 'Buderus')['title'] === 'Test ohne Zusatzcode');
+check('Paket gzip', EMSESPFaults::DecodePack(gzencode(json_encode($pack)))['version'] === 'test');
+check('Paketliste tolerant', EMSESPFaults::PackList(['packs' => [['brand' => 'Buderus', 'lang' => 'de', 'version' => 'v1', 'count' => 3]], 'free' => 1]) === [['brand' => 'buderus', 'lang' => 'de', 'version' => 'v1', 'count' => 3]]);
+
+// Gateway as central unit
+$f = form($gw);
+$central = array_column(rows($f, 'CentralValues'), 'Key');
+check('Zentrale: Liste ohne „Störung jetzt“ (Anlage meldet keinen Fehlercode)', !in_array('FaultNow', $central, true) && in_array('Maintenance', $central, true), implode(',', $central));
+check('Zentrale: Titel mit Anzahl', str_starts_with(item($f, 'CentralPanel')['caption'], 'Variablen der Zentrale ('), item($f, 'CentralPanel')['caption']);
+check('Status-Variable', str_starts_with((string) val($gw, 'Status'), 'Verbunden · Logatherm WLW186i-12 TP70'), (string) val($gw, 'Status'));
+check('Wartung: kein Wartungsplan', val($gw, 'Maintenance') === 'kein Wartungsplan', (string) val($gw, 'Maintenance'));
+check('Push-Zeilen im Formular', findItem($f['elements'], 'FaultPush') !== null && findItem($f['elements'], 'OfflinePush') !== null && findItem($f['elements'], 'CommandPush') !== null);
+$maint = findItem($f['elements'], 'MaintenancePush');
+check('Wartung fällig: gesperrt, Anlage meldet keine Wartungsmeldung', ($maint['enabled'] ?? true) === false && str_contains($maint['caption'], 'meldet die Anlage nicht'), json_encode($maint, JSON_UNESCAPED_UNICODE));
+
+// Fault log: the faults seen at the setup are entered once, without warning or push
+$log = json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true);
+check('Protokoll: beide Geräte beim Einrichten', count($log) === 2 && $log[0]['initial'] && $log[1]['initial'], json_encode($log, JSON_UNESCAPED_UNICODE));
+check('Keine Warnung für alte Störungen', logs('Störung gemeldet') === 0);
+check('Letzte Störung', str_contains((string) val($gw, 'LastFault'), 'A11 (1183)') || str_contains((string) val($gw, 'LastFault'), '-- (5192)'), (string) val($gw, 'LastFault'));
+check('Paket-Hinweis ohne Antwort', str_contains(item(form($gw), 'FaultPackInfo')['caption'], 'Fehlercode-Paket'), item(form($gw), 'FaultPackInfo')['caption']);
+
+// Fault code pack installed on EMS-ESP, Pushover as second target
+EMSESPTest::$api['/rest/faultPacks'] = [200, json_encode(['packs' => [['brand' => 'buderus', 'lang' => 'de', 'version' => 'test', 'count' => 3]]])];
+EMSESPTest::$api['/rest/faultPack'] = [200, gzencode(json_encode($pack))];
+$state = json_decode(Stub::$instances[$gw]->__getAttr('DeviceInfo'), true);
+$state['boiler'] = [['name' => 'XCU_THH', 'brand' => 'Buderus', 'product' => 8]];
+$state['thermostat'] = [['name' => 'BC400', 'brand' => '', 'product' => 200]];
+Stub::$instances[$gw]->__setAttr('DeviceInfo', json_encode($state));
+Stub::$instances[$gw]->__setAttr('FaultPacks', json_encode(['time' => 0]));
+Stub::FireTimer($gw, 'Watch');
+check('Paket-Hinweis mit Paket', str_contains(item(form($gw), 'FaultPackInfo')['caption'], 'buderus (de, test)'), item(form($gw), 'FaultPackInfo')['caption']);
+$po = Stub::NewID();
+Stub::$objects[$po] = ['type' => 'instance', 'parent' => 0, 'name' => 'Pushover Stefan', 'class' => 'Pushover', 'module' => '{CAA4B646-5571-4B72-8897-7A3739B25C99}', 'status' => 102];
+IPS_SetProperty($gw, 'PushVisu2', $po);
+IPS_SetProperty($gw, 'FaultPush', true);
+IPS_SetProperty($gw, 'OfflinePush', true);
+IPS_ApplyChanges($gw);
+check('Ziel erkannt: Pushover', item(form($gw), 'PushVisu2Kind')['caption'] === 'Pushover' && item(form($gw), 'PushVisu1Kind')['caption'] === 'Kachel-Visualisierung', item(form($gw), 'PushVisu2Kind')['caption'] . ' / ' . item(form($gw), 'PushVisu1Kind')['caption']);
+Stub::$instances[$gw]->RequestAction('TargetKind', json_encode(['PushVisu1Kind', $heat]));
+check('Ziel nicht unterstützt', (Stub::$instances[$gw]->__formFields()['PushVisu1Kind']['caption'] ?? '') === 'wird nicht unterstützt');
+Stub::$pushes = [];
+receive($gw, 'ems-esp/thermostat_data', ['lastcode' => 'A11(801) 22.12.2026 06:10-22.12.2026 06:12']);
+$log = json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true);
+check('Neue Störung im Protokoll mit Erklärung', count($log) === 3 && $log[0]['title'] === 'Allgemeiner Testfehler' && empty($log[0]['initial']), json_encode($log[0], JSON_UNESCAPED_UNICODE));
+check('Warnung im Meldungsfenster', logs('[WARNING] Störung gemeldet: Regler: A11 (801) · 22.12.2026 06:10 – 22.12.2026 06:12 – Allgemeiner Testfehler') === 1, implode(' | ', array_slice(Stub::$log, -2)));
+check('Push an Kachel-Visu und Pushover', count(Stub::$pushes) === 2 && Stub::$pushes[1][0] === 'pushover'
+    && Stub::$pushes[1][3] === 'Regler: A11 (801), 22.12.2026 06:10 – 22.12.2026 06:12 – Allgemeiner Testfehler', json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
+check('Gleicher Fehler noch einmal: nichts Neues', (function () use ($gw) {
+    receive($gw, 'ems-esp/thermostat_data', ['lastcode' => 'A11(801) 22.12.2026 06:10-22.12.2026 06:12']);
+    return count(json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true)) === 3;
+})());
+$f = form($gw);
+check('Protokoll im Formular', rows($f, 'FaultLog')[0]['Explanation'] === 'Allgemeiner Testfehler' && str_ends_with(rows($f, 'FaultLog')[2]['Time'], ' *'));
+Stub::$instances[$gw]->RequestAction('FaultDetails', 0);
+check('Details: Ursache und Maßnahme', str_contains(Stub::$instances[$gw]->__formFields()['FaultDetails']['caption'] ?? '', 'Mögliche Ursache: Ursache 801'));
+
+// Choose all variables of the central unit: fault log as web content
+Stub::$instances[$gw]->RequestAction('CentralSelect', 'all');
+$all = json_decode(Stub::$instances[$gw]->__formFields()['CentralValues']['values'] ?? '[]', true);
+IPS_SetProperty($gw, 'CentralValues', json_encode(array_map(fn($r) => ['Show' => $r['Show'], 'Key' => $r['Key']], $all)));
+IPS_ApplyChanges($gw);
+check('Alle Variablen der Zentrale', vid($gw, 'FaultLog') !== 0 && vid($gw, 'FaultCount') !== 0 && vid($gw, 'LastMessage') !== 0 && vid($gw, 'Firmware') !== 0, implode(',', vars($gw)));
+check('Störungen seit Einrichten = 1', val($gw, 'FaultCount') === 1);
+check('Protokoll als Webinhalt', (Stub::$objects[vid($gw, 'FaultLog')]['profile']['PRESENTATION'] ?? '') === VARIABLE_PRESENTATION_WEB_CONTENT && str_contains((string) val($gw, 'FaultLog'), '<table class="emsesp-faults">'));
+check('Keine alten Variablen trotz Zentrale', item(form($gw), 'OldVariables') === null);
+
+// Maintenance: plan by date, due, reset
+receive($gw, 'ems-esp/boiler_data', ['maintenance' => 'Datum', 'maintenancedate' => '18.12.2027']);
+check('Wartung am Datum', val($gw, 'Maintenance') === 'am 18.12.2027', (string) val($gw, 'Maintenance'));
+IPS_SetProperty($gw, 'MaintenancePush', true);
+IPS_ApplyChanges($gw);
+Stub::$pushes = [];
+receive($gw, 'ems-esp/boiler_data', ['maintenancemessage' => 'H03']);
+check('Wartung fällig: Warnung, Push, Text', logs('[WARNING] Wartung fällig (H03)') === 1 && count(Stub::$pushes) === 2 && val($gw, 'Maintenance') === 'fällig (H03)', (string) val($gw, 'Maintenance'));
+receive($gw, 'ems-esp/boiler_data', ['maintenancemessage' => 'H00']);
+check('Wartung zurückgesetzt: Erledigt', logs('[NOTIFY] Wartungsmeldung zurückgesetzt') === 1 && val($gw, 'Maintenance') === 'am 18.12.2027');
+
+// Gateway messages as push
+Stub::$pushes = [];
+receive($gw, 'ems-esp/status', 'offline');
+check('Offline als Push', count(Stub::$pushes) === 2 && Stub::$pushes[0][2] === 'EMS-ESP offline', json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
+receive($gw, 'ems-esp/status', 'online');
+check('Wieder online: kein Push', count(Stub::$pushes) === 2);
+Stub::$instances[$gw]->RequestAction('PushPreview', json_encode(['Command', '', '']));
+check('Vorschau Befehl (leer = Standardtext)', (Stub::$instances[$gw]->__formFields()['CommandPushPreview']['caption'] ?? '') === 'Vorschau: Befehl nicht übernommen – Betriebsart: gesendet Eco, die Anlage meldet Komfort.', Stub::$instances[$gw]->__formFields()['CommandPushPreview']['caption'] ?? '');
+Stub::$instances[$gw]->RequestAction('ClearFaults', '');
+check('Protokoll leeren', json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true) === [] && val($gw, 'LastFault') === 'keine');
+
+// ------------------------------------------------------------------ 19. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));
 
 echo "$passed Prüfungen bestanden, $failed fehlgeschlagen" . PHP_EOL;

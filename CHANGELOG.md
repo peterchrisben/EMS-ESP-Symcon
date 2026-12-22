@@ -2,6 +2,20 @@
 
 ## Version 1.1
 
+### Build 11 (22.12.2026)
+
+#### Neu
+- Gateway als Zentrale: eigene Variablen per Liste (Verbindung, Status, Letzte Meldung, Firmware, Störung jetzt, Letzte Störung, Störungen seit Einrichten, Störungsprotokoll als Webinhalt, Wartung); „Störung jetzt“ und „Wartung“ nur, wenn die Anlage die Werte meldet.
+- Störungsprotokoll im Gateway: jeder neue „Letzte Fehler“ eines Geräts mit Zeit, Gerät, Code, Zeitraum; Warnung im Meldungsfenster; was beim Einrichten schon da ist, ohne Warnung.
+- Erklärungen aus dem Fehlercode-Paket des EMS-ESP (vom Gateway gelesen, nichts mitgeliefert), gleiche Regeln wie die EMS-ESP-Oberfläche; Ursache und Maßnahme per Klick.
+- Wartung: Text aus Wartungsplan/-datum/-meldung, Warnung bei fälliger Wartung, Erledigt-Meldung beim Zurücksetzen.
+- Push-Nachrichten auch für neue Störung, Wartung fällig, EMS-ESP offline, keine Meldungen seit 10 Minuten und Befehl nicht übernommen – je Schalter und eigener Text.
+- Pushover als Ziel für Push-Nachrichten (Modul „Pushover“ aus dem Store); neben den Zielfeldern steht, was erkannt wurde.
+
+#### Geändert
+- Push-Dialog als gemeinsamer Baustein (`libs/EMSESPPush.php`) für Gateway und Bereiche.
+- Namen werden nach dem Update einmal neu geladen (Gerätemarke und Produkt-ID für die Fehlercode-Pakete).
+
 ### Build 10 (21.12.2026)
 
 #### Neu

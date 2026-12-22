@@ -31,3 +31,10 @@
 | Dialog speichert | Bereich Wärmepumpe → „Text bearbeiten …“, Titel ändern, Dialog schließen, „Änderungen übernehmen“, Formular neu öffnen → geänderter Titel steht noch drin | Build 10 | offen |
 | Vorschau | Im Dialog tippen → Vorschau folgt | Build 10 | offen |
 | Takt-Push | Schwelle unter die heutigen Starts, Push an → genau eine Nachricht mit ersetzten Platzhaltern | Build 10 | offen |
+| Zentrale | Gateway öffnen → „Variablen der Zentrale“: Verbindung, Status, Letzte Störung, Wartung angelegt; Status-Text plausibel | Build 11 | offen |
+| Fehlercode-Paket lesen | Gateway → Störungen und Wartung: Zeile „Fehlercode-Paket des EMS-ESP: buderus (de, …)“ – oder Fehler mit HTTP-Code (dann reicht der API-Schlüssel für /rest nicht) | Build 11 | offen |
+| Störungsprotokoll | Unten im Gateway: 2 Einträge mit * (Regler A11 (1183), Wärmepumpe -- (5192)), keine Warnung beim Update | Build 11 | offen |
+| Neue Störung | Bei der nächsten echten Störung: Eintrag, Warnung, Push (Schalter an) | später | offen |
+| Wartung | Variable „Wartung“ zeigt „am 18.12.2027“ | Build 11 | offen |
+| Pushover | Pushover-Instanz als zweites Ziel, „Pushover“ steht daneben, Test-Push kommt an | Build 11 | offen |
+| Offline-Push | EMS-ESP kurz vom Strom → Push „EMS-ESP offline“ (Schalter an) | Build 11 | offen |

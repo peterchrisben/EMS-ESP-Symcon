@@ -17,10 +17,50 @@ require_once __DIR__ . '/../libs/EMSESPCatalog.php';
 require_once __DIR__ . '/../libs/EMSESPGUID.php';
 require_once __DIR__ . '/../libs/EMSESPValues.php';
 require_once __DIR__ . '/../libs/EMSESPStats.php';
+require_once __DIR__ . '/../libs/EMSESPFaults.php';
+require_once __DIR__ . '/../libs/EMSESPPush.php';
+require_once __DIR__ . '/../libs/EMSESPCentral.php';
 
 class EMSESPGateway extends IPSModule
 {
     use EMSESPValues;
+    use EMSESPPush;
+    use EMSESPCentral;
+
+    /**
+     * Variables of the central unit: key => [name, type, position, in the basic selection].
+     * "Fault now" and "Maintenance" are only offered if the system reports the values.
+     */
+    private const CENTRAL = [
+        'Connection'  => ['Connection', VARIABLETYPE_BOOLEAN, 0, true],
+        'Status'      => ['Status', VARIABLETYPE_STRING, 1, true],
+        'LastMessage' => ['Last message from EMS-ESP', VARIABLETYPE_INTEGER, 2, false],
+        'Firmware'    => ['Firmware', VARIABLETYPE_STRING, 3, false],
+        'FaultNow'    => ['Fault now', VARIABLETYPE_STRING, 4, true],
+        'LastFault'   => ['Last fault', VARIABLETYPE_STRING, 5, true],
+        'FaultCount'  => ['Faults since setup', VARIABLETYPE_INTEGER, 6, false],
+        'FaultLog'    => ['Fault log', VARIABLETYPE_STRING, 7, false],
+        'Maintenance' => ['Maintenance', VARIABLETYPE_STRING, 8, true]
+    ];
+
+    /** Push messages of the gateway: name => [switch, default title, default text, placeholders, dialog]. */
+    private const PUSH_MESSAGES = [
+        'Fault'       => ['New fault also as push message', 'Fault at the heating', '{Quelle}: {Code} ({Zusatzcode}), {Zeitraum} – {Bedeutung}',
+            'Placeholders: {Quelle} = device that reports it, {Code} = code, {Zusatzcode} = additional code, {Zeitraum} = period as reported, {Bedeutung} = explanation from the fault code pack. At most 256 characters.',
+            'Push message for a new fault'],
+        'Maintenance' => ['Maintenance due also as push message', 'Maintenance due', 'The heating reports: maintenance due ({Code}).',
+            'Placeholder: {Code} = maintenance message (e.g. H03). At most 256 characters.',
+            'Push message when maintenance is due'],
+        'Offline'     => ['EMS-ESP offline as push message', 'EMS-ESP offline', 'EMS-ESP {Name} has been offline since {Seit}.',
+            'Placeholders: {Name} = host name of EMS-ESP, {Seit} = time. At most 256 characters.',
+            'Push message when EMS-ESP is offline'],
+        'Silent'      => ['No messages for 10 minutes as push message', 'EMS-ESP sends nothing', 'No messages from EMS-ESP {Name} since {Seit} – please check MQTT.',
+            'Placeholders: {Name} = host name of EMS-ESP, {Seit} = time of the last message. At most 256 characters.',
+            'Push message when no messages arrive'],
+        'Command'     => ['Command not taken over as push message', 'Command not taken over', '{Wert}: sent {Gesendet}, the system reports {Gemeldet}.',
+            'Placeholders: {Wert} = name of the value, {Gesendet} = value sent, {Gemeldet} = value reported. At most 256 characters.',
+            'Push message when a command is not taken over']
+    ];
 
     private const STATUS_NO_PARENT = 201;
     private const STATUS_OFFLINE = 202;
@@ -32,8 +72,10 @@ class EMSESPGateway extends IPSModule
     private const WRITES_PER_MINUTE = 10;    // like the default write protection of EMS-ESP
     private const HTTP_TIMEOUT = 15;
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
-    private const LOAD_VERSION = 2;          // raise when LoadNames() fetches more – names are then loaded again after the update
+    private const LOAD_VERSION = 3;          // raise when LoadNames() fetches more – names are then loaded again after the update
     private const WEBFRONT = '{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}';
+    private const PUSHOVER = '{CAA4B646-5571-4B72-8897-7A3739B25C99}'; // module "Pushover" (Store), function TUPO_SendMessage
+    private const FAULT_PACKS_EVERY = 3600; // read the list of installed fault code packs at most hourly
     private const PUSH_TITLE_MAX = 32;       // longer titles and texts are cut by Symcon (VISU_PostNotification)
     private const PUSH_TEXT_MAX = 256;
 
@@ -51,8 +93,10 @@ class EMSESPGateway extends IPSModule
         $this->RegisterPropertyString('Host', '');
         $this->RegisterPropertyString('ApiKey', '');
         $this->RegisterPropertyBoolean('TimeText', false);   // operating times also as text in the areas
-        $this->RegisterPropertyInteger('PushVisu1', 0);       // targets of push messages (tile visualization or WebFront)
+        $this->RegisterPropertyInteger('PushVisu1', 0);       // targets of push messages (tile visualization, WebFront, Pushover)
         $this->RegisterPropertyInteger('PushVisu2', 0);
+        $this->RegisterPropertyString('CentralValues', '[]');  // selection of the variables of the central unit [{Show, Key}]
+        $this->RegisterPushProperties();
         // Up to version 1.0 the values were selected here. Kept, so that the areas can take over the selection.
         $this->RegisterPropertyBoolean('AllowControl', false);
         foreach (EMSESPCatalog::AREAS as $area) {
@@ -69,6 +113,11 @@ class EMSESPGateway extends IPSModule
         $this->RegisterAttributeString('LoadSignature', '');
         $this->RegisterAttributeString('LoadResult', '');
         $this->RegisterAttributeString('Stats', '{}');         // counter readings at the start of day, month and year (evaluation)
+        $this->RegisterAttributeString('DeviceInfo', '{}');    // device type => [{name, brand, product}] (fault code packs)
+        $this->RegisterAttributeString('Faults', '[]');        // fault log, newest first
+        $this->RegisterAttributeString('LastCodes', '{}');     // key "<device>.lastcode" => last text seen
+        $this->RegisterAttributeString('FaultPacks', '{}');    // installed fault code packs of EMS-ESP {time, code, packs}
+        $this->RegisterAttributeString('MaintenanceDue', '');  // maintenance message while due (for the all-clear)
 
         $this->RegisterTimer('Watch', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Watch\', \'\');');
         $this->RegisterTimer('Verify', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Verify\', \'\');');
@@ -89,7 +138,7 @@ class EMSESPGateway extends IPSModule
             return;
         }
 
-        $this->RegisterVariableBoolean('Connection', $this->Translate('Connection'), $this->BoolDisplay('disconnected', 'connected'), 0);
+        $this->MaintainCentral();
 
         if ($base === '') {
             $this->SetTimerInterval('Watch', 0);
@@ -127,9 +176,27 @@ class EMSESPGateway extends IPSModule
                 $this->SetTimerInterval('Load', 0);
                 $this->LoadNames();
                 return;
-            case 'PushTest':
-                $this->PushTest((string) $Value);
+            case 'TargetTest':
+                $this->TargetTest((string) $Value);
                 return;
+            case 'TargetKind':
+                $field = json_decode((string) $Value, true);
+                if (is_array($field) && in_array($field[0] ?? '', ['PushVisu1Kind', 'PushVisu2Kind'], true)) {
+                    $this->UpdateFormField((string) $field[0], 'caption', $this->TargetKindText((int) ($field[1] ?? 0)));
+                }
+                return;
+            case 'CentralSelect':
+                $this->UpdateFormField('CentralValues', 'values', json_encode($this->CentralRows((string) $Value), self::JSON_FLAGS));
+                return;
+            case 'FaultDetails':
+                $this->FaultDetails((int) $Value);
+                return;
+            case 'ClearFaults':
+                $this->ClearFaults();
+                return;
+        }
+        if ($this->HandlePushAction((string) $Ident, (string) $Value)) {
+            return;
         }
         throw new Exception('Invalid ident: ' . $Ident);
     }
@@ -265,6 +332,7 @@ class EMSESPGateway extends IPSModule
         $this->WriteAttributeString('BoolWords', json_encode(array_merge($this->BoolWords(), $words), self::JSON_FLAGS));
         $this->LoadSensorUnits($host, $key);
         $this->LoadDeviceNames($host, $key);
+        $this->LoadFaultPacks();
         $unknown = array_values(array_filter($this->Known(), function (string $known) use ($meta): bool {
             return !isset($meta[$known]) && !in_array(EMSESPCatalog::Split($known)[0], EMSESPCatalog::SENSOR_DEVICES, true);
         }));
@@ -317,6 +385,7 @@ class EMSESPGateway extends IPSModule
             $this->SetBuffer('OfflineSince', (string) time());
             if ($before === 'online') {
                 $this->LogMessage($this->Translate('EMS-ESP is offline.'), KL_WARNING);
+                $this->PushIfEnabled('Offline', $this->PushValues('Offline'));
             }
         } else {
             $this->MarkMessage();
@@ -398,6 +467,7 @@ class EMSESPGateway extends IPSModule
         $new = $this->AddKnown(array_keys($flat));
         if ($new !== [] || $namesChanged) {
             $this->NotifyAreas();
+            $this->MaintainCentral(); // e.g. "Maintenance" is offered once the system reports it
             if (array_diff($this->DeviceTypes(), $this->LoadedDevices()) !== []) {
                 $this->ScheduleLoad();
             }
@@ -413,6 +483,9 @@ class EMSESPGateway extends IPSModule
             $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => 'Heat', 'Event' => 'stats', 'Stats' => $this->StatsData()], self::JSON_FLAGS));
         }
         $this->ConfirmPending($flat);
+        $this->CheckFaults($flat);
+        $this->CheckMaintenance($flat);
+        $this->UpdateCentral();
     }
 
     /** Tells areas and configurator that keys, names or lists changed – they fetch their data again. */
@@ -448,6 +521,7 @@ class EMSESPGateway extends IPSModule
         }
         if ($status === self::STATUS_SILENT && $before !== self::STATUS_SILENT) {
             $this->LogMessage(sprintf($this->Translate('No messages from EMS-ESP for %d minutes.'), intdiv(self::SILENCE_MAX, 60)), KL_WARNING);
+            $this->PushIfEnabled('Silent', $this->PushValues('Silent'));
         } elseif ($status === 102 && $before === self::STATUS_SILENT) {
             $this->LogMessage($this->Translate('EMS-ESP sends data again.'), KL_NOTIFY);
         }
@@ -455,7 +529,11 @@ class EMSESPGateway extends IPSModule
         $this->UpdateConnection($status === 102 && (int) $this->GetBuffer('LastMessage') > 0);
         if ($status === 102) {
             $this->ScheduleLoad(); // e.g. after a module update that loads more from the API
+            if (time() - (int) ($this->ReadJson('FaultPacks')['time'] ?? 0) > self::FAULT_PACKS_EVERY) {
+                $this->LoadFaultPacks(); // a pack installed later is found within an hour
+            }
         }
+        $this->UpdateCentral();
     }
 
     private function UpdateConnection(bool $connected): void
@@ -493,7 +571,7 @@ class EMSESPGateway extends IPSModule
 
     // ------------------------------------------------------------ push messages
 
-    /** Selected visualizations that exist. */
+    /** Selected targets that exist. */
     private function PushTargets(?array $ids = null): array
     {
         $ids = $ids ?? [$this->ReadPropertyInteger('PushVisu1'), $this->ReadPropertyInteger('PushVisu2')];
@@ -502,9 +580,41 @@ class EMSESPGateway extends IPSModule
         })));
     }
 
+    /** What a target is: 'webfront', 'pushover', 'tile' (tile visualization) or '' (not supported). */
+    private function TargetKind(int $id): string
+    {
+        if ($id < 10000 || !IPS_InstanceExists($id)) {
+            return '';
+        }
+        $module = IPS_GetInstance($id)['ModuleInfo'];
+        $name = (string) ($module['ModuleName'] ?? '');
+        if ($module['ModuleID'] === self::WEBFRONT || stripos($name, 'WebFront') !== false) {
+            return 'webfront';
+        }
+        if ($module['ModuleID'] === self::PUSHOVER || stripos($name, 'Pushover') !== false) {
+            return 'pushover';
+        }
+        return stripos($name, 'Visu') !== false || stripos($name, 'Tile') !== false || stripos($name, 'Kachel') !== false ? 'tile' : '';
+    }
+
+    /** Text next to a target field: what the module recognised. */
+    private function TargetKindText(int $id): string
+    {
+        if ($id < 10000) {
+            return '';
+        }
+        $kind = $this->TargetKind($id);
+        return [
+            'tile'     => $this->Translate('tile visualization'),
+            'webfront' => 'WebFront',
+            'pushover' => 'Pushover',
+            ''         => $this->Translate('is not supported')
+        ][$kind];
+    }
+
     /**
-     * Sends a push message to the visualizations set here (for every area). Symcon sends it to all devices of a
-     * visualization that have "Receive notifications" ticked – a single device cannot be chosen.
+     * Sends a push message to the targets set here (for every area). Symcon sends it to all devices of a
+     * visualization that have "Receive notifications" ticked, Pushover to the devices of the Pushover account.
      * Returns the names it went to and the errors.
      */
     private function SendPush(string $title, string $text, ?array $targets = null): array
@@ -514,17 +624,31 @@ class EMSESPGateway extends IPSModule
         $result = ['sent' => [], 'errors' => []];
         $targets = $this->PushTargets($targets);
         if ($targets === []) {
-            $result['errors'][] = $this->Translate('No visualization is set in the gateway (section "Notifications").');
+            $result['errors'][] = $this->Translate('No target is set in the gateway (section "Notifications").');
             return $result;
         }
         foreach ($targets as $id) {
             $name = IPS_GetName($id);
+            $kind = $this->TargetKind($id);
+            $function = ['webfront' => 'WFC_PushNotification', 'pushover' => 'TUPO_SendMessage', 'tile' => 'VISU_PostNotification'][$kind] ?? '';
+            if ($function !== '' && !function_exists($function)) {
+                $result['errors'][] = sprintf($this->Translate('Push to "%s" failed.'), $name);
+                continue;
+            }
             try {
-                $module = IPS_GetInstance($id)['ModuleInfo'];
-                if ($module['ModuleID'] === self::WEBFRONT || stripos((string) $module['ModuleName'], 'WebFront') !== false) {
-                    $ok = WFC_PushNotification($id, $title, $text, '', 0);
-                } else {
-                    $ok = VISU_PostNotification($id, $title, $text, 'Info', 0);
+                switch ($kind) {
+                    case 'webfront':
+                        $ok = WFC_PushNotification($id, $title, $text, '', 0);
+                        break;
+                    case 'pushover':
+                        $ok = TUPO_SendMessage($id, $title, $text, 0);
+                        break;
+                    case 'tile':
+                        $ok = VISU_PostNotification($id, $title, $text, 'Info', 0);
+                        break;
+                    default:
+                        $result['errors'][] = sprintf($this->Translate('"%s" is not a tile visualization, WebFront or Pushover instance.'), $name);
+                        continue 2;
                 }
             } catch (Throwable $e) {
                 $ok = false;
@@ -539,21 +663,41 @@ class EMSESPGateway extends IPSModule
         return $result;
     }
 
-    /** Button "Send test push" – with the visualizations as they are in the form (also before "Apply changes"). */
-    private function PushTest(string $selection): void
+    /** Button "Send test push" – with the targets as they are in the form (also before "Apply changes"). */
+    private function TargetTest(string $selection): void
     {
         $ids = json_decode($selection, true);
         $result = $this->SendPush('EMS-ESP Test', $this->Translate('Test message of the EMS-ESP gateway – push messages arrive.'), is_array($ids) ? array_map('intval', $ids) : null);
         $this->UpdateFormField('PushResult', 'caption', $this->PushResultText($result));
     }
 
-    private function PushResultText(array $result): string
+    protected function DeliverPush(string $title, string $text): array
     {
-        $parts = [];
-        if ($result['sent'] !== []) {
-            $parts[] = sprintf($this->Translate('Test sent to %s – %s'), implode(', ', $result['sent']), date('H:i'));
+        return $this->SendPush($title, $text);
+    }
+
+    /** Values of the placeholders for preview and test: from the current state, else an example. */
+    protected function PushValues(string $name): array
+    {
+        $host = (string) ($this->ReadJson('Info')['hostname'] ?? 'ems-esp');
+        switch ($name) {
+            case 'Fault':
+                $last = $this->FaultLog()[0] ?? null;
+                return $last !== null ? $this->FaultFill($last)
+                    : ['{Quelle}' => $this->Translate('Controller'), '{Code}' => 'A11', '{Zusatzcode}' => '1010', '{Zeitraum}' => date('d.m.Y H:i'), '{Bedeutung}' => $this->Translate('no explanation in the fault code pack')];
+            case 'Maintenance':
+                $due = $this->MaintenanceDue();
+                return ['{Code}' => $due !== '' ? $due : 'H03'];
+            case 'Offline':
+                $since = (int) $this->GetBuffer('OfflineSince');
+                return ['{Name}' => $host, '{Seit}' => date('d.m.Y H:i', $since > 0 ? $since : time())];
+            case 'Silent':
+                $last = (int) $this->GetBuffer('LastMessage');
+                return ['{Name}' => $host, '{Seit}' => date('d.m.Y H:i', $last > 0 ? $last : time())];
+            case 'Command':
+                return ['{Wert}' => $this->Translate('Operating mode'), '{Gesendet}' => 'Eco', '{Gemeldet}' => $this->Translate('comfort')];
         }
-        return implode(' · ', array_merge($parts, $result['errors']));
+        return [];
     }
 
     /** The visualizations are objects outside this instance: register them, so that Symcon warns before deleting them. */
@@ -677,7 +821,7 @@ class EMSESPGateway extends IPSModule
     {
         $count = 0;
         foreach (IPS_GetChildrenIDs($this->InstanceID) as $id) {
-            if (IPS_VariableExists($id) && IPS_GetObject($id)['ObjectIdent'] !== 'Connection') {
+            if (IPS_VariableExists($id) && !array_key_exists(IPS_GetObject($id)['ObjectIdent'], self::CENTRAL)) {
                 $count++;
             }
         }
@@ -753,6 +897,7 @@ class EMSESPGateway extends IPSModule
             }
             $now = array_key_exists($key, $this->Values()) ? $this->FormatValue($key, $this->Convert($key, $this->Values()[$key])) : '–';
             $this->LogMessage(sprintf($this->Translate('EMS-ESP did not take over "%s": sent %s, reported %s.'), $entry['name'] ?? $key, $entry['sent'], $now), KL_WARNING);
+            $this->PushIfEnabled('Command', ['{Wert}' => $entry['name'] ?? $key, '{Gesendet}' => $entry['sent'], '{Gemeldet}' => $now]);
             unset($pending[$key]);
         }
         $this->SetBuffer('Pending', json_encode($pending, self::JSON_FLAGS));
@@ -807,13 +952,19 @@ class EMSESPGateway extends IPSModule
             return;
         }
         $devices = [];
+        $details = [];
         foreach ($info['devices'] as $device) {
             if (is_array($device) && isset($device['type'], $device['name']) && is_string($device['type'])) {
-                $name = trim(($device['brand'] ?? '') . ' ' . $device['name']);
+                $brand = is_string($device['brand'] ?? null) ? trim($device['brand']) : '';
+                $name = trim($brand . ' ' . $device['name']);
                 $devices[strtolower($device['type'])][] = $name;
+                // Brand and product id: which fault code pack and which of its entries apply to the device
+                $product = $device['productID'] ?? $device['productid'] ?? $device['product_id'] ?? null;
+                $details[strtolower($device['type'])][] = ['name' => (string) $device['name'], 'brand' => $brand, 'product' => is_numeric($product) ? (int) $product : null];
             }
         }
         $this->WriteAttributeString('Devices', json_encode($devices, self::JSON_FLAGS));
+        $this->WriteAttributeString('DeviceInfo', json_encode($details, self::JSON_FLAGS));
 
         // Version and host name also from the API: the retained "info" message does not always reach a new instance
         $stored = $this->ReadJson('Info');
@@ -979,6 +1130,46 @@ class EMSESPGateway extends IPSModule
                     break;
                 case 'SystemInfo':
                     $item['caption'] = $this->SystemText();
+                    break;
+                case 'CentralPanel':
+                    $created = count(array_filter($this->CentralKeys(), function (string $key): bool {
+                        return @$this->GetIDForIdent($key) !== false;
+                    }));
+                    $item['caption'] = sprintf($this->Translate('Variables of the central unit (%d of %d created)'), $created, count($this->CentralKeys()));
+                    break;
+                case 'CentralValues':
+                    $item['values'] = $this->CentralRows();
+                    $item['rowCount'] = count($item['values']);
+                    break;
+                case 'PushVisu1Kind':
+                    $item['caption'] = $this->TargetKindText($this->ReadPropertyInteger('PushVisu1'));
+                    break;
+                case 'PushVisu2Kind':
+                    $item['caption'] = $this->TargetKindText($this->ReadPropertyInteger('PushVisu2'));
+                    break;
+                case 'PushRowFault':
+                case 'PushRowOffline':
+                case 'PushRowSilent':
+                case 'PushRowCommand':
+                    $item = $this->PushElements(substr($item['name'], 7));
+                    break;
+                case 'PushRowMaintenance':
+                    $reported = in_array('boiler.maintenancemessage', $this->Known(), true);
+                    $item = $this->PushElements('Maintenance', $reported, $reported ? '' : $this->Translate('not reported by the system'));
+                    break;
+                case 'FaultTargetInfo':
+                    $targets = array_map('IPS_GetName', $this->PushTargets());
+                    $item['caption'] = $targets === [] ? $this->Translate('Push: no target set yet (section "Notifications").')
+                        : sprintf($this->Translate('Push goes to: %s – set under "Notifications".'), implode(', ', $targets));
+                    break;
+                case 'FaultPackInfo':
+                    $item['caption'] = $this->FaultPackInfo();
+                    break;
+                case 'FaultLogPanel':
+                    $item['caption'] = sprintf($this->Translate('Fault log (%d entries)'), count($this->FaultLog()));
+                    break;
+                case 'FaultLog':
+                    $item['values'] = $this->FaultRows();
                     break;
             }
             $result[] = $item;

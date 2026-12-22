@@ -66,7 +66,7 @@
             "Name": "Name",
             "No connection to the EMS-ESP gateway": "Keine Verbindung zum EMS-ESP Gateway",
             "No connection to the EMS-ESP gateway – check the gateway at the top (\"Change gateway\").": "Keine Verbindung zum EMS-ESP Gateway – oben über „Gateway ändern“ prüfen.",
-            "No visualization is set in the gateway yet (\"Notifications\").": "Im Gateway ist noch keine Visualisierung eingestellt („Benachrichtigungen“).",
+            "No target is set in the gateway yet (\"Notifications\").": "Im Gateway ist noch kein Ziel eingestellt („Benachrichtigungen“).",
             "None": "Keine",
             "Outside temperature": "Außentemperatur",
             "Performance factor (heat ÷ electricity) – today, month, year, total": "Arbeitszahl (Wärme ÷ Strom) – heute, Monat, Jahr, gesamt",

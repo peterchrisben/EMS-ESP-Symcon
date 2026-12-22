@@ -31,6 +31,7 @@ foreach ([
     'VARIABLE_PRESENTATION_SWITCH' => '{60AE6B26-B3E2-BDB1-A3A9-BE232C2D1D8F}',
     'VARIABLE_PRESENTATION_SLIDER' => '{6B9CAEEC-5958-C223-30F7-BD36569FC57A}',
     'VARIABLE_PRESENTATION_WEB_CONTENT' => '{9DE1D610-5106-97FB-714D-1AADEDF8377A}',
+    'VARIABLE_PRESENTATION_DATE_TIME' => '{497C4845-27FA-6E4F-AE37-5D951D3BDBF9}', // placeholder GUID (stub only)
 ] as $name => $value) {
     if (!defined($name)) {
         define($name, $value); // GUID-Werte der Darstellungen sind Platzhalter, nur für Tests
@@ -232,6 +233,7 @@ function IPS_VariableExists(int $id): bool { return (Stub::$objects[$id]['type']
 /** Push messages of visualizations (tile visualization and WebFront): recorded in Stub::$pushes. */
 function VISU_PostNotification(int $id, string $title, string $text, string $icon, int $target): bool { Stub::$pushes[] = ['visu', $id, $title, $text]; return true; }
 function WFC_PushNotification(int $id, string $title, string $text, string $sound, int $target): bool { Stub::$pushes[] = ['webfront', $id, $title, $text]; return true; }
+function TUPO_SendMessage(int $id, string $title, string $message, int $priority): bool { Stub::$pushes[] = ['pushover', $id, $title, $message]; return true; }
 function IPS_InstanceExists(int $id): bool { return (Stub::$objects[$id]['type'] ?? '') === 'instance'; }
 function IPS_GetName(int $id): string { return Stub::$objects[$id]['name'] ?? ''; }
 function IPS_SetName(int $id, string $name): bool { Stub::$objects[$id]['name'] = $name; return true; }

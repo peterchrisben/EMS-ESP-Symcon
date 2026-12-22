@@ -6,6 +6,7 @@ Texts are collected from:
 - modules that use the trait EMSESPValues: libs/EMSESPValues.php and the texts of libs/EMSESPCatalog.php
   (basic selection, system sensors, bus states, switch-time words)
 - modules that use EMSESPStats::RESULTS: the names of the evaluation results
+- modules that use the traits EMSESPPush / EMSESPCentral: their texts; constants PUSH_MESSAGES and CENTRAL
 - <module>/form.json: caption / confirm / label
 Call: python3 tests/check_locale.py
 """
@@ -55,6 +56,19 @@ def stats_texts():
     return set(unescape(m) for m in re.findall(r"=>\s*\[" + STR + r",\s*" + STR, block) for m in [m[1]])
 
 
+def const_texts(php):
+    """Texts in the constants PUSH_MESSAGES (all strings of an entry) and CENTRAL (the name), translated with Translate($var)."""
+    texts = set()
+    m = re.search(r"const PUSH_MESSAGES\s*=\s*\[(.*?)\n    \];", php, re.S)
+    if m:
+        for entry in re.findall(r"=>\s*\[(.*?)\]\s*(?:,|$)", m.group(1), re.S):
+            texts.update(unescape(x) for x in re.findall(STR, entry))
+    m = re.search(r"const CENTRAL\s*=\s*\[(.*?)\n    \];", php, re.S)
+    if m:
+        texts.update(unescape(x) for x in re.findall(r"=>\s*\[" + STR, m.group(1)))
+    return texts
+
+
 def walk(node, texts):
     if isinstance(node, dict):
         for key in ("caption", "confirm", "label"):
@@ -76,6 +90,10 @@ for module in sorted(p.parent for p in root.glob("*/module.json")):
         texts |= php_texts(values) | catalog_texts()
     if "EMSESPStats::RESULTS" in php:
         texts |= stats_texts()
+    for trait in ("EMSESPPush", "EMSESPCentral"):
+        if re.search(r"^\s*use " + trait + r";", php, re.M):
+            texts |= php_texts((root / "libs" / (trait + ".php")).read_text(encoding="utf-8"))
+    texts |= const_texts(php)
     walk(json.loads((module / "form.json").read_text(encoding="utf-8")), texts)
     total += len(texts)
 

@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 10)
+**Aktuelle Version:** 1.1 (Build 11)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -101,9 +101,30 @@ Im Bereich „Wärmepumpe“ einer Wärmepumpe gibt es den Abschnitt „Auswertu
 - **Archiv:** Die Werte „heute“, „Monat“ und „Jahr“ fangen am Periodenbeginn wieder bei 0 an – als Standard archivieren, nicht als Zähler. Für eigene Tages- und Monatsgrafiken die Zähler (z. B. „Gesamtenergie“ und „Gesamtmessung“) anlegen und als Zähler archivieren.
 - Schalter, deren Zähler die Anlage nicht meldet, sind gesperrt („meldet die Anlage nicht“).
 
+### Gateway als Zentrale
+
+Das Gateway hat eigene Variablen zum Zustand der ganzen Anlage, auswählbar unter „Variablen der Zentrale“: Verbindung, Status, Letzte Meldung vom EMS-ESP, Firmware, Störung jetzt (nur wenn die Anlage einen Fehlercode meldet), Letzte Störung, Störungen seit Einrichten, Störungsprotokoll (Tabelle als Webinhalt, die letzten 10) und Wartung (nur wenn die Anlage einen Wartungsplan meldet: „am 18.12.2027“, „in 1200 h“, „fällig (H03)“, „kein Wartungsplan“). Grundauswahl: Verbindung, Status, Störung jetzt, Letzte Störung, Wartung.
+
+### Störungen
+
+Die Geräte melden ihren „Letzten Fehler“. Das Modul schreibt jeden neuen Eintrag ins Störungsprotokoll (unten im Gateway, die letzten 50, Klick zeigt Ursache und Maßnahme), mit Warnung im Meldungsfenster und auf Wunsch als Push-Nachricht. Was ein Gerät beim Einrichten schon meldet, kommt einmal ins Protokoll (mit *), aber ohne Warnung und Push.
+
+**Erklärungen:** Ist im EMS-ESP ein Fehlercode-Paket installiert (EMS-ESP → Einstellungen → Herunterladen/Hochladen, Pakete von github.com/emsesp/faultcodes), liest das Modul die Erklärung von dort und zeigt sie im Protokoll, in „Letzte Störung“ und in der Push-Nachricht. Es gelten dieselben Regeln wie in der EMS-ESP-Oberfläche (Marke, Gerät, Zusatzcode) – Symcon zeigt also dieselbe Erklärung bzw. ebenfalls keine. Das Modul liefert selbst keine Texte mit, die Erklärungen sind ohne Gewähr. Ein später installiertes Paket findet das Modul innerhalb einer Stunde.
+
 ### Push-Nachrichten
 
-Die Ziele stellt man einmal im Gateway unter „Benachrichtigungen“ ein: bis zu zwei Visualisierungen (Kachel-Visualisierung oder WebFront), „Test-Push senden“ prüft sie. Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen (zurzeit: Takt-Warnung im Bereich Wärmepumpe). Symcon schickt eine Push-Nachricht an alle Geräte, die in der Visualisierung „Empfange Nachrichten“ angehakt haben – ein einzelnes Gerät lässt sich nicht wählen. Titel werden nach 32, Texte nach 256 Zeichen abgeschnitten.
+Die Ziele stellt man einmal im Gateway unter „Benachrichtigungen“ ein: bis zu zwei Ziele – Kachel-Visualisierung, WebFront oder eine Instanz des Moduls „Pushover“ (Module Store), auch gemischt. Neben jedem Feld steht, was das Modul erkannt hat. „Test-Push senden“ prüft die Ziele. Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen – je Meldung ein Schalter (ab Werk aus) und „Text bearbeiten …“ mit Titel, Text, Platzhaltern, Vorschau, „Standardtext“ und „Test senden“:
+
+| Meldung | wo | Platzhalter |
+|---|---|---|
+| Neue Störung | Gateway → Störungen und Wartung | {Quelle}, {Code}, {Zusatzcode}, {Zeitraum}, {Bedeutung} |
+| Wartung fällig | Gateway → Störungen und Wartung | {Code} |
+| EMS-ESP offline | Gateway → Benachrichtigungen | {Name}, {Seit} |
+| Keine Meldungen seit 10 Minuten | Gateway → Benachrichtigungen | {Name}, {Seit} |
+| Befehl nicht übernommen | Gateway → Benachrichtigungen | {Wert}, {Gesendet}, {Gemeldet} |
+| Takt-Warnung | Bereich Wärmepumpe → Auswertung | {Starts}, {Schwelle}, {Laufzeit}, {Arbeitszahl} |
+
+Push gibt es nur beim Problem; die Erledigt-Meldungen stehen im Meldungsfenster. Bei einer Visualisierung geht die Nachricht an alle Geräte mit „Empfange Nachrichten“ (ein einzelnes Gerät lässt sich in Symcon nicht wählen), bei Pushover an die Geräte des Pushover-Kontos. Titel werden nach 32, Texte nach 256 Zeichen abgeschnitten.
 
 ## 5. Steuern
 

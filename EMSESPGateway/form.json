@@ -79,6 +79,83 @@
         },
         {
             "type": "ExpansionPanel",
+            "name": "CentralPanel",
+            "caption": "Variables of the central unit",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Variables about the state of the whole system, directly under this gateway. Tick what should be created."
+                },
+                {
+                    "type": "List",
+                    "name": "CentralValues",
+                    "caption": "",
+                    "rowCount": 9,
+                    "add": false,
+                    "delete": false,
+                    "loadValuesFromConfiguration": false,
+                    "columns": [
+                        {
+                            "caption": "Create",
+                            "name": "Show",
+                            "width": "90px",
+                            "edit": {
+                                "type": "CheckBox"
+                            }
+                        },
+                        {
+                            "caption": "Name",
+                            "name": "Name",
+                            "width": "300px"
+                        },
+                        {
+                            "caption": "Value",
+                            "name": "Value",
+                            "width": "auto"
+                        },
+                        {
+                            "caption": "Archive",
+                            "name": "Archive",
+                            "width": "190px"
+                        },
+                        {
+                            "caption": "Key",
+                            "name": "Key",
+                            "visible": false,
+                            "save": true
+                        }
+                    ],
+                    "values": []
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "Button",
+                            "caption": "Basic selection",
+                            "onClick": "IPS_RequestAction($id, 'CentralSelect', 'basic');"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "All",
+                            "onClick": "IPS_RequestAction($id, 'CentralSelect', 'all');"
+                        },
+                        {
+                            "type": "Button",
+                            "caption": "None",
+                            "onClick": "IPS_RequestAction($id, 'CentralSelect', 'none');"
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "Takes effect after \"Apply changes\". Archived variables stay when unticked.",
+                    "italic": true
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "name": "DisplayPanel",
             "caption": "Display",
             "items": [
@@ -101,6 +178,38 @@
         },
         {
             "type": "ExpansionPanel",
+            "name": "FaultPanel",
+            "caption": "Faults and maintenance",
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "The devices report their last fault. The module records every new entry – from the setup on; older entries are unknown to it."
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowFault",
+                    "items": []
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowMaintenance",
+                    "items": []
+                },
+                {
+                    "type": "Label",
+                    "name": "FaultTargetInfo",
+                    "caption": "",
+                    "italic": true
+                },
+                {
+                    "type": "Label",
+                    "name": "FaultPackInfo",
+                    "caption": ""
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "name": "NotifyPanel",
             "caption": "Notifications",
             "items": [
@@ -115,31 +224,74 @@
                         {
                             "type": "SelectInstance",
                             "name": "PushVisu1",
-                            "caption": "Visualization",
-                            "width": "320px"
+                            "caption": "Target (visualization or Pushover)",
+                            "width": "320px",
+                            "onChange": "IPS_RequestAction($id, 'TargetKind', json_encode(['PushVisu1Kind', $PushVisu1]));"
                         },
                         {
-                            "type": "Button",
-                            "caption": "Send test push",
-                            "onClick": "IPS_RequestAction($id, 'PushTest', json_encode([$PushVisu1, $PushVisu2]));"
+                            "type": "Label",
+                            "name": "PushVisu1Kind",
+                            "caption": ""
                         }
                     ]
                 },
                 {
-                    "type": "SelectInstance",
-                    "name": "PushVisu2",
-                    "caption": "Further visualization (optional)",
-                    "width": "320px"
+                    "type": "RowLayout",
+                    "valign": "bottom",
+                    "items": [
+                        {
+                            "type": "SelectInstance",
+                            "name": "PushVisu2",
+                            "caption": "Further target (optional)",
+                            "width": "320px",
+                            "onChange": "IPS_RequestAction($id, 'TargetKind', json_encode(['PushVisu2Kind', $PushVisu2]));"
+                        },
+                        {
+                            "type": "Label",
+                            "name": "PushVisu2Kind",
+                            "caption": ""
+                        }
+                    ]
                 },
                 {
                     "type": "Label",
-                    "caption": "Push goes to all devices that have \"Receive notifications\" ticked in the visualization.",
+                    "caption": "Choose a tile visualization, WebFront or Pushover instance. With a visualization the message goes to all devices with \"Receive notifications\", with Pushover to the devices of the Pushover account.",
                     "italic": true
                 },
                 {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "Button",
+                            "caption": "Send test push",
+                            "onClick": "IPS_RequestAction($id, 'TargetTest', json_encode([$PushVisu1, $PushVisu2]));"
+                        },
+                        {
+                            "type": "Label",
+                            "name": "PushResult",
+                            "caption": ""
+                        }
+                    ]
+                },
+                {
                     "type": "Label",
-                    "name": "PushResult",
-                    "caption": ""
+                    "caption": "Messages of the gateway",
+                    "bold": true
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowOffline",
+                    "items": []
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowSilent",
+                    "items": []
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowCommand",
+                    "items": []
                 }
             ]
         }
@@ -204,6 +356,73 @@
             "type": "Label",
             "name": "OldVariables",
             "caption": ""
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "FaultLogPanel",
+            "caption": "Fault log",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "List",
+                    "name": "FaultLog",
+                    "caption": "",
+                    "rowCount": 6,
+                    "add": false,
+                    "delete": false,
+                    "onSelectionChanged": "IPS_RequestAction($id, 'FaultDetails', $FaultLog['Index']);",
+                    "columns": [
+                        {
+                            "caption": "Reported",
+                            "name": "Time",
+                            "width": "170px"
+                        },
+                        {
+                            "caption": "Device",
+                            "name": "Device",
+                            "width": "160px"
+                        },
+                        {
+                            "caption": "Code",
+                            "name": "Code",
+                            "width": "130px"
+                        },
+                        {
+                            "caption": "Period as reported",
+                            "name": "Period",
+                            "width": "320px"
+                        },
+                        {
+                            "caption": "Explanation",
+                            "name": "Explanation",
+                            "width": "auto"
+                        },
+                        {
+                            "caption": "Index",
+                            "name": "Index",
+                            "visible": false
+                        }
+                    ],
+                    "values": []
+                },
+                {
+                    "type": "Label",
+                    "name": "FaultDetails",
+                    "caption": "Click an entry for cause and remedy. * = was already there at the setup.",
+                    "italic": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "What a code means is stated in the manual or service manual of the system.",
+                    "italic": true
+                },
+                {
+                    "type": "Button",
+                    "caption": "Clear log",
+                    "confirm": "Remove all entries of the fault log? The variables keep running.",
+                    "onClick": "IPS_RequestAction($id, 'ClearFaults', '');"
+                }
+            ]
         },
         {
             "type": "ExpansionPanel",
