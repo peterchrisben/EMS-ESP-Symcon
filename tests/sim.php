@@ -225,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 18)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 19)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -717,11 +717,23 @@ IPS_SetProperty($heat, 'Price', 28.5);
 IPS_ApplyChanges($heat);
 receive($gw, 'ems-esp/boiler_data', ['syspress' => 1.5]);
 check('Vor dem Umzug: alte Werte laufen weiter', val($heat, 'calc_cop_total') === 3.23 && vid($heat, 'calc_cop_day') === $oldCop, json_encode(val($heat, 'calc_cop_total')));
+// Warned today in the area "Wärmepumpe" already (attribute of build 17): the gateway learns it when the area starts
+$warnedToday = ['day' => date('Y-m-d'), 'starts' => 5];
+Stub::$instances[$heat]->__setAttr('StartsWarned', json_encode($warnedToday));
+IPS_ApplyChanges($heat);
 $configurator = Stub::CreateInstance('EMSESPConfigurator', [], 0, $gw);
 $create = configRows($configurator)['Auswertung']['create'] ?? null;
 check('Konfigurator bietet „Auswertung“ mit den alten Einstellungen an', $create !== null && $create['configuration']['Area'] === 'Eval' && $create['configuration']['Price'] === 28.5, json_encode($create));
 $eval = Stub::CreateInstance('EMSESPArea', $create['configuration'], 0, $gw);
 check('Umzug: gleiche ID, Name und Position bleiben', vid($eval, 'calc_cop_day') === $oldCop && vid($eval, 'calc_cop_total') === $oldTotal && vid($heat, 'calc_cop_day') === 0 && IPS_GetName($oldCop) === 'Meine Arbeitszahl' && Stub::$objects[$oldCop]['pos'] === 77);
+check('Umzug: heute schon gewarnt kommt mit', json_decode(Stub::$instances[$eval]->__getAttr('StartsWarned'), true) === $warnedToday, Stub::$instances[$eval]->__getAttr('StartsWarned'));
+IPS_SetProperty($eval, 'StartsWarning', 1);
+$warnings = logs('gestartet');
+Stub::$instances[$eval]->ReceiveData(json_encode(['Area' => 'Eval', 'Event' => 'stats', 'Stats' => ['Kind' => EMSESPStats::KIND_HP, 'Day' => date('Y-m-d'), 'Results' => ['starts_day' => 10, 'runtime_day' => 91.0]]]));
+check('Umzug: keine zweite Warnung am selben Tag', logs('gestartet') === $warnings && json_decode(Stub::$instances[$eval]->__getAttr('StartsWarned'), true)['starts'] === 10, Stub::$instances[$eval]->__getAttr('StartsWarned'));
+Stub::$instances[$eval]->__setAttr('StartsWarned', '{}');
+IPS_SetProperty($eval, 'StartsWarning', 0);
+IPS_ApplyChanges($eval);
 check('Umzug: nur was vorher da war', count(array_filter(vars($eval), fn($i) => str_starts_with($i, 'calc_'))) === 2, json_encode(vars($eval)));
 check('Einstellungen kommen jetzt von der Auswertung', json_decode(Stub::$instances[$gw]->__getAttr('HeatSettings'), true)['Instance'] === $eval);
 IPS_ApplyChanges($heat);
@@ -835,9 +847,10 @@ IPS_SetProperty($eval, 'StartsPush', true);
 IPS_SetProperty($eval, 'StartsPushTitle', '');
 IPS_ApplyChanges($eval);
 feed($gw, ['totalcompstarts' => 30]);
-check('Warnung als Push (leerer Titel → Standard)', Stub::$pushes === [['visu', $visu, 'Heizung taktet', 'Heute 7 Starts, im Schnitt – je Start – die Heizung taktet.']], json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
+check('Warnung als Push (leerer Titel → Standard)', Stub::$pushes === [['visu', $visu, 'Heizung taktet', 'Heute 7 Starts – die Heizung taktet.']], json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
 feed($gw, ['totalcompstarts' => 31]);
 check('Push nur einmal am Tag', count(Stub::$pushes) === 1);
+check('Meldung ohne Laufzeit: kein „im Schnitt –“', logs('7-mal gestartet (Warnung ab 5).') === 1 && logs('im Schnitt –') === 0, implode(' | ', array_slice(Stub::$log, -3)));
 
 // Untick: the variable goes
 select($eval, ['calc.cop_day' => false, 'calc.cop_total' => true, 'calc.starts_day' => true, 'calc.runtime_day' => true, 'calc.cost_day' => true]);

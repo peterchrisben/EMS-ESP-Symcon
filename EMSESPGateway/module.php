@@ -121,6 +121,7 @@ class EMSESPGateway extends IPSModule
         $this->RegisterAttributeString('LoadResult', '');
         $this->RegisterAttributeString('Stats', '{}');         // up to build 16: own counting – emptied, everything comes from the archive now
         $this->RegisterAttributeString('HeatSettings', '{}');  // settings of the area "Wärmepumpe/Kessel": own meter, price, warnings
+        $this->RegisterAttributeString('StartsWarned', '{}');  // last cycling warning of the area "Wärmepumpe/Kessel", for the move to "Auswertung"
         $this->RegisterAttributeString('DeviceInfo', '{}');    // device type => [{name, brand, product}] (fault code packs)
         $this->RegisterAttributeString('Faults', '[]');        // fault log, newest first
         $this->RegisterAttributeString('LastCodes', '{}');     // key "<device>.lastcode" => last text seen
@@ -307,6 +308,9 @@ class EMSESPGateway extends IPSModule
                 return json_encode(['ok' => true]);
             case 'Adopt':
                 return json_encode($this->Adopt((string) ($data['Area'] ?? ''), (int) ($data['Target'] ?? 0)), self::JSON_FLAGS);
+            case 'Warned':
+                $this->WriteAttributeString('StartsWarned', json_encode(is_array($data['Warned'] ?? null) ? $data['Warned'] : []));
+                return json_encode(['ok' => true]);
             case 'Push':
                 return json_encode($this->SendPush((string) ($data['Title'] ?? ''), (string) ($data['Text'] ?? '')), self::JSON_FLAGS);
             case 'Settings':
@@ -1074,7 +1078,11 @@ class EMSESPGateway extends IPSModule
         if ($selection !== []) {
             $this->LogMessage(sprintf($this->Translate('%d variables of "%s" moved to the area instance (same ID, archive stays).'), count($selection), $this->AreaCaption(EMSESPCatalog::EVAL)), KL_NOTIFY);
         }
-        return ['Moved' => count($selection), 'Selection' => (object) $selection];
+        return [
+            'Moved'     => count($selection),
+            'Selection' => (object) $selection,
+            'Warned'    => json_decode($this->ReadAttributeString('StartsWarned'), true)
+        ];
     }
 
     /** Configurator connected to this gateway, 0 = none. */

@@ -2,6 +2,12 @@
 
 ## Version 1.1
 
+### Build 19 (23.12.2026)
+
+#### Behoben
+- Takt-Warnung konnte am Tag des Umzugs in den Bereich „Auswertung“ ein zweites Mal kommen. „Heute schon gewarnt“ zieht jetzt mit um.
+- Warnung ohne gezählte Laufzeit (z. B. erster Start kurz nach Mitternacht): Meldung und Standardtext der Push-Nachricht lassen „im Schnitt …“ weg, statt „–“ zu zeigen. Eigene Texte bleiben, wie sie sind.
+
 ### Build 18 (22.12.2026)
 
 #### Neu

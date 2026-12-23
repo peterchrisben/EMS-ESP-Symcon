@@ -36,7 +36,7 @@
 | Störungsprotokoll | Unten im Gateway: 2 Einträge mit * (Regler A11 (1183), Wärmepumpe -- (5192)), keine Warnung beim Update | Build 11 | offen |
 | Neue Störung | Bei der nächsten echten Störung: Eintrag, Warnung, Push (Schalter an) | später | offen |
 | Wartung | Variable „Wartung“ zeigt „am 18.12.2027“ | Build 11 | offen |
-| Pushover | Pushover-Instanz als zweites Ziel, „Pushover“ steht daneben, Test-Push kommt an | Build 11 | offen |
+| Pushover | Pushover-Instanz als zweites Ziel, „Pushover“ steht daneben, Test-Push kommt an | Build 11 | ok (Stefan 23.12., Takt-Warnung kam an) |
 | Offline-Push | EMS-ESP kurz vom Strom → Push „EMS-ESP offline“ (Schalter an) | Build 11 | offen |
 | Kachel | Kachel-Visu: Gateway-Instanz als Kachel einfügen – Kopf, Werte, Heizkreise, Heute, Fuß richtig; hell und dunkel; auch in der App | Build 13 | offen |
 | Kachel klein | Kachel auf klein stellen: Zustand, Leistung, Außen, WW lesbar | Build 13 | offen |
@@ -57,3 +57,4 @@
 | Umzug Auswertung | Konfigurator → „Auswertung“ anlegen: berechnete Werte ziehen mit gleicher ID um, Preis/Warnung übernommen | Build 18 | offen |
 | Archiv-Knopf | „Fehlende jetzt archivieren“ → alles ✓, Zähler als Zähler | Build 18 | offen |
 | Schalter verknüpfen | Warmwasser → Steuerung: Taster ↔ Zirkulation aktiv, beide Richtungen; führt die Anlage den Befehl aus? | Build 18 | offen |
+| Umzug mit Warnung | Takt-Warnung kam heute schon, dann „Auswertung“ anlegen → keine zweite am selben Tag | Build 19 | offen |

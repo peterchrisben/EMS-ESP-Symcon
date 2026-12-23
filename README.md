@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 18)
+**Aktuelle Version:** 1.1 (Build 19)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -125,7 +125,7 @@ Eigener Abschnitt im Bereich „Auswertung“. Braucht Starts und Laufzeit als Z
 
 - **Warnung unter Minuten je Start:** ab 4 Starts am Tag gilt eine mittlere Laufzeit darunter als Takten. Das EMS-ESP selbst markiert einen Tag unter 10 min je Start (Wärmepumpe) bzw. 5 min (Brenner) – das ist ein guter Wert. 0 = aus.
 - **Warnung ab Starts pro Tag:** zusätzlich bei sehr vielen Starts. 0 = aus.
-- Höchstens eine Warnung am Tag im Meldungsfenster, am nächsten Tag die Erledigt-Meldung. Mit „Warnung auch als Push-Nachricht senden“ kommt sie zusätzlich aufs Handy. „Text bearbeiten …“: Platzhalter {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl}.
+- Höchstens eine Warnung am Tag im Meldungsfenster, am nächsten Tag die Erledigt-Meldung. Mit „Warnung auch als Push-Nachricht senden“ kommt sie zusätzlich aufs Handy. „Text bearbeiten …“: Platzhalter {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl}. Ist noch keine Laufzeit gezählt (kurz nach Mitternacht), lässt der Standardtext sie weg.
 
 ### Gateway als Zentrale
 

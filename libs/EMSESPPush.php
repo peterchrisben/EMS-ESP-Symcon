@@ -6,7 +6,8 @@ declare(strict_types=1);
  * Push messages with a text the user can edit (pattern of the module rules, section 7).
  *
  * The using class lists its messages in the constant PUSH_MESSAGES:
- *   name => [caption of the switch, default title, default text, help text with the placeholders, caption of the dialog]
+ *   name => [caption of the switch, default title, default text, help text with the placeholders, caption of the dialog,
+ *            optional: [placeholder, default text to use while this placeholder has no value]]
  * (English, German in locale.json). Per message the class gets the properties <name>Push (bool, off),
  * <name>PushTitle and <name>PushText (default texts), and in the form a switch plus the button
  * "Edit text …" with a dialog (title, text, placeholders, preview, default text, send test).
@@ -127,6 +128,10 @@ trait EMSESPPush
         [, $defaultTitle, $defaultText] = self::PUSH_MESSAGES[$name];
         $title = trim($title) !== '' ? $title : $this->Translate($defaultTitle);
         $text = trim($text) !== '' ? $text : $this->Translate($defaultText);
+        [$needed, $short] = self::PUSH_MESSAGES[$name][5] ?? ['', ''];
+        if ($needed !== '' && $text === $this->Translate($defaultText) && in_array(trim((string) ($fill[$needed] ?? '')), ['', '–'], true)) {
+            $text = $this->Translate($short);
+        }
         $fill = array_map(static function ($value): string {
             return trim((string) $value) !== '' ? (string) $value : '–';
         }, $fill);

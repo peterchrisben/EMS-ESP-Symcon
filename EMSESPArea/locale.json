@@ -7,6 +7,7 @@
             "%d min": "%d Min",
             "%d of %d archived": "%d von %d archiviert",
             "%d of %d values created": "%d von %d Werten angelegt",
+            "%s started %d times today (warning from %d).": "%s heute schon %d-mal gestartet (Warnung ab %d).",
             "%s started %d times today (warning from %d) – on average %s per start. Many short runs point to cycling.": "%s heute schon %d-mal gestartet (Warnung ab %d) – im Schnitt %s je Start. Viele kurze Läufe deuten auf Takten hin.",
             "%s starts": "%s Starts",
             "%s · as text": "%s · als Text",
@@ -217,6 +218,7 @@
             "switches": "schaltet",
             "today": "heute",
             "yes": "ja",
+            "{Starts} starts today – the heat source is cycling.": "Heute {Starts} Starts – die Heizung taktet.",
             "{Starts} starts today, on average {Laufzeit} per start – the heat source is cycling.": "Heute {Starts} Starts, im Schnitt {Laufzeit} je Start – die Heizung taktet.",
             "– please select –": "– bitte wählen –",
             "€/kWh": "€/kWh"
