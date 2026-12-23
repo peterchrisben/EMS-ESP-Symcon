@@ -225,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 19)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 20)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -751,6 +751,10 @@ check('Neustart ohne Werte: Variablen bleiben', vid($eval, 'calc_cop_day') === $
 $restart->setValue(Stub::$instances[$gw], $kept);
 Stub::$instances[$gw]->TestBuffer('Values', json_encode($kept));
 IPS_SetName($oldCop, 'Arbeitszahl heute');
+// After an update the area can start before the gateway is ready: it comes back with the next message (Stefan 23.12.)
+Stub::$objects[$eval]['status'] = 201;
+receive($gw, 'ems-esp/boiler_data', ['syspress' => 1.6]);
+check('Auswertung kommt nach „Keine Verbindung“ von selbst zurück', Stub::$objects[$eval]['status'] === 102, (string) Stub::$objects[$eval]['status']);
 IPS_SetProperty($eval, 'Price', 0.0);
 $fresh = Stub::CreateInstance('EMSESPArea', ['Area' => 'Eval'], 0, Stub::CreateInstance('EMSESPTest'));
 unset(Stub::$objects[$fresh], Stub::$instances[$fresh]);
@@ -788,6 +792,8 @@ feed($gw, [
 ]);
 check('Arbeitszahl heute 38,4 ÷ 9,1', val($eval, 'calc_cop_day') === 4.22, var_export(val($eval, 'calc_cop_day'), true));
 check('Starts heute (Integer)', val($eval, 'calc_starts_day') === 7 && Stub::$objects[vid($eval, 'calc_starts_day')]['vtype'] === 1);
+$evaluated = json_decode(Stub::$instances[$gw]->ForwardData(json_encode(['Function' => 'Data', 'Area' => 'Eval'])), true)['Stats']['Results'] ?? [];
+check('Heizen/Warmwasser getrennt: Monat und Jahr ohne Archivzeile des laufenden Zeitraums', ($evaluated['copheat_month'] ?? 0) > 0 && ($evaluated['copdhw_year'] ?? 0) > 0 && $evaluated['copheat_month'] === $evaluated['copheat_day'], json_encode($evaluated));
 check('Laufzeit je Start 364 ÷ 7', val($eval, 'calc_runtime_day') === 52.0, var_export(val($eval, 'calc_runtime_day'), true));
 check('Name ohne „berechnet“', IPS_GetName(vid($eval, 'calc_cop_day')) === 'Arbeitszahl heute');
 check('0 wird als „–“ angezeigt', str_contains(Stub::$objects[vid($eval, 'calc_starts_day')]['profile']['INTERVALS'] ?? '', '"ConstantValue":"–"'));

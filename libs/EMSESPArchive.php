@@ -71,9 +71,15 @@ final class EMSESPArchive
         return $rows;
     }
 
-    /** Growth of the counters in one whole day, month or year. */
+    /**
+     * Growth of the counters in one whole day, month or year. The running month and year are added up from their days:
+     * the archive does not reliably have a row for them yet.
+     */
     public function Period(array $ids, string $period, int $begin): float
     {
+        if ($period !== 'day' && $begin === EMSESPStats::Begin($period, $this->now)) {
+            return $this->Growth($ids, $begin, $this->now);
+        }
         $sum = 0.0;
         foreach ($ids as $id) {
             $sum += $this->Level($id, $period)[$begin] ?? 0.0;

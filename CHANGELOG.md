@@ -2,6 +2,12 @@
 
 ## Version 1.1
 
+### Build 20 (23.12.2026)
+
+#### Behoben
+- Bereich „Auswertung“ blieb nach einem Modul-Update auf „Keine Verbindung zum EMS-ESP Gateway“ stehen, und seine Werte liefen nicht weiter. Er meldet sich jetzt mit der nächsten Meldung der Anlage von selbst wieder an.
+- Arbeitszahl Heizen und Warmwasser: Monat und Jahr zeigten „–“, obwohl „heute“ einen Wert hatte. Der laufende Monat und das laufende Jahr werden jetzt aus den Tageswerten des Archivs zusammengezählt.
+
 ### Build 19 (23.12.2026)
 
 #### Behoben

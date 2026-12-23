@@ -58,3 +58,5 @@
 | Archiv-Knopf | „Fehlende jetzt archivieren“ → alles ✓, Zähler als Zähler | Build 18 | offen |
 | Schalter verknüpfen | Warmwasser → Steuerung: Taster ↔ Zirkulation aktiv, beide Richtungen; führt die Anlage den Befehl aus? | Build 18 | offen |
 | Umzug mit Warnung | Takt-Warnung kam heute schon, dann „Auswertung“ anlegen → keine zweite am selben Tag | Build 19 | offen |
+| Auswertung nach Update | Modul aktualisieren → Bereich „Auswertung“ ist spätestens nach einer Minute wieder verbunden, Werte laufen weiter | Build 20 | offen |
+| Monat/Jahr getrennt | Arbeitszahl Heizen und Warmwasser: Monat und Jahr zeigen Werte statt „–“ | Build 20 | offen |

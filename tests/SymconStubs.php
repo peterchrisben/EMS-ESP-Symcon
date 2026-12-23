@@ -259,6 +259,9 @@ function AC_GetAggregatedValues(int $archive, int $id, int $span, int $start, in
         }
         $result = [];
         foreach ($rows as $begin => $list) {
+            if (in_array($span, [3, 4], true) && $begin === mktime(0, 0, 0, $span === 3 ? (int) date('n', $end) : 1, 1, (int) date('Y', $end))) {
+                continue; // Stefan 23.12.: no row for the running month and year (the one $end lies in)
+            }
             if ($begin >= $start && $begin <= $end) {
                 $result[] = ['TimeStamp' => $begin, 'Avg' => !empty(Stub::$counter[$id]) ? array_sum($list) : array_sum($list) / count($list)];
             }

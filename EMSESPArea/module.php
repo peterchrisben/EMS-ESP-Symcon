@@ -149,8 +149,14 @@ class EMSESPArea extends IPSModule
                 $this->CreateValues(is_array($data['Keys'] ?? null) ? $data['Keys'] : []);
                 break;
             case 'stats':
-                if (!is_array($data['Stats'] ?? null) || $this->GetStatus() !== 102) {
+                if (!is_array($data['Stats'] ?? null)) {
                     break;
+                }
+                if ($this->GetStatus() !== 102) {
+                    $this->Activate(); // e.g. after a module update: this area started before the gateway was ready
+                    if ($this->GetStatus() !== 102) {
+                        break;
+                    }
                 }
                 $known = $this->Data();
                 $known['Stats'] = $data['Stats'];
