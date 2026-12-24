@@ -192,6 +192,11 @@
                 },
                 {
                     "type": "RowLayout",
+                    "name": "PushRowFaultOver",
+                    "items": []
+                },
+                {
+                    "type": "RowLayout",
                     "name": "PushRowMaintenance",
                     "items": []
                 },
@@ -475,7 +480,12 @@
                         {
                             "caption": "Device",
                             "name": "Device",
-                            "width": "160px"
+                            "width": "150px"
+                        },
+                        {
+                            "caption": "Kind",
+                            "name": "Kind",
+                            "width": "110px"
                         },
                         {
                             "caption": "Code",
@@ -483,9 +493,9 @@
                             "width": "130px"
                         },
                         {
-                            "caption": "Period as reported",
-                            "name": "Period",
-                            "width": "320px"
+                            "caption": "State",
+                            "name": "State",
+                            "width": "250px"
                         },
                         {
                             "caption": "Explanation",

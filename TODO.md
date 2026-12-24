@@ -64,3 +64,5 @@
 | Laufzeit | Nach 10 Minuten geht der Regler auf den vorherigen Modus; nochmal drücken verlängert | Build 21 | offen |
 | Laufzeit und Neustart | Symcon während der Laufzeit neu starten → schaltet danach trotzdem zurück | Build 21 | offen |
 | Schalter mit Laufzeit | Boolean-Schalter mit Laufzeit → geht nach der Zeit selbst wieder auf aus | Build 21 | offen |
+| Störung Beginn/Ende | Nächste echte Störung: ein Eintrag „besteht seit“, danach „erledigt“, eine Warnung, eine Erledigt-Meldung | Build 22 | offen |
+| Wartungscode | Kessel mit Fehlercode-Paket: H03 steht als „Wartung“ im Protokoll | Build 22 | offen |

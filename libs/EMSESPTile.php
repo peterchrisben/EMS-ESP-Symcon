@@ -213,24 +213,22 @@ trait EMSESPTile
         return $energy;
     }
 
-    /** A fault reported by the system right now, or a new one of the last 24 hours. */
+    /** A fault reported by the system right now, one that still persists, or a new one of the last 24 hours (with its end). */
     private function TileFault(): ?array
     {
         $now = $this->ErrorCode();
         if ($now !== '') {
             return ['code' => $now, 'text' => '', 'time' => ''];
         }
-        foreach ($this->FaultLog() as $entry) {
-            if (!empty($entry['initial'])) {
+        foreach ($this->OnlyFaults() as $entry) {
+            $open = $entry['state'] === EMSESPFaults::OPEN;
+            if (!$open && (!empty($entry['initial']) || time() - (int) $entry['time'] > self::$tileSpan)) {
                 continue;
-            }
-            if (time() - (int) $entry['time'] > self::$tileSpan) {
-                break;
             }
             return [
                 'code' => $entry['device'] . ': ' . EMSESPFaults::CodeText($entry),
                 'text' => (string) ($entry['title'] ?? ''),
-                'time' => date('H:i', (int) $entry['time'])
+                'time' => $open || $entry['state'] === EMSESPFaults::OVER ? $this->FaultState($entry) : date('H:i', (int) $entry['time'])
             ];
         }
         return null;

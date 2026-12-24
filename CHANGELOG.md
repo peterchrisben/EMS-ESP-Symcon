@@ -2,6 +2,21 @@
 
 ## Version 1.1
 
+### Build 22 (24.12.2026)
+
+#### Neu
+- Störungsprotokoll mit Spalte „Stand“: besteht seit …, erledigt … oder Ende unbekannt. Offene Störungen sind rot hinterlegt.
+- Spalte „Art“: Störung oder Wartung, wie es im Fehlercode-Paket steht. Ohne Paket oder bei unbekanntem Code: Störung.
+- Erledigt-Meldung, wenn eine Störung vorbei ist, auf Wunsch auch als Push-Nachricht (Schalter „Störung erledigt“, ab Werk aus).
+
+#### Geändert
+- Wartungscodes (z. B. H03) laufen über „Wartung fällig“ statt über „Neue Störung“, auch bei der Push-Nachricht.
+- „Letzte Störung“ zeigt den Stand mit an. „Letzte Störung“ und „Störungen seit Einrichten“ zählen keine Wartungen mehr.
+- Kachel: Eine Störung, die noch besteht, bleibt auch nach 24 Stunden stehen, eine beendete zeigt „erledigt“.
+
+#### Behoben
+- Das Ende einer Störung konnte als neue Störung ins Protokoll kommen, mit zweiter Warnung und Push-Nachricht. Doppelte Einträge im vorhandenen Protokoll werden zusammengefasst.
+
 ### Build 21 (24.12.2026)
 
 #### Neu

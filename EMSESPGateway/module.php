@@ -53,6 +53,9 @@ class EMSESPGateway extends IPSModule
         'Fault'       => ['New fault also as push message', 'Fault at the heating', '{Quelle}: {Code} ({Zusatzcode}), {Zeitraum} – {Bedeutung}',
             'Placeholders: {Quelle} = device that reports it, {Code} = code, {Zusatzcode} = additional code, {Zeitraum} = period as reported, {Bedeutung} = explanation from the fault code pack. At most 256 characters.',
             'Push message for a new fault'],
+        'FaultOver'   => ['Fault over as push message', 'Fault is over', '{Quelle}: {Code} ({Zusatzcode}) is over, {Zeitraum} – {Bedeutung}',
+            'Placeholders: {Quelle} = device that reports it, {Code} = code, {Zusatzcode} = additional code, {Zeitraum} = period as reported, {Bedeutung} = explanation from the fault code pack. At most 256 characters.',
+            'Push message when a fault is over'],
         'Maintenance' => ['Maintenance due also as push message', 'Maintenance due', 'The heating reports: maintenance due ({Code}).',
             'Placeholder: {Code} = maintenance message (e.g. H03). At most 256 characters.',
             'Push message when maintenance is due'],
@@ -737,7 +740,8 @@ class EMSESPGateway extends IPSModule
         $host = (string) ($this->ReadJson('Info')['hostname'] ?? 'ems-esp');
         switch ($name) {
             case 'Fault':
-                $last = $this->FaultLog()[0] ?? null;
+            case 'FaultOver':
+                $last = $this->LastFault();
                 return $last !== null ? $this->FaultFill($last)
                     : ['{Quelle}' => $this->Translate('Controller'), '{Code}' => 'A11', '{Zusatzcode}' => '1010', '{Zeitraum}' => date('d.m.Y H:i'), '{Bedeutung}' => $this->Translate('no explanation in the fault code pack')];
             case 'Maintenance':
@@ -1374,7 +1378,8 @@ class EMSESPGateway extends IPSModule
         $here = $this->Translate('gateway');
         $lines = [
             [$this->Translate('New fault'), $here, $this->Translate('new entry in "last fault" of a device'), $this->ReadPropertyBoolean('FaultPush')],
-            [$this->Translate('Maintenance due'), $here, $this->Translate('maintenance message of the boiler'), $this->ReadPropertyBoolean('MaintenancePush')],
+            [$this->Translate('Fault over'), $here, $this->Translate('the device reports the end of the fault'), $this->ReadPropertyBoolean('FaultOverPush')],
+            [$this->Translate('Maintenance due'), $here, $this->Translate('maintenance message of the boiler or maintenance code'), $this->ReadPropertyBoolean('MaintenancePush')],
             [$this->Translate('EMS-ESP offline'), $here, $this->Translate('EMS-ESP leaves MQTT'), $this->ReadPropertyBoolean('OfflinePush')],
             [$this->Translate('No messages'), $here, $this->Translate('10 minutes nothing from EMS-ESP'), $this->ReadPropertyBoolean('SilentPush')],
             [$this->Translate('Command not taken over'), $here, $this->Translate('the system reports another value'), $this->ReadPropertyBoolean('CommandPush')]
@@ -1476,13 +1481,15 @@ class EMSESPGateway extends IPSModule
                     $item['caption'] = $this->TargetKindText($this->ReadPropertyInteger('PushVisu2'));
                     break;
                 case 'PushRowFault':
+                case 'PushRowFaultOver':
                 case 'PushRowOffline':
                 case 'PushRowSilent':
                 case 'PushRowCommand':
                     $item = $this->PushElements(substr($item['name'], 7));
                     break;
                 case 'PushRowMaintenance':
-                    $reported = in_array('boiler.maintenancemessage', $this->Known(), true);
+                    // as maintenance message, or as a code the fault code pack calls maintenance
+                    $reported = in_array('boiler.maintenancemessage', $this->Known(), true) || ($this->ReadJson('FaultPacks')['packs'] ?? []) !== [];
                     $item = $this->PushElements('Maintenance', $reported, $reported ? '' : $this->Translate('not reported by the system'));
                     break;
                 case 'MessagesOverview':

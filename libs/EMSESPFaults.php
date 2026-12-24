@@ -19,6 +19,11 @@ final class EMSESPFaults
     /** Entries in the HTML table for the visualization. */
     public const HTML_MAX = 10;
 
+    /** State of a fault: persists, is over, end unknown. */
+    public const OPEN = 'open';
+    public const OVER = 'over';
+    public const LOST = 'lost';
+
     /**
      * "A11(1183) 18.12.2026 15:47-18.12.2026 16:01", " --(5192) 20.12.2026 08:29 - 20.12.2026 08:29",
      * "6A(227) 01.02.2026 10:00 (12 min)" → ['code' => 'A11', 'number' => 1183, 'period' => '18.12.2026 15:47 – 18.12.2026 16:01'].
@@ -40,6 +45,84 @@ final class EMSESPFaults
         return ['code' => $m[1] !== '' ? $m[1] : '--', 'number' => (int) $m[2], 'period' => $period];
     }
 
+    /**
+     * Beginning and end of a "last fault": ['start' => Unix time or 0, 'end' => Unix time or 0, 'state' => OPEN | OVER | ''].
+     * EMS-ESP writes "… - now" while a fault persists, "… - 18.12.2026 16:01" or "… (12 min)" when it is over, and
+     * "… - @uptime 1234 min" if the device had no clock at the end. Without a date (only operating time) nothing is known.
+     */
+    public static function Span(string $raw): array
+    {
+        $date = '(\d{2}\.\d{2}\.\d{4} \d{2}:\d{2})';
+        $none = ['start' => 0, 'end' => 0, 'state' => ''];
+        if (!preg_match('/\)\s*' . $date . '\s*(.*)$/', trim($raw), $m)) {
+            return $none;
+        }
+        $start = self::Time($m[1]);
+        $rest = trim($m[2]);
+        if (preg_match('/^-\s*now$/i', $rest)) {
+            return ['start' => $start, 'end' => 0, 'state' => self::OPEN];
+        }
+        if (preg_match('/^-\s*' . $date . '$/', $rest, $e)) {
+            return ['start' => $start, 'end' => self::Time($e[1]), 'state' => self::OVER];
+        }
+        if (preg_match('/^\((\d+) min\)$/', $rest, $e)) {
+            return ['start' => $start, 'end' => $start + (int) $e[1] * 60, 'state' => self::OVER];
+        }
+        return ['start' => $start, 'end' => 0, 'state' => strpos($rest, '@uptime') !== false ? self::OVER : ''];
+    }
+
+    private static function Time(string $text): int
+    {
+        $time = DateTime::createFromFormat('!d.m.Y H:i', $text);
+        return $time === false ? 0 : $time->getTimestamp();
+    }
+
+    /**
+     * Entries with start, end and state, and one entry per fault: up to build 21 the end of a fault was a second entry.
+     * An open fault followed by another one of the same device is LOST – EMS-ESP reports only the last one, so its end is unknown.
+     * $log is newest first.
+     */
+    public static function Normalize(array $log): array
+    {
+        $result = [];
+        foreach ($log as $entry) {
+            $entry = array_merge($entry, self::Span((string) ($entry['raw'] ?? '')));
+            $same = self::Find($result, $entry);
+            if ($same !== null) {
+                // the newer entry knows the state, the older one when it was reported first
+                $result[$same]['time'] = $entry['time'];
+                $result[$same]['initial'] = !empty($entry['initial']);
+                continue;
+            }
+            if ($entry['state'] === self::OPEN && in_array($entry['type'] ?? '', array_column($result, 'type'), true)) {
+                $entry['state'] = self::LOST;
+            }
+            $result[] = $entry;
+        }
+        return $result;
+    }
+
+    /** Position of the entry about the same fault: same device, code, additional code and beginning. */
+    public static function Find(array $log, array $fault): ?int
+    {
+        if ($fault['start'] === 0) {
+            return null;
+        }
+        foreach ($log as $i => $entry) {
+            if ($entry['start'] === $fault['start'] && $entry['code'] === $fault['code'] && $entry['number'] === $fault['number']
+                && ($entry['type'] ?? '') === ($fault['type'] ?? '')) {
+                return $i;
+            }
+        }
+        return null;
+    }
+
+    /** Maintenance message according to the pack (severity "service" or class W "Wartungsmeldungen"), otherwise a fault. */
+    public static function IsMaintenance(array $entry): bool
+    {
+        return ($entry['severity'] ?? '') === 'service' || ($entry['classID'] ?? '') === 'W';
+    }
+
     /** "A11 (1183)", "-- (5192)", "H07". */
     public static function CodeText(array $fault): string
     {
@@ -49,7 +132,7 @@ final class EMSESPFaults
     /**
      * Looks a fault up in a pack. $device = ['brand' => …, 'product' => int|null, 'name' => …],
      * $boilerBrand = brand of the boiler/heat pump (for devices without brand, e.g. a controller).
-     * Returns ['title', 'cause', 'remedy', 'class', 'severity'] or null ("not in the database").
+     * Returns ['title', 'cause', 'remedy', 'class', 'classID', 'severity'] or null ("not in the database").
      */
     public static function Lookup(array $pack, string $code, ?int $number, array $device, string $boilerBrand): ?array
     {
@@ -82,6 +165,7 @@ final class EMSESPFaults
             'cause'    => trim((string) $found[4]),
             'remedy'   => trim((string) $found[5]),
             'class'    => trim((string) ($class['title'] ?? '')),
+            'classID'  => (string) $found[2],
             'severity' => (string) ($class['severity'] ?? '')
         ];
     }
@@ -180,26 +264,23 @@ final class EMSESPFaults
         return $ofBrand[0] ?? null;
     }
 
-    /** HTML table of the newest entries for the visualization (no JavaScript, own class prefix). */
-    public static function Html(array $log, array $headers, string $empty): string
+    /** HTML table of the newest entries for the visualization (no JavaScript, own class prefix). Rows: ['cells' => texts, 'open' => bool]. */
+    public static function Html(array $rows, array $headers, string $empty): string
     {
         $style = '<style>.emsesp-faults{width:100%;border-collapse:collapse}'
             . '.emsesp-faults th,.emsesp-faults td{text-align:left;padding:4px 8px;border-bottom:1px solid rgba(128,128,128,.3);vertical-align:top}'
-            . '.emsesp-faults th{font-weight:600}</style>';
-        if ($log === []) {
+            . '.emsesp-faults th{font-weight:600}.emsesp-faults .open td{background:rgba(220,60,50,.2)}</style>';
+        if ($rows === []) {
             return $style . '<div class="emsesp-faults">' . htmlspecialchars($empty) . '</div>';
         }
-        $html = $style . '<table class="emsesp-faults"><tr>';
-        foreach ($headers as $header) {
-            $html .= '<th>' . htmlspecialchars($header) . '</th>';
-        }
-        $html .= '</tr>';
-        foreach (array_slice($log, 0, self::HTML_MAX) as $entry) {
-            $html .= '<tr><td>' . htmlspecialchars(date('d.m. H:i', (int) $entry['time'])) . '</td>'
-                . '<td>' . htmlspecialchars((string) $entry['device']) . '</td>'
-                . '<td>' . htmlspecialchars(self::CodeText($entry)) . '</td>'
-                . '<td>' . htmlspecialchars((string) $entry['period']) . '</td>'
-                . '<td>' . htmlspecialchars((string) ($entry['title'] ?? '')) . '</td></tr>';
+        $line = static function (string $tag, array $cells): string {
+            return implode('', array_map(static function ($cell) use ($tag): string {
+                return '<' . $tag . '>' . htmlspecialchars((string) $cell) . '</' . $tag . '>';
+            }, $cells));
+        };
+        $html = $style . '<table class="emsesp-faults"><tr>' . $line('th', $headers) . '</tr>';
+        foreach (array_slice($rows, 0, self::HTML_MAX) as $row) {
+            $html .= ($row['open'] ? '<tr class="open">' : '<tr>') . $line('td', $row['cells']) . '</tr>';
         }
         return $html . '</table>';
     }

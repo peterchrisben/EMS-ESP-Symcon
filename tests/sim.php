@@ -225,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 21)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 22)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -869,12 +869,13 @@ check('Heizkosten ohne Preis: Hinweis', str_contains(json_encode(item(form($eval
 $pack = [
     'type' => 'faultpack', 'format' => 1, 'brand' => 'buderus', 'lang' => 'de', 'version' => 'test',
     'applies' => ['unbranded_with_boiler' => true],
-    'classes' => ['A' => ['title' => 'Testklasse', 'severity' => 'warn']],
+    'classes' => ['A' => ['title' => 'Testklasse', 'severity' => 'warn'], '18' => ['title' => 'Testwartung', 'severity' => 'service']],
     'scopes' => ['hp' => ['name' => 'Testwärmepumpe', 'products' => [8]]],
     'codes' => [
         ['A11', 801, 'A', 'Allgemeiner Testfehler', 'Ursache 801', 'Maßnahme 801'],
         ['A11', 1183, 'A', 'Testfehler nur Wärmepumpe', 'Ursache 1183', 'Maßnahme 1183', '', 'hp'],
-        ['H07', null, 'A', 'Test ohne Zusatzcode', '', '']
+        ['H07', null, 'A', 'Test ohne Zusatzcode', '', ''],
+        ['H03', 1013, '18', 'Testwartung fällig', '', '']
     ]
 ];
 $hp = ['brand' => 'Buderus', 'product' => 8, 'name' => 'XCU_THH'];
@@ -897,6 +898,7 @@ check('Zentrale: Titel mit Anzahl', str_starts_with(item($f, 'CentralPanel')['ca
 check('Status-Variable', str_starts_with((string) val($gw, 'Status'), 'Verbunden · Logatherm WLW186i-12 TP70'), (string) val($gw, 'Status'));
 check('Wartung: kein Wartungsplan', val($gw, 'Maintenance') === 'kein Wartungsplan', (string) val($gw, 'Maintenance'));
 check('Push-Zeilen im Formular', findItem($f['elements'], 'FaultPush') !== null && findItem($f['elements'], 'OfflinePush') !== null && findItem($f['elements'], 'CommandPush') !== null);
+check('Neuer Schalter: Störung erledigt', findItem($f['elements'], 'FaultOverPush') !== null);
 $maint = findItem($f['elements'], 'MaintenancePush');
 check('Wartung fällig: gesperrt, Anlage meldet keine Wartungsmeldung', ($maint['enabled'] ?? true) === false && str_contains($maint['caption'], 'meldet die Anlage nicht'), json_encode($maint, JSON_UNESCAPED_UNICODE));
 
@@ -961,7 +963,62 @@ Stub::$pushes = [];
 receive($gw, 'ems-esp/boiler_data', ['maintenancemessage' => 'H03']);
 check('Wartung fällig: Warnung, Push, Text', logs('[WARNING] Wartung fällig (H03)') === 1 && count(Stub::$pushes) === 2 && val($gw, 'Maintenance') === 'fällig (H03)', (string) val($gw, 'Maintenance'));
 receive($gw, 'ems-esp/boiler_data', ['maintenancemessage' => 'H00']);
-check('Wartung zurückgesetzt: Erledigt', logs('[NOTIFY] Wartungsmeldung zurückgesetzt') === 1 && val($gw, 'Maintenance') === 'am 18.12.2027');
+// Beginning and end of a fault are one entry (Build 22)
+$faults = fn() => json_decode(Stub::$instances[$gw]->__getAttr('Faults'), true);
+$code = fn(string $raw) => receive($gw, 'ems-esp/thermostat_data', ['lastcode' => $raw]);
+$year = date('Y');
+check('Zeitraum: besteht, vorbei, Dauer, ohne Uhr', EMSESPFaults::Span('A11(1) 24.12.2026 15:47 - now')['state'] === 'open'
+    && EMSESPFaults::Span('A11(1) 24.12.2026 15:47-24.12.2026 16:01')['end'] === strtotime('2026-12-24 16:01')
+    && EMSESPFaults::Span('A11(1) 24.12.2026 15:47 (12 min)')['end'] === strtotime('2026-12-24 15:59')
+    && EMSESPFaults::Span('A11(1) 24.12.2026 15:47 - @uptime 55 min')['state'] === 'over'
+    && EMSESPFaults::Span('A11(1) @uptime 12 - 55 min')['start'] === 0);
+IPS_SetProperty($gw, 'FaultOverPush', true);
+IPS_ApplyChanges($gw);
+$n = count($faults());
+$warned = logs('Störung gemeldet');
+Stub::$pushes = [];
+$code("A11(801) 23.12.$year 10:00 - now");
+$r = rows(form($gw), 'FaultLog')[0];
+check('Offene Störung: Stand, Art, rot', $r['State'] === 'besteht seit 23.12. 10:00' && $r['Kind'] === 'Störung' && $r['rowColor'] === '#FFC0C0', json_encode($r, JSON_UNESCAPED_UNICODE));
+check('Offene Störung: eine Warnung, Push „seit“', logs('Störung gemeldet') === $warned + 1 && count(Stub::$pushes) === 2 && str_contains(Stub::$pushes[1][3], "seit 23.12.$year 10:00"), json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
+check('Letzte Störung mit Stand', str_contains((string) val($gw, 'LastFault'), 'besteht seit 23.12. 10:00'), (string) val($gw, 'LastFault'));
+check('Webinhalt: offene Zeile hervorgehoben', str_contains((string) val($gw, 'FaultLog'), '<tr class="open">'));
+Stub::$pushes = [];
+$code("A11(801) 23.12.$year 10:00-23.12.$year 10:20");
+$r = rows(form($gw), 'FaultLog')[0];
+check('Störung vorbei: derselbe Eintrag, erledigt', count($faults()) === $n + 1 && $r['State'] === 'erledigt 23.12. 10:20' && !isset($r['rowColor']), json_encode($r, JSON_UNESCAPED_UNICODE));
+check('Störung vorbei: Erledigt-Meldung und eigener Push, keine neue Warnung', logs('[NOTIFY] Störung erledigt: Regler: A11 (801)') === 1 && logs('Störung gemeldet') === $warned + 1
+    && count(Stub::$pushes) === 2 && str_contains(Stub::$pushes[1][3], 'ist erledigt'), json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
+$code("A11(1183) 23.12.$year 11:00 - now");
+$code("A11(801) 23.12.$year 12:00 - now");
+check('Nächste Störung davor: Ende unbekannt', rows(form($gw), 'FaultLog')[1]['State'] === 'Ende unbekannt' && rows(form($gw), 'FaultLog')[0]['State'] === 'besteht seit 23.12. 12:00');
+$code("A11(1183) 23.12.$year 11:00-23.12.$year 11:30");
+check('Ende kommt doch noch', rows(form($gw), 'FaultLog')[1]['State'] === 'erledigt 23.12. 11:30' && count($faults()) === $n + 3);
+Stub::$pushes = [];
+$code("A11(801) 23.12.$year 10:00-23.12.$year 10:20");
+check('Ältere Störung wieder angezeigt: nichts', count($faults()) === $n + 3 && Stub::$pushes === []);
+$code("A11(801) 23.12.$year 12:00-23.12.$year 12:10");
+// Maintenance code by the class of the pack
+Stub::$pushes = [];
+$count = val($gw, 'FaultCount');
+$warned = logs('Störung gemeldet');
+$due = logs('Wartung fällig (H03)');
+receive($gw, 'ems-esp/boiler_data', ['maintenancemessage' => 'H00']);
+$code("H03(1013) 23.12.$year 13:00 - now");
+check('Wartungscode: Art Wartung, Push Wartung statt Störung', rows(form($gw), 'FaultLog')[0]['Kind'] === 'Wartung' && logs('Störung gemeldet') === $warned
+    && logs('Wartung fällig (H03)') === $due + 1 && count(Stub::$pushes) === 2 && val($gw, 'FaultCount') === $count, json_encode(Stub::$pushes, JSON_UNESCAPED_UNICODE));
+receive($gw, 'ems-esp/boiler_data', ['maintenancemessage' => 'H03']);
+check('Wartung auf beiden Wegen: nur eine Meldung', logs('Wartung fällig (H03)') === $due + 1 && count(Stub::$pushes) === 2);
+$code("H03(1013) 23.12.$year 13:00-23.12.$year 14:00");
+receive($gw, 'ems-esp/boiler_data', ['maintenancemessage' => 'H00']);
+check('Wartung erledigt', logs('[NOTIFY] Wartungsmeldung erledigt') === 1);
+// Log saved by build 21: two entries for one fault become one, with the time it was reported first
+$merged = EMSESPFaults::Normalize([
+    ['time' => 200, 'type' => 'thermostat', 'device' => 'Regler', 'code' => 'A11', 'number' => 1183, 'period' => '', 'raw' => 'A11(1183) 24.12.2026 15:47-24.12.2026 16:01', 'initial' => false],
+    ['time' => 100, 'type' => 'thermostat', 'device' => 'Regler', 'code' => 'A11', 'number' => 1183, 'period' => '', 'raw' => 'A11(1183) 24.12.2026 15:47 - now', 'initial' => false]
+]);
+check('Altes Protokoll: zwei Einträge werden einer', count($merged) === 1 && $merged[0]['time'] === 100 && $merged[0]['state'] === 'over');
+check('Wartung zurückgesetzt: Erledigt', logs('[NOTIFY] Wartungsmeldung zurückgesetzt') === 2 && val($gw, 'Maintenance') === 'am 18.12.2027');
 
 // Gateway messages as push
 Stub::$pushes = [];

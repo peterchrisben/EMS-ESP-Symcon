@@ -115,15 +115,17 @@ trait EMSESPCentral
 
     private function UpdateFaultVariables(): void
     {
-        $log = $this->FaultLog();
-        $last = $log[0] ?? null;
-        $this->SetCentral('LastFault', $last === null ? $this->Translate('none') : $this->FaultLine($last));
-        $this->SetCentral('FaultCount', count(array_filter($log, static function (array $entry): bool {
-            return empty($entry['initial']);
-        })));
+        $this->SetCentral('LastFault', $this->LastFaultText());
+        $this->SetCentral('FaultCount', $this->FaultCount());
         $this->SetCentral('FaultLog', EMSESPFaults::Html(
-            $log,
-            [$this->Translate('Reported'), $this->Translate('Device'), $this->Translate('Code'), $this->Translate('Period'), $this->Translate('Explanation')],
+            array_map(function (array $entry): array {
+                return [
+                    'open'  => $entry['state'] === EMSESPFaults::OPEN,
+                    'cells' => [date('d.m. H:i', (int) $entry['time']), $entry['device'], $this->KindText($entry), EMSESPFaults::CodeText($entry),
+                        $this->FaultState($entry), (string) ($entry['title'] ?? '')]
+                ];
+            }, $this->FaultLog()),
+            [$this->Translate('Reported'), $this->Translate('Device'), $this->Translate('Kind'), $this->Translate('Code'), $this->Translate('State'), $this->Translate('Explanation')],
             $this->Translate('No faults since the setup.')
         ));
     }
@@ -156,12 +158,9 @@ trait EMSESPCentral
                 $error = $this->ErrorCode();
                 return $error !== '' ? $error : $this->Translate('none');
             case 'LastFault':
-                $last = $this->FaultLog()[0] ?? null;
-                return $last === null ? $this->Translate('none') : $this->FaultLine($last);
+                return $this->LastFaultText();
             case 'FaultCount':
-                return (string) count(array_filter($this->FaultLog(), static function (array $entry): bool {
-                    return empty($entry['initial']);
-                }));
+                return (string) $this->FaultCount();
             case 'FaultLog':
                 return sprintf($this->Translate('%d entries'), count($this->FaultLog()));
             case 'Maintenance':
@@ -215,61 +214,166 @@ trait EMSESPCentral
         return array_values(array_intersect(['boiler.errorcode', 'thermostat.errorcode'], $this->Known()));
     }
 
+    /** Fault log, newest first, one entry per fault with its state. */
     private function FaultLog(): array
     {
-        return array_values(array_filter($this->ReadJson('Faults'), 'is_array'));
+        return EMSESPFaults::Normalize(array_values(array_filter($this->ReadJson('Faults'), 'is_array')));
     }
 
     /**
-     * New "last fault" of a device → entry in the log, warning and push. The fault a device reports when it is seen
-     * for the first time is entered once as well, but without warning and push (it happened before the setup).
+     * New "last fault" of a device → entry in the log, warning and push. If it is the end of a fault already in the log,
+     * the entry is completed and the all-clear follows. The fault a device reports when it is seen for the first time is
+     * entered once as well, but without warning and push (it happened before the setup).
      */
     private function CheckFaults(array $flat): void
     {
         $seen = $this->ReadJson('LastCodes');
+        $before = $seen;
+        $log = $this->FaultLog();
         $new = [];
+        $over = [];
+        $changed = false;
         foreach ($flat as $key => $raw) {
             if (!preg_match('/^([a-z0-9]+)\.lastcode$/', (string) $key, $m) || !is_string($raw) || trim($raw) === '') {
                 continue;
             }
-            if (($seen[$key] ?? null) === trim($raw)) {
+            $raw = trim($raw);
+            if (($seen[$key] ?? null) === $raw) {
                 continue;
             }
             $initial = !array_key_exists($key, $seen);
-            $seen[$key] = trim($raw);
+            $seen[$key] = $raw;
             $fault = EMSESPFaults::Parse($raw);
             if ($fault === null) {
                 continue;
             }
-            $new[] = $fault + ['time' => time(), 'type' => $m[1], 'device' => $this->AreaCaption($this->Area((string) $key)), 'raw' => trim($raw), 'initial' => $initial];
-        }
-        if ($new === []) {
-            if ($seen !== $this->ReadJson('LastCodes')) {
-                $this->WriteAttributeString('LastCodes', json_encode($seen, self::JSON_FLAGS));
+            $fault += ['time' => time(), 'type' => $m[1], 'device' => $this->AreaCaption($this->Area((string) $key)), 'raw' => $raw, 'initial' => $initial];
+            $fault += EMSESPFaults::Span($raw);
+            $known = EMSESPFaults::Find($log, $fault);
+            if ($known === null) {
+                $new[] = $fault;
+                continue;
             }
+            // Already in the log: completed if it is over now, otherwise EMS-ESP only shows an older fault again
+            if ($log[$known]['state'] !== EMSESPFaults::OVER && $fault['state'] === EMSESPFaults::OVER) {
+                $log[$known] = array_merge($log[$known], array_intersect_key($fault, array_flip(['raw', 'period', 'end', 'state'])));
+                $over[] = $log[$known];
+                $changed = true;
+            }
+        }
+        if ($seen !== $before) {
+            $this->WriteAttributeString('LastCodes', json_encode($seen, self::JSON_FLAGS));
+        }
+        if ($new === [] && !$changed) {
             return;
         }
-        $this->WriteAttributeString('LastCodes', json_encode($seen, self::JSON_FLAGS));
         $new = $this->Explain($new);
-        $log = array_slice(array_merge(array_reverse($new), $this->FaultLog()), 0, EMSESPFaults::LOG_MAX);
+        $log = array_slice(EMSESPFaults::Normalize(array_merge(array_reverse($new), $log)), 0, EMSESPFaults::LOG_MAX);
         $this->WriteAttributeString('Faults', json_encode($log, self::JSON_FLAGS));
         foreach ($new as $entry) {
             $this->SendDebug('Fault', $entry['raw'] . ($entry['initial'] ? ' (already there at the setup)' : ''), 0);
-            if ($entry['initial']) {
-                continue;
+            if (!$entry['initial']) {
+                $this->ReportFault($entry);
             }
-            $this->LogMessage(sprintf($this->Translate('Fault reported: %s'), $this->FaultLine($entry)), KL_WARNING);
-            $this->PushIfEnabled('Fault', $this->FaultFill($entry));
+        }
+        foreach ($over as $entry) {
+            $this->ReportFaultOver($entry);
         }
         $this->UpdateFaultVariables();
     }
 
+    /** Warning and push; codes that are maintenance messages according to the pack go the way of "maintenance due". */
+    private function ReportFault(array $entry): void
+    {
+        if (!EMSESPFaults::IsMaintenance($entry)) {
+            $this->LogMessage(sprintf($this->Translate('Fault reported: %s'), $this->FaultLine($entry)), KL_WARNING);
+            $this->PushIfEnabled('Fault', $this->FaultFill($entry));
+        } elseif ($entry['state'] !== EMSESPFaults::OVER) {
+            $this->ReportMaintenance($entry['code']);
+        }
+    }
+
+    private function ReportFaultOver(array $entry): void
+    {
+        if (EMSESPFaults::IsMaintenance($entry)) {
+            $this->LogMessage(sprintf($this->Translate('Maintenance message over: %s'), $this->FaultLine($entry)), KL_NOTIFY);
+            return;
+        }
+        $this->LogMessage(sprintf($this->Translate('Fault over: %s'), $this->FaultLine($entry)), KL_NOTIFY);
+        $this->PushIfEnabled('FaultOver', $this->FaultFill($entry));
+    }
+
+    private function KindText(array $entry): string
+    {
+        return $this->Translate(EMSESPFaults::IsMaintenance($entry) ? 'Maintenance' : 'Fault');
+    }
+
+    /** "besteht seit 24.12. 15:47", "erledigt 24.12. 16:01", "Ende unbekannt"; without dates what the device reported. */
+    private function FaultState(array $entry): string
+    {
+        $date = static function (int $time): string {
+            return date(date('Y', $time) === date('Y') ? 'd.m. H:i' : 'd.m.Y H:i', $time);
+        };
+        switch ($entry['state']) {
+            case EMSESPFaults::OPEN:
+                return sprintf($this->Translate('persists since %s'), $date($entry['start']));
+            case EMSESPFaults::OVER:
+                return $entry['end'] > 0 ? sprintf($this->Translate('over %s'), $date($entry['end'])) : $this->Translate('over');
+            case EMSESPFaults::LOST:
+                return $this->Translate('end unknown');
+        }
+        return (string) $entry['period'];
+    }
+
+    /** Period for messages: "18.12.2026 15:47 – 18.12.2026 16:01", "since 18.12.2026 15:47". */
+    private function FaultPeriod(array $entry): string
+    {
+        return in_array($entry['state'], [EMSESPFaults::OPEN, EMSESPFaults::LOST], true)
+            ? sprintf($this->Translate('since %s'), date('d.m.Y H:i', $entry['start'])) : (string) $entry['period'];
+    }
+
+    /** Newest entry that is a fault (no maintenance message). */
+    private function LastFault(): ?array
+    {
+        return $this->OnlyFaults()[0] ?? null;
+    }
+
+    private function OnlyFaults(): array
+    {
+        return array_values(array_filter($this->FaultLog(), static function (array $entry): bool {
+            return !EMSESPFaults::IsMaintenance($entry);
+        }));
+    }
+
+    private function LastFaultText(): string
+    {
+        $last = $this->LastFault();
+        return $last === null ? $this->Translate('none') : $this->FaultLine($last, $this->FaultState($last));
+    }
+
+    /** Faults since the setup, without those that were already there. */
+    private function FaultCount(): int
+    {
+        return count(array_filter($this->OnlyFaults(), static function (array $entry): bool {
+            return empty($entry['initial']);
+        }));
+    }
+
+    private function FaultExplanation(array $entry): string
+    {
+        if (($entry['title'] ?? '') !== '') {
+            return $entry['title'];
+        }
+        return !empty($entry['explained']) ? $this->Translate('not in the fault code pack') : '';
+    }
+
     /** "Regler: A11 (1183) · 18.12.2026 15:47 – 16:01 – explanation". */
-    private function FaultLine(array $entry): string
+    private function FaultLine(array $entry, ?string $period = null): string
     {
         $line = $entry['device'] . ': ' . EMSESPFaults::CodeText($entry);
-        if ($entry['period'] !== '') {
-            $line .= ' · ' . $entry['period'];
+        $period = $period ?? $this->FaultPeriod($entry);
+        if ($period !== '') {
+            $line .= ' · ' . $period;
         }
         if (($entry['title'] ?? '') !== '') {
             $line .= ' – ' . $entry['title'];
@@ -283,7 +387,7 @@ trait EMSESPCentral
             '{Quelle}'      => $entry['device'],
             '{Code}'       => $entry['code'],
             '{Zusatzcode}' => $entry['number'] === null ? '' : (string) $entry['number'],
-            '{Zeitraum}'   => $entry['period'],
+            '{Zeitraum}'   => $this->FaultPeriod($entry),
             '{Bedeutung}'  => ($entry['title'] ?? '') !== '' ? $entry['title'] : $this->Translate('no explanation in the fault code pack')
         ];
     }
@@ -356,14 +460,19 @@ trait EMSESPCentral
     {
         $rows = [];
         foreach ($this->FaultLog() as $i => $entry) {
-            $rows[] = [
+            $row = [
                 'Time'        => date('d.m.Y H:i', (int) $entry['time']) . (!empty($entry['initial']) ? ' *' : ''),
                 'Device'      => $entry['device'],
+                'Kind'        => $this->KindText($entry),
                 'Code'        => EMSESPFaults::CodeText($entry),
-                'Period'      => $entry['period'],
-                'Explanation' => ($entry['title'] ?? '') !== '' ? $entry['title'] : (!empty($entry['explained']) ? $this->Translate('not in the fault code pack') : ''),
+                'State'       => $this->FaultState($entry),
+                'Explanation' => $this->FaultExplanation($entry),
                 'Index'       => $i
             ];
+            if ($entry['state'] === EMSESPFaults::OPEN) {
+                $row['rowColor'] = '#FFC0C0';
+            }
+            $rows[] = $row;
         }
         return $rows;
     }
@@ -451,11 +560,23 @@ trait EMSESPCentral
         }
         $this->WriteAttributeString('MaintenanceDue', $due);
         if ($due !== '') {
-            $this->LogMessage(sprintf($this->Translate('Maintenance due (%s).'), $due), KL_WARNING);
-            $this->PushIfEnabled('Maintenance', ['{Code}' => $due]);
+            $this->ReportMaintenance($due);
         } elseif ($before !== '') {
+            $this->SetBuffer('MaintenanceTold', '');
             $this->LogMessage($this->Translate('Maintenance message reset – no maintenance due any more.'), KL_NOTIFY);
         }
+    }
+
+    /** Warning and push "maintenance due" – once, although the code can come as maintenance message and as last fault. */
+    private function ReportMaintenance(string $code): void
+    {
+        $told = json_decode($this->GetBuffer('MaintenanceTold'), true);
+        if (is_array($told) && $told['code'] === $code && time() - (int) $told['time'] < 86400) {
+            return;
+        }
+        $this->SetBuffer('MaintenanceTold', json_encode(['code' => $code, 'time' => time()]));
+        $this->LogMessage(sprintf($this->Translate('Maintenance due (%s).'), $code), KL_WARNING);
+        $this->PushIfEnabled('Maintenance', ['{Code}' => $code]);
     }
 
     /** Language of Symcon for the fault code pack ("de" if the module texts are translated to German). */
