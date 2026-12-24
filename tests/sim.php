@@ -225,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 22)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 23)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -1322,6 +1322,39 @@ SetValue($button, 'Einmal');
 $mode('an');
 $mode('aus');
 check('Von Hand umgestellt: Modul lässt es so', $runs() === [] && $timer() === 0 && count($modes()) === $c + 5);
+// Displayed text instead of the sent one ("single" shown as "Einmal"), and "time goes on" (Build 23)
+$shown = Stub_CreateVariable(3, '', 'Taster Zigbee');
+Stub::$objects[$shown]['profile'] = ['PRESENTATION' => VARIABLE_PRESENTATION_ENUMERATION, 'OPTIONS' => json_encode([['Value' => 'single', 'Caption' => 'Einmal'], ['Value' => 'double', 'Caption' => 'Zweimal']])];
+$links = Stub::$instances[$dhw]->__props()['Links'];
+setProp($dhw, 'Links', json_encode([
+    ['Switch' => $shown, 'Key' => $k, 'Text' => 'Einmal', 'Action' => 1, 'Minutes' => 10, 'Again' => 1],
+    ['Switch' => $shown, 'Key' => $k, 'Text' => 'double', 'Action' => 2, 'Minutes' => 0]
+]));
+$quota();
+$mode('auto');
+$c2 = count($modes());
+SetValue($shown, 'single');
+$mode('an');
+check('Angezeigter Text „Einmal“ passt auf „single“', count($modes()) === $c2 + 1 && isset($runs()[$k]), json_encode($modes()));
+$age(60);
+SetValue($shown, 'single');
+check('„Zeit läuft weiter“: Nachdrücken ändert nichts', $runs()[$k]['until'] <= time() + 60 && count($modes()) === $c2 + 1, json_encode($runs()));
+SetValue($shown, 'double');
+$mode('auto');
+check('Gesendeter Text „double“ passt auch', array_slice($modes(), $c2) === [1, 3] && $runs() === [], json_encode($modes()));
+check('Formular: Spalte Nochmal drücken, auch für alte Zeilen', array_column(item(form($dhw), 'Links')['values'], 'Again') === [1, 0]);
+setProp($dhw, 'Links', $links);
+$quota();
+$mode('aus');
+// A switchable variable moved here from a deleted instance works again
+$modeVar = vid($dhw, 'thermostat_dhw_mode');
+if ($modeVar === 0) {
+    select($dhw, ['thermostat.dhw.mode' => true]);
+    $modeVar = vid($dhw, 'thermostat_dhw_mode');
+}
+Stub::$objects[$modeVar]['action'] = 99999;
+IPS_ApplyChanges($dhw);
+check('Verschobene schaltbare Variable gehört wieder zum Bereich', Stub::$objects[$modeVar]['action'] === $dhw, (string) Stub::$objects[$modeVar]['action']);
 // Restart of Symcon while the time runs
 SetValue($button, 'Einmal');
 $mode('an');

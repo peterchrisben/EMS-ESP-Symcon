@@ -2,6 +2,16 @@
 
 ## Version 1.1
 
+### Build 23 (24.12.2026)
+
+#### Neu
+- Verknüpfung mit Tastern: Spalte „Nochmal drücken“ – Zeit neu starten (wie bisher) oder Zeit läuft weiter.
+- „Bei Text“ erkennt auch den Text, den Symcon für den Taster anzeigt (z. B. „Einmal“ statt „single“).
+- Im Debug des Bereichs steht jedes Drücken und was daraus wurde.
+
+#### Behoben
+- Schaltbare Variablen, die aus einer anderen Instanz in den Bereich verschoben werden, lassen sich nach „Änderungen übernehmen“ wieder bedienen.
+
 ### Build 22 (24.12.2026)
 
 #### Neu

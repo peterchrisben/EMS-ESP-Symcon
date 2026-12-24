@@ -403,7 +403,9 @@ class EMSESPArea extends IPSModule
         $definition = $this->Definition($key);
         $signature = md5((string) json_encode($definition, self::JSON_FLAGS));
         $id = @$this->GetIDForIdent($ident);
-        if ($id !== false && ($signatures[$ident] ?? '') === $signature) {
+        // A switchable variable moved here from another instance still points to that one
+        $foreign = $id !== false && $definition['writable'] && (int) IPS_GetVariable($id)['VariableAction'] !== $this->InstanceID;
+        if ($id !== false && !$foreign && ($signatures[$ident] ?? '') === $signature) {
             return;
         }
         $type = [

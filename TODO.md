@@ -66,3 +66,5 @@
 | Schalter mit Laufzeit | Boolean-Schalter mit Laufzeit → geht nach der Zeit selbst wieder auf aus | Build 21 | offen |
 | Störung Beginn/Ende | Nächste echte Störung: ein Eintrag „besteht seit“, danach „erledigt“, eine Warnung, eine Erledigt-Meldung | Build 22 | offen |
 | Wartungscode | Kessel mit Fehlercode-Paket: H03 steht als „Wartung“ im Protokoll | Build 22 | offen |
+| Nachdrücken | „Zeit neu starten“: Bei Stefan lief die Zeit ab dem ersten Drücken (24.12.). Debug des Bereichs Warmwasser beim Nachdrücken ansehen | Build 23 | offen |
+| Angezeigter Text | „Einmal“/„Zweimal“ statt „single“/„double“ eintragen → schaltet | Build 23 | offen |

@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 22)
+**Aktuelle Version:** 1.1 (Build 23)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -191,13 +191,15 @@ Im Bereich unter „Steuerung“ lässt sich ein Wert der Anlage mit einem Schal
 |---|---|
 | Schalter oder Taster | Variable vom Typ Boolean (KNX-Schalter, Aktor …) oder String (Taster, die einen Text schicken, z. B. über Zigbee2MQTT) |
 | schaltet | Wert der Anlage |
-| Bei Text | nur bei String: auf welchen Text reagiert wird, z. B. „Einmal“ (Groß- und Kleinschreibung egal). Je Text eine Zeile |
+| Bei Text | nur bei String: auf welchen Text reagiert wird. Es passt der Text, den Symcon anzeigt (z. B. „Einmal“), und der, den der Taster schickt (z. B. „single“), Groß- und Kleinschreibung egal. Je Text eine Zeile |
 | Was passiert | **wie der Schalter:** beide folgen einander, an = an, aus = vorheriger Stand · **einschalten** · **zurückschalten** |
 | Laufzeit (min) | danach schaltet das Modul von selbst zurück, 0 = ohne Zeit |
+| Nochmal drücken | während der Laufzeit: **Zeit neu starten** (ab dem letzten Drücken) oder **Zeit läuft weiter** (Drücken wird ignoriert) |
 | Stand | was die Zeile gerade macht, z. B. „an bis 18:42 Uhr, dann „auto““ |
 
 - **Zurückschalten** stellt wieder ein, was vor dem Einschalten eingestellt war. Ein Zeitprogramm der Heizung läuft dann normal weiter.
-- Noch einmal drücken startet die Laufzeit neu, ohne neuen Befehl an die Anlage.
+- Noch einmal drücken schickt keinen neuen Befehl an die Anlage, die Zeit wird nicht dazugerechnet.
+- Fehlersuche: Im Debug der Bereichs-Instanz steht unter „Link“ jedes Drücken und was daraus wurde.
 - War der Wert schon an oder stellt ihn jemand während der Laufzeit um, lässt das Modul ihn in Ruhe.
 - Die Laufzeit übersteht einen Neustart von Symcon. Übernimmt die Anlage das Zurückschalten nicht, versucht es das Modul dreimal und meldet dann eine Warnung.
 - **Beide Richtungen** („wie der Schalter“): Geht die Anlage von selbst an oder aus, zieht der Schalter nach. Dafür muss seine Variable schaltbar sein (eine Aktion haben), sonst gilt nur Schalter → Anlage. Bei „einschalten“ stellt das Modul einen Boolean-Schalter nur wieder auf aus.

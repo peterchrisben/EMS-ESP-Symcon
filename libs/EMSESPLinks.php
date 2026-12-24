@@ -10,13 +10,16 @@ declare(strict_types=1);
  * - Switching on remembers what was set before ("run"). After the running time, or with "switch back", exactly that is set
  *   again – a time program of the heating system then goes on as usual.
  * - The system wins: if somebody changes the value meanwhile, the run is over and the module leaves it alone.
- * - Only with "Allow control".
+ * - Only with "Allow control". Every operation and what came of it is in the debug window ("Link").
  */
 trait EMSESPLinks
 {
     private static int $linkFollow = 0;
     private static int $linkOn = 1;
     private static int $linkBack = 2;
+    /** Pressed again during the running time: the time starts again, or it goes on and the press is ignored. */
+    private static int $linkRestart = 0;
+    private static int $linkGoOn = 1;
     /** So long after a command the switch is not set back although the system still reports the old state. */
     private static int $linkWait = 90;
     /** An update of a switch within this time after the module set it is its own echo. */
@@ -24,7 +27,7 @@ trait EMSESPLinks
     /** So often switching back is tried again if the system does not take it over. */
     private static int $linkTries = 3;
 
-    /** Saved rows with a variable and a value: Switch, Key, Text, Action, Minutes (the last three are new in build 21). */
+    /** Saved rows with a variable and a value: Switch, Key, Text, Action, Minutes (since build 21), Again (since build 23). */
     private function Links(): array
     {
         $links = [];
@@ -45,7 +48,8 @@ trait EMSESPLinks
                 'Key'     => (string) ($row['Key'] ?? ''),
                 'Text'    => trim((string) ($row['Text'] ?? '')),
                 'Action'  => (int) ($row['Action'] ?? self::$linkFollow),
-                'Minutes' => max(0, (int) ($row['Minutes'] ?? 0))
+                'Minutes' => max(0, (int) ($row['Minutes'] ?? 0)),
+                'Again'   => (int) ($row['Again'] ?? self::$linkRestart)
             ];
         }, is_array($rows) ? array_values($rows) : []);
     }
@@ -69,7 +73,13 @@ trait EMSESPLinks
     /** A switch or button was operated. $changed is false if it sent the same value again. */
     private function LinkSwitched(int $switch, $value, bool $changed): void
     {
-        if (!$this->ReadPropertyBoolean('AllowControl') || $this->GetStatus() !== 102 || $this->IsLinkEcho($switch, $value)) {
+        $this->SendDebug('Link', sprintf('#%d operated: %s (%s)', $switch, json_encode($value, JSON_UNESCAPED_UNICODE), $changed ? 'changed' : 'same value again'), 0);
+        if (!$this->ReadPropertyBoolean('AllowControl') || $this->GetStatus() !== 102) {
+            $this->SendDebug('Link', 'ignored: control not allowed or no connection to the gateway', 0);
+            return;
+        }
+        if ($this->IsLinkEcho($switch, $value)) {
+            $this->SendDebug('Link', 'ignored: set by the module itself', 0);
             return;
         }
         foreach ($this->Links() as $link) {
@@ -80,8 +90,8 @@ trait EMSESPLinks
             if ($command === null) {
                 continue;
             }
-            // A switch that repeats its state must not prolong the running time, a button pressed again does
-            $prolong = $changed || $link['Action'] !== self::$linkFollow;
+            // A switch that repeats its state must not prolong the running time, a button pressed again does (if wanted)
+            $prolong = $link['Again'] !== self::$linkGoOn && ($changed || $link['Action'] !== self::$linkFollow);
             try {
                 $command ? $this->LinkTurnOn($link['Key'], $link['Minutes'], $prolong) : $this->LinkTurnBack($link['Key'], $link['Action'] === self::$linkFollow);
             } catch (Exception $e) {
@@ -99,11 +109,25 @@ trait EMSESPLinks
             }
             return $value ? $link['Action'] === self::$linkOn : null;
         }
-        if (!is_string($value) || $link['Text'] === '' || $link['Action'] === self::$linkFollow
-            || mb_strtolower(trim($value)) !== mb_strtolower($link['Text'])) {
+        if (!is_string($value) || $link['Text'] === '' || $link['Action'] === self::$linkFollow || !$this->IsLinkText($link, $value)) {
             return null;
         }
         return $link['Action'] === self::$linkOn;
+    }
+
+    /** The text the button sends ("single") or the one Symcon shows for it ("Einmal"). */
+    private function IsLinkText(array $link, string $value): bool
+    {
+        $texts = [$value];
+        if (GetValue($link['Switch']) === $value) {
+            $texts[] = (string) @GetValueFormatted($link['Switch']);
+        }
+        foreach ($texts as $text) {
+            if (mb_strtolower(trim($text)) === mb_strtolower($link['Text'])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function LinkTurnOn(string $key, int $minutes, bool $prolong): void
@@ -121,13 +145,17 @@ trait EMSESPLinks
             if (isset($runs[$key]) && $prolong) {
                 $runs[$key] = ['before' => $runs[$key]['before'], 'until' => $until, 'tries' => 0];
                 $this->SaveLinkRuns($runs);
+                $this->SendDebug('Link', $key . ' already on, time starts again: ' . $this->LinkUntil($until), 0);
+                return;
             }
+            $this->SendDebug('Link', $key . ' already on, ' . (isset($runs[$key]) ? 'time goes on: ' . $this->LinkUntil($runs[$key]['until']) : 'not by the module: left alone'), 0);
             return;
         }
         $this->LinkWrite($key, $on);
         // Pressed again while switching back: what was set before the run counts, not "on"
         $runs[$key] = ['before' => $current, 'until' => $until, 'tries' => 0];
         $this->SaveLinkRuns($runs);
+        $this->SendDebug('Link', sprintf('%s switched on (before: %s): %s', $key, $this->FormatValue($key, $current), $this->LinkUntil($until)), 0);
     }
 
     /** Sets again what was set before. Without a run only on/off values and followed switches go off. */
@@ -139,6 +167,7 @@ trait EMSESPLinks
             return;
         }
         if ($current !== $this->LinkStateValue($key, true)) {
+            $this->SendDebug('Link', $key . ' is not on: nothing to switch back', 0);
             return;
         }
         $runs = $this->LinkRuns();
@@ -151,6 +180,7 @@ trait EMSESPLinks
             return;
         }
         $this->LinkWrite($key, $target);
+        $this->SendDebug('Link', $key . ' switched back to ' . $this->FormatValue($key, $target), 0);
         if (isset($runs[$key])) {
             // The run ends when the system reports it; until then the timer looks after it
             $runs[$key]['until'] = time() + self::$linkWait;
@@ -189,6 +219,7 @@ trait EMSESPLinks
             try {
                 $this->LinkWrite($key, $run['before']);
                 $runs[$key]['tries'] = $run['tries'] + 1;
+                $this->SendDebug('Link', sprintf('%s: time is over, switched back to %s (try %d)', $key, $this->FormatValue($key, $run['before']), $runs[$key]['tries']), 0);
             } catch (Exception $e) {
                 // e.g. too many commands: goes on trying, but says so once
                 if (empty($run['warned'])) {
@@ -242,7 +273,8 @@ trait EMSESPLinks
                 $this->SetBuffer('LinkPending', json_encode($pending));
             }
             $on = $reported === $this->LinkStateValue($key, true);
-            if (!$on) {
+            if (!$on && isset($left[$key])) {
+                $this->SendDebug('Link', $key . ' reported as ' . $this->FormatValue($key, $reported) . ': done', 0);
                 unset($left[$key]);
             }
             foreach ($links as $link) {
@@ -332,7 +364,15 @@ trait EMSESPLinks
     private function ScheduleLinks(): void
     {
         $times = array_filter(array_column($this->LinkRuns(), 'until'));
-        $this->SetTimerInterval('LinkTimer', $times === [] ? 0 : max(1, min($times) - time()) * 1000);
+        $this->SetTimerInterval('LinkTimer', 0); // so that it starts again even with the same interval
+        if ($times !== []) {
+            $this->SetTimerInterval('LinkTimer', max(1, min($times) - time()) * 1000);
+        }
+    }
+
+    private function LinkUntil(int $until): string
+    {
+        return $until > 0 ? 'until ' . date('H:i:s', $until) : 'without time';
     }
 
     /** Has the variable an action (own or standard)? Without one it can only be read. */
@@ -357,11 +397,11 @@ trait EMSESPLinks
         return $options;
     }
 
-    /** Column "State" for each saved row, and the columns that rows saved before build 21 do not have yet. */
+    /** Column "State" for each saved row, and the columns that rows saved by former builds do not have yet. */
     private function LinkStates(): array
     {
         return array_map(function (array $row): array {
-            return ['Text' => $row['Text'], 'Action' => $row['Action'], 'Minutes' => $row['Minutes'], 'State' => $this->LinkState($row)];
+            return ['Text' => $row['Text'], 'Action' => $row['Action'], 'Minutes' => $row['Minutes'], 'Again' => $row['Again'], 'State' => $this->LinkState($row)];
         }, $this->LinkRows());
     }
 

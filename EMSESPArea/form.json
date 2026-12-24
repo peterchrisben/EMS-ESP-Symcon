@@ -455,9 +455,28 @@
                             }
                         },
                         {
+                            "caption": "Pressed again",
+                            "name": "Again",
+                            "width": "160px",
+                            "add": 0,
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "time starts again",
+                                        "value": 0
+                                    },
+                                    {
+                                        "caption": "time goes on",
+                                        "value": 1
+                                    }
+                                ]
+                            }
+                        },
+                        {
                             "caption": "State",
                             "name": "State",
-                            "width": "280px",
+                            "width": "250px",
                             "add": ""
                         }
                     ],
@@ -465,7 +484,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "\"With text\" is only for buttons that send a text (e.g. Zigbee2MQTT), one row per text. Running time 0 = without time. Switching back sets again what was set before – a time program of the heating system then goes on as usual. Works only with control allowed.",
+                    "caption": "\"With text\": the text the button shows in Symcon or the one it sends (e.g. Zigbee2MQTT: \"single\"), one row per text. Running time 0 = without time. Switching back sets again what was set before – a time program of the heating system then goes on as usual. Works only with control allowed.",
                     "name": "LinkHint",
                     "italic": true
                 }
