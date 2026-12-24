@@ -371,13 +371,13 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Link with switches in the house",
+                    "caption": "Link with switches and buttons in the house",
                     "name": "LinkTitle",
                     "bold": true
                 },
                 {
                     "type": "Label",
-                    "caption": "Switch and system follow each other – without a script.",
+                    "caption": "Switches and buttons operate the system – without a script.",
                     "name": "LinkInfo"
                 },
                 {
@@ -389,21 +389,22 @@
                     "delete": true,
                     "columns": [
                         {
-                            "caption": "Switch (variable in Symcon)",
+                            "caption": "Switch or button (variable)",
                             "name": "Switch",
                             "width": "auto",
                             "add": 0,
                             "edit": {
                                 "type": "SelectVariable",
                                 "validVariableTypes": [
-                                    0
+                                    0,
+                                    3
                                 ]
                             }
                         },
                         {
                             "caption": "switches",
                             "name": "Key",
-                            "width": "300px",
+                            "width": "280px",
                             "add": "",
                             "edit": {
                                 "type": "Select",
@@ -411,9 +412,52 @@
                             }
                         },
                         {
-                            "caption": "Direction",
+                            "caption": "With text",
+                            "name": "Text",
+                            "width": "110px",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "What happens",
+                            "name": "Action",
+                            "width": "150px",
+                            "add": 0,
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "like the switch",
+                                        "value": 0
+                                    },
+                                    {
+                                        "caption": "switch on",
+                                        "value": 1
+                                    },
+                                    {
+                                        "caption": "switch back",
+                                        "value": 2
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "caption": "Running time (min)",
+                            "name": "Minutes",
+                            "width": "150px",
+                            "add": 0,
+                            "edit": {
+                                "type": "NumberSpinner",
+                                "minimum": 0,
+                                "maximum": 1440
+                            }
+                        },
+                        {
+                            "caption": "State",
                             "name": "State",
-                            "width": "330px",
+                            "width": "280px",
                             "add": ""
                         }
                     ],
@@ -421,7 +465,7 @@
                 },
                 {
                     "type": "Label",
-                    "caption": "Works only with control allowed. If the system goes on or off by itself, the switch follows – the variable must be switchable for that. After a restart the state of the system applies.",
+                    "caption": "\"With text\" is only for buttons that send a text (e.g. Zigbee2MQTT), one row per text. Running time 0 = without time. Switching back sets again what was set before – a time program of the heating system then goes on as usual. Works only with control allowed.",
                     "name": "LinkHint",
                     "italic": true
                 }

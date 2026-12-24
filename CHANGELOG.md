@@ -2,6 +2,17 @@
 
 ## Version 1.1
 
+### Build 21 (24.12.2026)
+
+#### Neu
+- Verknüpfung mit Schaltern im Haus kann jetzt auch Taster, die einen Text schicken (String-Variable, z. B. Zigbee2MQTT) – je Text eine Zeile.
+- Laufzeit in Minuten: Danach schaltet das Modul von selbst zurück auf das, was vorher eingestellt war. Übersteht einen Neustart von Symcon.
+- Auch Betriebsarten, die „aus“ und „an“ kennen, lassen sich verknüpfen, z. B. der Zirkulationspumpenmodus des Reglers.
+
+#### Geändert
+- Heißen zwei Werte eines Bereichs gleich, steht bei Regler und Wärmepumpe bzw. Kessel das Gerät dahinter, z. B. „Zirkulationspumpenmodus (Regler)“. Schon angelegte Variablen behalten ihren Namen.
+- Push-Nachricht der Takt-Warnung: Der frühere Standardtext wird erkannt und durch den neuen ersetzt. Eigene Texte bleiben.
+
 ### Build 20 (23.12.2026)
 
 #### Behoben

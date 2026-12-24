@@ -34,13 +34,14 @@ class EMSESPArea extends IPSModule
     private const TEXT_SUFFIX = '#text';   // list key of the text row of an operating time
     private const STATS_SIGNATURE = 'stats17'; // raise it when StatsDisplay changes
     private const CYCLES_MIN_STARTS = 4;   // the warning "minutes per start" needs this many starts a day
-    /** Push messages of the area (targets are set in the gateway): name => [switch, title, text, placeholders, dialog, [placeholder, text without it]]. */
+    /** Push messages of the area (targets are set in the gateway): name => [switch, title, text, placeholders, dialog, [placeholder, text without it], [former titles and texts]]. */
     private const PUSH_MESSAGES = [
         'Starts' => ['Also send the warning as push message', 'Heating is cycling',
             '{Starts} starts today, on average {Laufzeit} per start – the heat source is cycling.',
             'Placeholders: {Starts} = starts today, {Laufzeit} = running time per start (e.g. "12 min"), {Schwelle} = warning from starts, {Minuten} = warning below minutes, {Arbeitszahl} = performance factor today. At most 256 characters.',
             'Push message for the cycling warning',
-            ['{Laufzeit}', '{Starts} starts today – the heat source is cycling.']]
+            ['{Laufzeit}', '{Starts} starts today – the heat source is cycling.'],
+            ['Heat pump is cycling', 'Already {Starts} compressor starts today (warning from {Schwelle}), on average {Laufzeit} per start.']]
     ];
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
 
@@ -57,7 +58,7 @@ class EMSESPArea extends IPSModule
         $this->RegisterPropertyString('Area', '');
         $this->RegisterPropertyBoolean('AllowControl', false);
         $this->RegisterPropertyString('Values', '[]');
-        $this->RegisterPropertyString('Links', '[]');        // switches in the house linked to on/off values
+        $this->RegisterPropertyString('Links', '[]');        // switches and buttons in the house linked to values that can be on or off
         // Evaluation (area "Auswertung"; up to build 17 in the area "Wärmepumpe/Kessel")
         $this->RegisterPropertyInteger('StartsWarning', 0);  // warning from this many starts per day, 0 = off
         $this->RegisterPropertyInteger('CyclesMinutes', 0);  // warning below this many minutes per start (from 4 starts a day), 0 = off
@@ -73,6 +74,9 @@ class EMSESPArea extends IPSModule
         $this->RegisterAttributeBoolean('Adopted', false);
         $this->RegisterAttributeBoolean('StatsMoved', false); // area "Wärmepumpe/Kessel": the evaluation has its own instance now
         $this->RegisterAttributeString('StartsWarned', '{}'); // day and starts of the last warning (for the all-clear)
+        $this->RegisterAttributeString('LinkRuns', '{}');     // values switched on by a link: what was set before, until when
+
+        $this->RegisterTimer('LinkTimer', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'LinkTimer\', 0);');
     }
 
     public function ApplyChanges()
@@ -107,7 +111,7 @@ class EMSESPArea extends IPSModule
                 break;
             case VM_UPDATE:
                 if (IPS_GetKernelRunlevel() === KR_READY) {
-                    $this->LinkSwitched((int) $SenderID, (bool) ($Data[0] ?? false));
+                    $this->LinkSwitched((int) $SenderID, $Data[0] ?? null, (bool) ($Data[1] ?? true));
                 }
                 break;
             case IM_CHANGESTATUS:
@@ -181,6 +185,9 @@ class EMSESPArea extends IPSModule
             case 'ArchiveNow':
                 $this->ArchiveNow();
                 return;
+            case 'LinkTimer':
+                $this->LinkTimer();
+                return;
         }
         if ($this->HandlePushAction((string) $Ident, (string) $Value)) {
             return;
@@ -229,6 +236,7 @@ class EMSESPArea extends IPSModule
             }
         }
         $this->FollowLinks(array_map('strval', array_keys($this->Values())));
+        $this->ScheduleLinks(); // after a restart: switch back what is due
         $this->SetStatusIfChanged(102);
     }
 
@@ -1331,7 +1339,24 @@ class EMSESPArea extends IPSModule
         if ($prefix !== '' && strncmp($name, $prefix . ' ', strlen($prefix) + 1) === 0 && EMSESPCatalog::Split($key)[1] !== '') {
             $name = substr($name, strlen($prefix) + 1);
         }
-        return $name;
+        return $name . $this->DeviceSuffix($key);
+    }
+
+    /** Heat source and controller call some values the same ("Zirkulationspumpenmodus"): the device behind the name tells them apart. */
+    private function DeviceSuffix(string $key): string
+    {
+        [$device] = EMSESPCatalog::Split($key);
+        if (!in_array($device, ['boiler', 'thermostat'], true)) {
+            return '';
+        }
+        $twin = ($device === 'boiler' ? 'thermostat' : 'boiler');
+        foreach ($this->Meta() as $other => $meta) {
+            if (EMSESPCatalog::Split((string) $other)[0] === $twin && $this->ReportedName((string) $other) === $this->ReportedName($key)
+                && $this->Area((string) $other) === $this->Area($key) && $this->Offered((string) $other)) {
+                return ' (' . ($device === 'thermostat' ? $this->Translate('Controller') : $this->AreaCaption('Heat')) . ')';
+            }
+        }
+        return '';
     }
 
     private function CircuitPrefix(): string

@@ -58,5 +58,9 @@
 | Archiv-Knopf | „Fehlende jetzt archivieren“ → alles ✓, Zähler als Zähler | Build 18 | offen |
 | Schalter verknüpfen | Warmwasser → Steuerung: Taster ↔ Zirkulation aktiv, beide Richtungen; führt die Anlage den Befehl aus? | Build 18 | offen |
 | Umzug mit Warnung | Takt-Warnung kam heute schon, dann „Auswertung“ anlegen → keine zweite am selben Tag | Build 19 | offen |
-| Auswertung nach Update | Modul aktualisieren → Bereich „Auswertung“ ist spätestens nach einer Minute wieder verbunden, Werte laufen weiter | Build 20 | offen |
-| Monat/Jahr getrennt | Arbeitszahl Heizen und Warmwasser: Monat und Jahr zeigen Werte statt „–“ | Build 20 | offen |
+| Auswertung nach Update | Modul aktualisieren → Bereich „Auswertung“ ist spätestens nach einer Minute wieder verbunden, Werte laufen weiter | Build 20 | ok (Stefan 23.12.) |
+| Monat/Jahr getrennt | Arbeitszahl Heizen und Warmwasser: Monat und Jahr zeigen Werte statt „–“ | Build 20 | ok (Stefan 23.12.) |
+| Taster mit Text | Warmwasser → Steuerung: „Einmal“ einschalten 10 min, „Zweimal“ zurückschalten → Zirkulationspumpenmodus (Regler) | Build 21 | offen |
+| Laufzeit | Nach 10 Minuten geht der Regler auf den vorherigen Modus; nochmal drücken verlängert | Build 21 | offen |
+| Laufzeit und Neustart | Symcon während der Laufzeit neu starten → schaltet danach trotzdem zurück | Build 21 | offen |
+| Schalter mit Laufzeit | Boolean-Schalter mit Laufzeit → geht nach der Zeit selbst wieder auf aus | Build 21 | offen |

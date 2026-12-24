@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 20)
+**Aktuelle Version:** 1.1 (Build 21)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -175,14 +175,27 @@ Push gibt es nur beim Problem; die Erledigt-Meldungen stehen im Meldungsfenster.
 - Das EMS-ESP schützt den Heizungsregler vor zu häufigem Schreiben (ab Werk 10 Befehle pro Minute). Alle Befehle laufen über das Gateway, es hält mehr als 10 Befehle pro Minute zurück – für alle Bereiche zusammen.
 - Viele Werte sind Einstellungen der Anlage, die im Regler dauerhaft gespeichert werden. Solche Werte nicht im Minutentakt per Skript ändern.
 
-### Mit Schaltern im Haus verknüpfen
+### Mit Schaltern und Tastern im Haus verknüpfen
 
-Im Bereich unter „Steuerung“ lässt sich ein Ein/Aus-Wert der Anlage mit einer beliebigen Boolean-Variable in Symcon verknüpfen, z. B. einem KNX-Taster mit „Zirkulation aktiv“ im Bereich Warmwasser – ohne Skript:
+Im Bereich unter „Steuerung“ lässt sich ein Wert der Anlage mit einem Schalter oder Taster in Symcon verknüpfen, ohne Skript. Zur Auswahl stehen änderbare Ein/Aus-Werte und Betriebsarten, die „aus“ und „an“ kennen (z. B. der Zirkulationspumpenmodus des Reglers).
 
-- **Beide Richtungen:** Der Schalter schaltet die Anlage. Geht die Anlage von selbst an oder aus, zieht der Schalter nach. Dafür muss seine Variable schaltbar sein (eine Aktion haben), sonst gilt nur Schalter → Anlage. Die Spalte „Richtung“ zeigt, was geht.
-- Nach einem Neustart und wenn die Anlage einen Befehl nicht übernimmt (nach 90 Sekunden), zeigt der Schalter wieder den echten Stand.
-- Geht nur mit „Steuerung freigeben“. Mehrere Schalter für denselben Wert sind möglich.
-- Ob die Anlage einen Befehl ausführt, hängt vom Gerät ab.
+| Spalte | Bedeutung |
+|---|---|
+| Schalter oder Taster | Variable vom Typ Boolean (KNX-Schalter, Aktor …) oder String (Taster, die einen Text schicken, z. B. über Zigbee2MQTT) |
+| schaltet | Wert der Anlage |
+| Bei Text | nur bei String: auf welchen Text reagiert wird, z. B. „Einmal“ (Groß- und Kleinschreibung egal). Je Text eine Zeile |
+| Was passiert | **wie der Schalter:** beide folgen einander, an = an, aus = vorheriger Stand · **einschalten** · **zurückschalten** |
+| Laufzeit (min) | danach schaltet das Modul von selbst zurück, 0 = ohne Zeit |
+| Stand | was die Zeile gerade macht, z. B. „an bis 18:42 Uhr, dann „auto““ |
+
+- **Zurückschalten** stellt wieder ein, was vor dem Einschalten eingestellt war. Ein Zeitprogramm der Heizung läuft dann normal weiter.
+- Noch einmal drücken startet die Laufzeit neu, ohne neuen Befehl an die Anlage.
+- War der Wert schon an oder stellt ihn jemand während der Laufzeit um, lässt das Modul ihn in Ruhe.
+- Die Laufzeit übersteht einen Neustart von Symcon. Übernimmt die Anlage das Zurückschalten nicht, versucht es das Modul dreimal und meldet dann eine Warnung.
+- **Beide Richtungen** („wie der Schalter“): Geht die Anlage von selbst an oder aus, zieht der Schalter nach. Dafür muss seine Variable schaltbar sein (eine Aktion haben), sonst gilt nur Schalter → Anlage. Bei „einschalten“ stellt das Modul einen Boolean-Schalter nur wieder auf aus.
+- Geht nur mit „Steuerung freigeben“. Mehrere Zeilen für denselben Wert sind möglich.
+
+**Beispiel Zirkulationspumpe** (Umschalten von Hand getestet an einer Buderus WLW186i mit BC400): Den Zirkulationspumpenmodus der Wärmepumpe dauerhaft auf „kontinuierlich“ stellen, den des Reglers auf „aus“ oder „auto“. Dann zwei Zeilen für den Zirkulationspumpenmodus (Regler): „Einmal“ → einschalten, 10 Minuten, und „Zweimal“ → zurückschalten. Den Regler dabei nicht dauerhaft auf „an“ lassen, sonst läuft die Pumpe durch.
 
 ## 6. PHP-Befehle
 

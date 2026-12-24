@@ -1974,7 +1974,9 @@
   "circuit": "dhw",
   "enum": [
    "aus",
-   "an"
+   "an",
+   "nach Warmw.-Zeitprogramm",
+   "auto"
   ]
  },
  "dhw.chargeduration": {

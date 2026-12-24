@@ -73,7 +73,7 @@ def const_texts(php):
     texts = set()
     m = re.search(r"const PUSH_MESSAGES\s*=\s*\[(.*?)\n    \];", php, re.S)
     if m:
-        for entry in re.findall(r"=>\s*\[(.*?)\]\s*(?:,|$)", m.group(1), re.S):
+        for entry in [re.sub(r"'\w+'\s*=>", "", m.group(1))]:  # without the names of the messages
             texts.update(t for t in (unescape(x) for x in re.findall(STR, entry)) if not re.fullmatch(r"\{\w+\}", t))  # a placeholder alone is no text
     m = re.search(r"const CENTRAL\s*=\s*\[(.*?)\n    \];", php, re.S)
     if m:

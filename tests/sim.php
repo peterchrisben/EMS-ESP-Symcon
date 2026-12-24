@@ -225,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 20)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 21)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -1198,6 +1198,141 @@ IPS_SetProperty($dhw, 'Links', '[]');
 IPS_ApplyChanges($dhw);
 check('Verknüpfung gelöscht: Schalter abgemeldet', !isset(Stub::$instances[$dhw]->GetMessageList()[$switch]) && !in_array($switch, Stub::$instances[$dhw]->__references(), true));
 unset(Stub::$objects[$knx], Stub::$instances[$knx]);
+
+// ------------------------------------------------------------------ 21c. button with text and running time, mode of the controller (Build 21)
+$mode = fn(string $v) => receive($gw, 'ems-esp/thermostat_data', ['dhw' => ['circmode' => $v]]);
+$modes = function () use ($dhw): array {
+    return array_values(array_map(fn($d) => $d['Value'], array_filter(sent($dhw), fn($d) => ($d['Function'] ?? '') === 'Write' && $d['Key'] === 'thermostat.dhw.circmode')));
+};
+$quota = function () use ($gw, $buffer): void { $buffer->invoke(Stub::$instances[$gw], 'WriteTimes', '[]'); };
+$runs = fn() => json_decode(Stub::$instances[$dhw]->__getAttr('LinkRuns'), true);
+$age = function (int $until, int $pending = 200) use ($dhw, $buffer, $runs): void { // time passes
+    $r = $runs();
+    foreach ($r as &$run) {
+        $run['until'] = time() + $until;
+    }
+    Stub::$instances[$dhw]->__setAttr('LinkRuns', json_encode($r));
+    $buffer->invoke(Stub::$instances[$dhw], 'LinkPending', '[]');
+};
+$timer = fn() => Stub::$instances[$dhw]->__timers()['LinkTimer']['interval'];
+$button = Stub_CreateVariable(3, '', 'Taster Bad Aktion');
+$push = Stub_CreateVariable(0, false, 'Schalter mit Zeit', $owner);
+$mode('auto');
+$quota();
+$k = 'thermostat.dhw.circmode';
+IPS_SetProperty($dhw, 'Links', json_encode([
+    ['Switch' => $button, 'Key' => $k, 'Text' => 'Einmal', 'Action' => 1, 'Minutes' => 10, 'State' => ''],
+    ['Switch' => $button, 'Key' => $k, 'Text' => 'Zweimal', 'Action' => 2, 'Minutes' => 0, 'State' => '']
+]));
+IPS_ApplyChanges($dhw);
+$f = form($dhw);
+$column = array_values(array_filter(item($f, 'Links')['columns'], fn($c) => $c['name'] === 'Key'))[0]['edit']['options'];
+$byKey = array_column($column, 'caption', 'value');
+check('Taster: Modus am Regler wählbar, der an der Wärmepumpe nicht (kennt kein „an“)', ($byKey[$k] ?? '') === 'Zirkulationspumpenmodus (Regler)' && !isset($byKey['boiler.dhw.circmode']), json_encode($byKey, JSON_UNESCAPED_UNICODE));
+check('Gleiche Namen: Gerät dahinter, andere Namen unverändert', in_array('Zirkulationspumpenmodus (Wärmepumpe)', array_column(rows($f, 'Values'), 'Name'), true) && in_array('Zirkulation aktiv', $byKey, true));
+check('Taster: Stand wartet auf den Text', item($f, 'Links')['values'][0]['State'] === 'wartet auf „Einmal“', json_encode(item($f, 'Links')['values'], JSON_UNESCAPED_UNICODE));
+$c = count($modes());
+SetValue($button, 'Dreimal');
+check('Taster: anderer Text macht nichts', count($modes()) === $c);
+SetValue($button, 'einmal');
+check('Taster einmal: Regler auf „an“, Laufzeit läuft', array_slice($modes(), $c) === [1] && $runs()[$k]['before'] === 3 && $timer() > 590000 && $timer() <= 600000, json_encode([$modes(), $runs(), $timer()]));
+$mode('auto');
+check('Befehl unterwegs: Laufzeit bleibt', isset($runs()[$k]));
+$mode('an');
+check('Formular: an bis …, dann „auto“', preg_match('/^an bis \d\d:\d\d Uhr, dann „auto“$/u', item(form($dhw), 'Links')['values'][0]['State']) === 1, item(form($dhw), 'Links')['values'][0]['State']);
+$age(60);
+SetValue($button, 'einmal');
+check('Nochmal gedrückt (gleicher Text): Zeit neu, kein Befehl', count($modes()) === $c + 1 && $timer() > 590000, json_encode([$modes(), $timer()]));
+$age(-1);
+IPS_RequestAction($dhw, 'LinkTimer', 0);
+check('Zeit um: zurück auf „auto“', array_slice($modes(), $c) === [1, 3], json_encode($modes()));
+$mode('auto');
+check('Zurück bestätigt: erledigt, Timer aus', $runs() === [] && $timer() === 0);
+SetValue($button, 'Einmal');
+$mode('an');
+SetValue($button, 'Zweimal');
+check('Zweimal gedrückt: sofort zurück', array_slice($modes(), $c) === [1, 3, 1, 3], json_encode($modes()));
+$mode('auto');
+SetValue($button, 'Zweimal');
+check('Zweimal ohne laufende Zeit: nichts', count($modes()) === $c + 4);
+$mode('an');
+SetValue($button, 'Einmal');
+SetValue($button, 'Zweimal');
+check('War schon an: Modul lässt es in Ruhe', count($modes()) === $c + 4 && $runs() === []);
+$mode('auto');
+$quota();
+SetValue($button, 'Einmal');
+$mode('an');
+$mode('aus');
+check('Von Hand umgestellt: Modul lässt es so', $runs() === [] && $timer() === 0 && count($modes()) === $c + 5);
+// Restart of Symcon while the time runs
+SetValue($button, 'Einmal');
+$mode('an');
+$age(-300);
+IPS_ApplyChanges($dhw);
+check('Neustart nach Ablauf: Timer sofort', $timer() === 1000 && $runs()[$k]['before'] === 0, json_encode([$timer(), $runs()]));
+// The system does not take over switching back: three tries, then a warning
+$quota();
+$c = count($modes());
+for ($i = 0; $i < 4; $i++) {
+    IPS_RequestAction($dhw, 'LinkTimer', 0);
+    $mode('an');
+    if ($runs() !== []) {
+        $age(-1);
+    }
+}
+check('Zurückschalten nicht übernommen: drei Versuche, dann Warnung', count($modes()) === $c + 3 && $runs() === [] && logs('ließ sich nicht zurückschalten') === 1, json_encode([$modes(), $runs()]));
+// Too many commands: goes on trying, warns once
+$mode('aus');
+SetValue($button, 'Einmal');
+$mode('an');
+$buffer->invoke(Stub::$instances[$gw], 'WriteTimes', json_encode(array_fill(0, 10, time())));
+foreach ([1, 2] as $i) {
+    $age(-1);
+    IPS_RequestAction($dhw, 'LinkTimer', 0);
+}
+check('Schreibschutz: weiter versuchen, eine Warnung', isset($runs()[$k]) && $timer() > 0 && logs('noch nicht zurückgeschaltet') === 1);
+$quota();
+$age(-1);
+IPS_RequestAction($dhw, 'LinkTimer', 0);
+$mode('aus');
+check('… dann zurück', $runs() === []);
+// Normal switches (Boolean): like the switch, and switch on with a running time
+Stub::$linked = $push;
+$mode('auto');
+IPS_SetProperty($dhw, 'Links', json_encode([['Switch' => $push, 'Key' => $k]]));
+IPS_ApplyChanges($dhw);
+$quota();
+$c = count($modes());
+SetValue($push, true);
+$mode('an');
+SetValue($push, false);
+$mode('auto');
+check('Bool wie der Schalter: an, aus = vorheriger Modus', array_slice($modes(), $c) === [1, 3] && GetValue($push) === false, json_encode($modes()));
+$mode('an');
+check('Bool folgt der Anlage, ohne neuen Befehl', GetValue($push) === true && count($modes()) === $c + 2 && $runs() === []);
+SetValue($push, false);
+check('Von Hand an, Schalter aus: „aus“', array_slice($modes(), $c + 2) === [0]);
+$mode('aus');
+$mode('auto');
+$quota();
+IPS_SetProperty($dhw, 'Links', json_encode([['Switch' => $push, 'Key' => $k, 'Action' => 1, 'Minutes' => 10]]));
+IPS_ApplyChanges($dhw);
+$c = count($modes());
+SetValue($push, true);
+$mode('an');
+$age(-1);
+IPS_RequestAction($dhw, 'LinkTimer', 0);
+$mode('auto');
+check('Bool mit Laufzeit: nach der Zeit zurück, Schalter wieder aus', array_slice($modes(), $c) === [1, 3] && GetValue($push) === false && $runs() === [], json_encode([$modes(), GetValue($push)]));
+setProp($dhw, 'Links', '[]');
+// Default text of build 10 still saved: the new default text is sent
+$pushMessage = new ReflectionMethod('EMSESPArea', 'PushMessage');
+$pushMessage->setAccessible(true);
+$old = 'Heute schon {Starts} Kompressorstarts (Warnung ab {Schwelle}), im Schnitt {Laufzeit} je Start.';
+check('Alter Standardtext → neuer, eigener Text bleibt',
+    $pushMessage->invoke(Stub::$instances[$eval], 'Starts', 'Wärmepumpe taktet', $old, ['{Starts}' => '10', '{Laufzeit}' => '91 min']) === ['Heizung taktet', 'Heute 10 Starts, im Schnitt 91 min je Start – die Heizung taktet.']
+    && $pushMessage->invoke(Stub::$instances[$eval], 'Starts', 'Meine WP', 'Oje {Starts}', ['{Starts}' => '10']) === ['Meine WP', 'Oje 10']);
 
 // ------------------------------------------------------------------ 22. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));

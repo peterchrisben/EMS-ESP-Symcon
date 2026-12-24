@@ -2117,7 +2117,13 @@
   "circuit": "dhw",
   "enum": [
    "aus",
-   "an"
+   "1x3min",
+   "2x3min",
+   "3x3min",
+   "4x3min",
+   "5x3min",
+   "6x3min",
+   "kontinuierlich"
   ]
  },
  "dhw.circ": {
