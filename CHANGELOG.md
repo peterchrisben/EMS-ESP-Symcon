@@ -2,6 +2,18 @@
 
 ## Version 1.1
 
+### Build 24 (25.12.2026)
+
+#### Neu
+- „Heizung taktet“ und „Viele Starts“ sind zwei eigene Warnungen, jede mit eigenem Text und eigenem Schalter für Push. Der Schalter für „Viele Starts“ ist neu und ab Werk aus, der bisherige gilt für „Heizung taktet“.
+
+#### Geändert
+- Abschnitt „Takt-Warnung“ heißt „Warnungen – Takt & Starts“. Die Übersicht im Gateway zeigt beide Warnungen einzeln.
+
+#### Behoben
+- Bei vielen Starts mit langer Laufzeit hieß es, die Heizung taktet.
+- Nach der Warnung zur Zahl der Starts kam am selben Tag keine Warnung mehr wegen zu kurzer Laufzeit.
+
 ### Build 23 (24.12.2026)
 
 #### Neu

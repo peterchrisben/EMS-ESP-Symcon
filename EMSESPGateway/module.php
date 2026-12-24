@@ -1387,14 +1387,11 @@ class EMSESPGateway extends IPSModule
         $settings = $this->HeatSettings();
         $area = (int) ($settings['Instance'] ?? 0);
         if ($area > 0 && IPS_InstanceExists($area)) {
-            $conditions = [];
-            if ((int) ($settings['CyclesMinutes'] ?? 0) > 0) {
-                $conditions[] = sprintf($this->Translate('below %d min per start'), (int) $settings['CyclesMinutes']);
-            }
-            if ((int) ($settings['StartsWarning'] ?? 0) > 0) {
-                $conditions[] = sprintf($this->Translate('from %d starts a day'), (int) $settings['StartsWarning']);
-            }
-            $lines[] = [$this->Translate('Cycling'), sprintf($this->Translate('area "%s"'), IPS_GetName($area)), $conditions === [] ? $this->Translate('off') : implode(', ', $conditions), !empty($settings['StartsPush'])];
+            $where = sprintf($this->Translate('area "%s"'), IPS_GetName($area));
+            $minutes = (int) ($settings['CyclesMinutes'] ?? 0);
+            $starts = (int) ($settings['StartsWarning'] ?? 0);
+            $lines[] = [$this->Translate('Heating is cycling'), $where, $minutes > 0 ? sprintf($this->Translate('below %d min per start'), $minutes) : $this->Translate('off'), !empty($settings['StartsPush'])];
+            $lines[] = [$this->Translate('Many starts'), $where, $starts > 0 ? sprintf($this->Translate('from %d starts a day'), $starts) : $this->Translate('off'), !empty($settings['ManyPush'])];
         }
         return array_map(function (array $line) use ($on, $off): string {
             return '• ' . $line[0] . '  ·  ' . $line[1] . '  ·  ' . $line[2] . '  ·  ' . ($line[3] ? $on : $off);

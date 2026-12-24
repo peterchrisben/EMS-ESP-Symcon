@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 23)
+**Aktuelle Version:** 1.1 (Build 24)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -119,13 +119,14 @@ Falsche Werte korrigiert man im Archiv von Symcon (löschen oder ergänzen, dana
 - Weitere Zähler (Messung E-Heizer, Kompressorzeit für Kühlen oder Pool) werden erst verlangt, wenn sie etwas gezählt haben.
 - Ohne Archiv zeigen angelegte Auswertungs-Variablen „–“ (Wert 0).
 
-### Takt-Warnung
+### Warnungen – Takt & Starts
 
-Eigener Abschnitt im Bereich „Auswertung“. Braucht Starts und Laufzeit als Zähler im Archiv, sonst gibt es keine Warnung:
+Eigener Abschnitt im Bereich „Auswertung“. Braucht Starts und Laufzeit als Zähler im Archiv, sonst gibt es keine Warnung. Zwei getrennte Warnungen, jede mit eigener Grenze, eigenem Push-Schalter und eigenem Text:
 
-- **Warnung unter Minuten je Start:** ab 4 Starts am Tag gilt eine mittlere Laufzeit darunter als Takten. Das EMS-ESP selbst markiert einen Tag unter 10 min je Start (Wärmepumpe) bzw. 5 min (Brenner) – das ist ein guter Wert. 0 = aus.
-- **Warnung ab Starts pro Tag:** zusätzlich bei sehr vielen Starts. 0 = aus.
-- Höchstens eine Warnung am Tag im Meldungsfenster, am nächsten Tag die Erledigt-Meldung. Mit „Warnung auch als Push-Nachricht senden“ kommt sie zusätzlich aufs Handy. „Text bearbeiten …“: Platzhalter {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl}. Ist noch keine Laufzeit gezählt (kurz nach Mitternacht), lässt der Standardtext sie weg.
+- **Heizung taktet** („Warnung unter Minuten je Start“): ab 4 Starts am Tag gilt eine mittlere Laufzeit darunter als Takten. Das EMS-ESP selbst markiert einen Tag unter 10 min je Start (Wärmepumpe) bzw. 5 min (Brenner) – das ist ein guter Wert. 0 = aus.
+- **Viele Starts** („Warnung ab Starts pro Tag“): sagt nur, dass die Zahl der Starts erreicht ist, nicht dass die Heizung taktet. 0 = aus.
+- Jede Warnung kommt höchstens einmal am Tag ins Meldungsfenster, am nächsten Tag die Erledigt-Meldung. Mit „Warnung auch als Push-Nachricht senden“ kommt sie zusätzlich aufs Handy. „Text bearbeiten …“: Platzhalter {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl}. Ist noch keine Laufzeit gezählt (kurz nach Mitternacht), lässt der Standardtext von „Viele Starts“ sie weg.
+- Update von Build 23 oder älter: Der bisherige Push-Schalter und ein eigener Text gelten für „Heizung taktet“. Der Schalter für „Viele Starts“ ist neu und zunächst aus.
 
 ### Gateway als Zentrale
 
@@ -160,7 +161,7 @@ Verlauf: Kurven gibt es nur für archivierte Variablen (Leistungsaufnahme bzw. g
 
 Die Ziele stellt man einmal im Gateway unter „Benachrichtigungen“ ein: bis zu zwei Ziele – Kachel-Visualisierung, WebFront oder eine Instanz des Moduls „Pushover“ (Module Store), auch gemischt. Neben jedem Feld steht, was das Modul erkannt hat. „Test-Push senden“ prüft die Ziele.
 
-Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen – je Meldung ein Schalter (ab Werk aus) und „Text bearbeiten …“ mit Titel, Text, Platzhaltern, Vorschau, „Standardtext“ und „Test senden“. Im Gateway unter „Meldungen“ stehen die Meldungen des Gateways selbst und darunter „Alle Meldungen im Überblick“ – jede Meldung mit Ort, Bedingung und Push an/aus, dazu ein Knopf, der den Bereich mit der Takt-Warnung öffnet:
+Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen – je Meldung ein Schalter (ab Werk aus) und „Text bearbeiten …“ mit Titel, Text, Platzhaltern, Vorschau, „Standardtext“ und „Test senden“. Im Gateway unter „Meldungen“ stehen die Meldungen des Gateways selbst und darunter „Alle Meldungen im Überblick“ – jede Meldung mit Ort, Bedingung und Push an/aus, dazu ein Knopf, der den Bereich mit den Warnungen zu Takt und Starts öffnet:
 
 | Meldung | wo | Platzhalter |
 |---|---|---|
@@ -170,7 +171,8 @@ Welche Meldungen als Push kommen, schaltet man dort ein, wo sie entstehen – je
 | EMS-ESP offline | Gateway → Meldungen | {Name}, {Seit} |
 | Keine Meldungen seit 10 Minuten | Gateway → Meldungen | {Name}, {Seit} |
 | Befehl nicht übernommen | Gateway → Meldungen | {Wert}, {Gesendet}, {Gemeldet} |
-| Takt-Warnung | Bereich Auswertung → Takt-Warnung | {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl} |
+| Heizung taktet | Bereich Auswertung → Warnungen – Takt & Starts | {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl} |
+| Viele Starts | Bereich Auswertung → Warnungen – Takt & Starts | {Starts}, {Laufzeit}, {Schwelle}, {Minuten}, {Arbeitszahl} |
 
 Push gibt es nur beim Problem; die Erledigt-Meldungen stehen im Meldungsfenster. Bei einer Visualisierung geht die Nachricht an alle Geräte mit „Empfange Nachrichten“ (ein einzelnes Gerät lässt sich in Symcon nicht wählen), bei Pushover an die Geräte des Pushover-Kontos. Titel werden nach 32, Texte nach 256 Zeichen abgeschnitten.
 

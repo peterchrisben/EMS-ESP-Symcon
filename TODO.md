@@ -68,3 +68,4 @@
 | Wartungscode | Kessel mit Fehlercode-Paket: H03 steht als „Wartung“ im Protokoll | Build 22 | offen |
 | Nachdrücken | „Zeit neu starten“: Bei Stefan lief die Zeit ab dem ersten Drücken (24.12.). Debug des Bereichs Warmwasser beim Nachdrücken ansehen | Build 23 | offen |
 | Angezeigter Text | „Einmal“/„Zweimal“ statt „single“/„double“ eintragen → schaltet | Build 23 | offen |
+| Zwei Warnungen | „Viele Starts“ und „Heizung taktet“ kommen getrennt, je einmal am Tag, mit passendem Text; Push „Viele Starts“ vorher einschalten | Build 24 | offen |

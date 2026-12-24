@@ -190,8 +190,13 @@
         {
             "type": "ExpansionPanel",
             "name": "CyclesPanel",
-            "caption": "Cycling warning",
+            "caption": "Warnings – cycling & starts",
             "items": [
+                {
+                    "type": "Label",
+                    "caption": "Heating is cycling",
+                    "bold": true
+                },
                 {
                     "type": "RowLayout",
                     "items": [
@@ -212,6 +217,16 @@
                 },
                 {
                     "type": "RowLayout",
+                    "name": "PushRowStarts",
+                    "items": []
+                },
+                {
+                    "type": "Label",
+                    "caption": "Many starts",
+                    "bold": true
+                },
+                {
+                    "type": "RowLayout",
                     "items": [
                         {
                             "type": "NumberSpinner",
@@ -228,14 +243,14 @@
                     ]
                 },
                 {
-                    "type": "Label",
-                    "caption": "At most one warning a day in the messages window, and the all-clear on the next day. Needs starts and running time in the archive.",
-                    "italic": true
+                    "type": "RowLayout",
+                    "name": "PushRowMany",
+                    "items": []
                 },
                 {
-                    "type": "RowLayout",
-                    "name": "PushRowStarts",
-                    "items": []
+                    "type": "Label",
+                    "caption": "Each warning comes at most once a day in the messages window, and the all-clear on the next day. Needs starts and running time in the archive.",
+                    "italic": true
                 },
                 {
                     "type": "Label",

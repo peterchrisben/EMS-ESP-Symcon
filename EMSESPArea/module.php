@@ -36,12 +36,19 @@ class EMSESPArea extends IPSModule
     private const CYCLES_MIN_STARTS = 4;   // the warning "minutes per start" needs this many starts a day
     /** Push messages of the area (targets are set in the gateway): name => [switch, title, text, placeholders, dialog, [placeholder, text without it], [former titles and texts]]. */
     private const PUSH_MESSAGES = [
+        // The first one keeps its name of the builds up to 23, when it was the text for both warnings
         'Starts' => ['Also send the warning as push message', 'Heating is cycling',
-            '{Starts} starts today, on average {Laufzeit} per start – the heat source is cycling.',
+            'On average only {Laufzeit} per start (warning below {Minuten} min), {Starts} starts today.',
             'Placeholders: {Starts} = starts today, {Laufzeit} = running time per start (e.g. "12 min"), {Schwelle} = warning from starts, {Minuten} = warning below minutes, {Arbeitszahl} = performance factor today. At most 256 characters.',
-            'Push message for the cycling warning',
-            ['{Laufzeit}', '{Starts} starts today – the heat source is cycling.'],
-            ['Heat pump is cycling', 'Already {Starts} compressor starts today (warning from {Schwelle}), on average {Laufzeit} per start.']]
+            'Push message "Heating is cycling"',
+            null,
+            ['Heat pump is cycling', 'Already {Starts} compressor starts today (warning from {Schwelle}), on average {Laufzeit} per start.',
+                '{Starts} starts today, on average {Laufzeit} per start – the heat source is cycling.']],
+        'Many' => ['Also send the warning as push message', 'Many starts',
+            '{Starts} starts today (warning from {Schwelle}), on average {Laufzeit} per start.',
+            'Placeholders: {Starts} = starts today, {Laufzeit} = running time per start (e.g. "12 min"), {Schwelle} = warning from starts, {Minuten} = warning below minutes, {Arbeitszahl} = performance factor today. At most 256 characters.',
+            'Push message "Many starts"',
+            ['{Laufzeit}', '{Starts} starts today (warning from {Schwelle}).']]
     ];
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
 
@@ -67,13 +74,13 @@ class EMSESPArea extends IPSModule
         $this->RegisterPropertyFloat('Price', 0);            // energy price in ct/kWh
         $this->RegisterPropertyInteger('PriceVar', 0);       // or a variable with the price
         $this->RegisterPropertyInteger('PriceUnit', 0);      // unit of the price variable: 0 = ct/kWh, 1 = €/kWh
-        $this->RegisterPushProperties();                      // StartsPush, StartsPushTitle, StartsPushText
+        $this->RegisterPushProperties();                      // StartsPush… (cycling), ManyPush… (many starts)
 
         $this->RegisterAttributeString('Signatures', '{}');   // ident => md5 of type and display, to update only on change
         $this->RegisterAttributeString('Defaults', '{}');     // selection taken over from the gateway (version 1.0)
         $this->RegisterAttributeBoolean('Adopted', false);
         $this->RegisterAttributeBoolean('StatsMoved', false); // area "Wärmepumpe/Kessel": the evaluation has its own instance now
-        $this->RegisterAttributeString('StartsWarned', '{}'); // day and starts of the last warning (for the all-clear)
+        $this->RegisterAttributeString('StartsWarned', '{}'); // day, starts and kinds of the last warnings (for the all-clear)
         $this->RegisterAttributeString('LinkRuns', '{}');     // values switched on by a link: what was set before, until when
 
         $this->RegisterTimer('LinkTimer', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'LinkTimer\', 0);');
@@ -246,7 +253,7 @@ class EMSESPArea extends IPSModule
         if (!$this->HasActiveParent()) {
             return;
         }
-        $settings = ['Instance' => $this->InstanceID, 'StartsPush' => $this->ReadPropertyBoolean('StartsPush')];
+        $settings = ['Instance' => $this->InstanceID, 'StartsPush' => $this->ReadPropertyBoolean('StartsPush'), 'ManyPush' => $this->ReadPropertyBoolean('ManyPush')];
         foreach (['ExtMeter', 'ExtPower', 'PriceVar', 'PriceUnit', 'StartsWarning', 'CyclesMinutes'] as $name) {
             $settings[$name] = $this->ReadPropertyInteger($name);
         }
@@ -680,9 +687,9 @@ class EMSESPArea extends IPSModule
     }
 
     /**
-     * Warning when the heat source cycles (once a day): more starts per day than set, or – from 4 starts on – fewer
-     * minutes per start on average than set (the rule of EMS-ESP: 10 min heat pump, 5 min burner). The all-clear
-     * follows on the next day if a warning was given.
+     * Two warnings, each at most once a day: "cycling" – from 4 starts on fewer minutes per start on average than set
+     * (the rule of EMS-ESP: 10 min heat pump, 5 min burner) – and "many starts" – more starts per day than set.
+     * The all-clear follows on the next day if a warning was given.
      */
     private function CheckStarts(): void
     {
@@ -691,36 +698,35 @@ class EMSESPArea extends IPSModule
         if ($stats === null || !is_numeric($starts) || ($stats['Day'] ?? '') === '') {
             return;
         }
+        $starts = (int) $starts;
         $day = (string) $stats['Day'];
-        $warned = $this->ReadJson('StartsWarned');
+        $before = $this->ReadJson('StartsWarned');
+        $warned = $before;
         if (isset($warned['day']) && $warned['day'] !== $day) {
             $this->LogMessage(sprintf($this->Translate('%s: new day, the count of starts begins again (yesterday %d starts).'), $this->Source(), (int) $warned['starts']), KL_NOTIFY);
-            $this->WriteAttributeString('StartsWarned', '{}');
-            $this->SendWarned();
             $warned = [];
         }
+        // Up to build 23 there was one warning for both: it counts as given
+        $given = $warned === [] ? [] : (array) ($warned['given'] ?? ['Starts', 'Many']);
         $runtime = $this->StatsResult('runtime_day');
-        $limit = $this->ReadPropertyInteger('StartsWarning');
+        $runtime = is_numeric($runtime) ? (float) $runtime : 0.0; // 0 = none counted yet
         $minutes = $this->ReadPropertyInteger('CyclesMinutes');
-        $tooMany = $limit > 0 && (int) $starts >= $limit;
-        $tooShort = $minutes > 0 && (int) $starts >= self::CYCLES_MIN_STARTS && is_numeric($runtime) && (float) $runtime < $minutes;
-        if (!$tooMany && !$tooShort) {
-            return;
-        }
-        if (!isset($warned['day'])) {
-            if ($tooMany && (!is_numeric($runtime) || (float) $runtime <= 0)) {
-                $text = sprintf($this->Translate('%s started %d times today (warning from %d).'), $this->Source(), (int) $starts, $limit); // no running time counted yet
-            } elseif ($tooMany) {
-                $text = sprintf($this->Translate('%s started %d times today (warning from %d) – on average %s per start. Many short runs point to cycling.'), $this->Source(), (int) $starts, $limit, $this->StatsText('runtime_day'));
-            } else {
-                $text = sprintf($this->Translate('%s: on average only %s per start today (%d starts, warning below %d min) – the heat source is cycling.'), $this->Source(), $this->StatsText('runtime_day'), (int) $starts, $minutes);
-            }
-            $this->LogMessage($text, KL_WARNING);
+        $limit = $this->ReadPropertyInteger('StartsWarning');
+        if (!in_array('Starts', $given, true) && $minutes > 0 && $starts >= self::CYCLES_MIN_STARTS && $runtime > 0 && $runtime < $minutes) {
+            $this->LogMessage(sprintf($this->Translate('%s: on average only %s per start today (%d starts, warning below %d min) – the heat source is cycling.'), $this->Source(), $this->StatsText('runtime_day'), $starts, $minutes), KL_WARNING);
             $this->PushIfEnabled('Starts', $this->PushValues('Starts'));
+            $given[] = 'Starts';
         }
-        $now = ['day' => $day, 'starts' => (int) $starts];
-        if ($now !== $warned) {
-            $this->WriteAttributeString('StartsWarned', json_encode($now)); // starts of the day for the all-clear
+        if (!in_array('Many', $given, true) && $limit > 0 && $starts >= $limit) {
+            $this->LogMessage($runtime > 0
+                ? sprintf($this->Translate('%s started %d times today (warning from %d) – on average %s per start.'), $this->Source(), $starts, $limit, $this->StatsText('runtime_day'))
+                : sprintf($this->Translate('%s started %d times today (warning from %d).'), $this->Source(), $starts, $limit), KL_WARNING);
+            $this->PushIfEnabled('Many', $this->PushValues('Many'));
+            $given[] = 'Many';
+        }
+        $warned = $given === [] ? [] : ['day' => $day, 'starts' => $starts, 'given' => $given]; // starts of the day for the all-clear
+        if ($warned !== $before) {
+            $this->WriteAttributeString('StartsWarned', json_encode((object) $warned));
             $this->SendWarned();
         }
     }
@@ -1070,6 +1076,9 @@ class EMSESPArea extends IPSModule
                     break;
                 case 'PushRowStarts':
                     $item = $this->PushElements('Starts');
+                    break;
+                case 'PushRowMany':
+                    $item = $this->PushElements('Many');
                     break;
                 case 'ControlPanel':
                     $item['caption'] = $this->ReadPropertyBoolean('AllowControl') ? $this->Translate('Control – allowed') : $this->Translate('Control – not allowed');
