@@ -28,7 +28,7 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Performance factor or energy input, heating costs and the cycling warning have their own area \"Evaluation\"."
+                    "caption": "Performance factor or energy input, and heating costs have their own area \"Evaluation\"."
                 },
                 {
                     "type": "OpenObjectButton",
@@ -188,75 +188,19 @@
             ]
         },
         {
-            "type": "ExpansionPanel",
-            "name": "CyclesPanel",
-            "caption": "Warnings – cycling & starts",
+            "type": "RowLayout",
+            "name": "WarningsHint",
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Heating is cycling",
-                    "bold": true
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "NumberSpinner",
-                            "name": "CyclesMinutes",
-                            "caption": "Warning below minutes per start",
-                            "minimum": 0,
-                            "width": "240px"
-                        },
-                        {
-                            "type": "Label",
-                            "name": "CyclesMinutesInfo",
-                            "caption": "",
-                            "italic": true
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "name": "PushRowStarts",
-                    "items": []
-                },
-                {
-                    "type": "Label",
-                    "caption": "Many starts",
-                    "bold": true
-                },
-                {
-                    "type": "RowLayout",
-                    "items": [
-                        {
-                            "type": "NumberSpinner",
-                            "name": "StartsWarning",
-                            "caption": "Warning from starts per day",
-                            "minimum": 0,
-                            "width": "240px"
-                        },
-                        {
-                            "type": "Label",
-                            "caption": "0 = off.",
-                            "italic": true
-                        }
-                    ]
-                },
-                {
-                    "type": "RowLayout",
-                    "name": "PushRowMany",
-                    "items": []
-                },
-                {
-                    "type": "Label",
-                    "caption": "Each warning comes at most once a day in the messages window, and the all-clear on the next day. Needs starts and running time in the archive.",
+                    "caption": "The warnings about cycling and starts are now in the gateway under \"Messages\".",
                     "italic": true
                 },
                 {
-                    "type": "Label",
-                    "name": "PushTargetInfo",
-                    "caption": "",
-                    "italic": true
+                    "type": "OpenObjectButton",
+                    "name": "WarningsOpen",
+                    "caption": "Open gateway",
+                    "objectID": 0
                 }
             ]
         },

@@ -8,7 +8,8 @@
             "Changeable": "Änderbar",
             "No connection to the EMS-ESP gateway – check the gateway at the top (\"Change gateway\").": "Keine Verbindung zum EMS-ESP Gateway – oben über „Gateway ändern“ prüfen.",
             "The gateway has no data from EMS-ESP yet – the areas appear as soon as values arrive.": "Das Gateway hat noch keine Daten vom EMS-ESP – die Bereiche erscheinen, sobald Werte ankommen.",
-            "Values": "Werte"
+            "Values": "Werte",
+            "Waiting for the EMS-ESP gateway … The areas appear by themselves as soon as it is connected.": "Warte auf das EMS-ESP Gateway … Die Bereiche erscheinen von selbst, sobald es verbunden ist."
         }
     }
 }

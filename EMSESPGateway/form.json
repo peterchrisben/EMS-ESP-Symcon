@@ -287,7 +287,13 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "Messages of the gateway itself – each as push message if wanted (targets under \"Notifications\")."
+                    "caption": "Each message as push message if wanted (targets under \"Notifications\").",
+                    "italic": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "Connection to EMS-ESP",
+                    "bold": true
                 },
                 {
                     "type": "RowLayout",
@@ -306,6 +312,83 @@
                 },
                 {
                     "type": "Label",
+                    "caption": "Heating is cycling",
+                    "bold": true
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "NumberSpinner",
+                            "name": "CyclesMinutes",
+                            "caption": "Warning below minutes per start",
+                            "minimum": 0,
+                            "width": "240px"
+                        },
+                        {
+                            "type": "Label",
+                            "name": "CyclesMinutesInfo",
+                            "caption": "",
+                            "italic": true
+                        }
+                    ]
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowStarts",
+                    "items": []
+                },
+                {
+                    "type": "Label",
+                    "caption": "Many starts",
+                    "bold": true
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "NumberSpinner",
+                            "name": "StartsWarning",
+                            "caption": "Warning from starts per day",
+                            "minimum": 0,
+                            "width": "240px"
+                        },
+                        {
+                            "type": "Label",
+                            "caption": "0 = off.",
+                            "italic": true
+                        }
+                    ]
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "PushRowMany",
+                    "items": []
+                },
+                {
+                    "type": "Label",
+                    "caption": "Both warnings come at most once a day each in the messages window, and the all-clear on the next day. They need the area \"Evaluation\" with starts and running time in the archive.",
+                    "italic": true
+                },
+                {
+                    "type": "RowLayout",
+                    "name": "OldWarnings",
+                    "items": [
+                        {
+                            "type": "Button",
+                            "caption": "Take over the previous settings",
+                            "onClick": "IPS_RequestAction($id, 'TakeOverWarnings', '');"
+                        },
+                        {
+                            "type": "Label",
+                            "name": "OldWarningsInfo",
+                            "caption": "",
+                            "italic": true
+                        }
+                    ]
+                },
+                {
+                    "type": "Label",
                     "caption": "All messages at a glance",
                     "bold": true
                 },
@@ -313,18 +396,6 @@
                     "type": "Label",
                     "name": "MessagesOverview",
                     "caption": ""
-                },
-                {
-                    "type": "OpenObjectButton",
-                    "name": "OpenHeatArea",
-                    "caption": "Open area",
-                    "objectID": 0,
-                    "visible": false
-                },
-                {
-                    "type": "Label",
-                    "caption": "Only an overview – each message is set where it arises.",
-                    "italic": true
                 }
             ]
         },

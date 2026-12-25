@@ -178,7 +178,7 @@ trait EMSESPTile
         }
         $kind = $this->StatsKind();
         $results = $this->Evaluation()['Results'];
-        $minutes = (int) ($this->HeatSettings()['CyclesMinutes'] ?? 0);
+        $minutes = (int) $this->WarningSettings()['CyclesMinutes'];
         $starts = $results['starts_day'] ?? null;
         $runtime = $results['runtime_day'] ?? null;
         $today = [

@@ -20,6 +20,7 @@ require_once __DIR__ . '/../libs/EMSESPArchive.php';
 require_once __DIR__ . '/../libs/EMSESPStats.php';
 require_once __DIR__ . '/../libs/EMSESPFaults.php';
 require_once __DIR__ . '/../libs/EMSESPPush.php';
+require_once __DIR__ . '/../libs/EMSESPWarnings.php';
 require_once __DIR__ . '/../libs/EMSESPCentral.php';
 require_once __DIR__ . '/../libs/EMSESPTile.php';
 require_once __DIR__ . '/../libs/EMSESPLogin.php';
@@ -28,6 +29,7 @@ class EMSESPGateway extends IPSModule
 {
     use EMSESPValues;
     use EMSESPPush;
+    use EMSESPWarnings;
     use EMSESPCentral;
     use EMSESPTile;
     use EMSESPLogin;
@@ -67,7 +69,19 @@ class EMSESPGateway extends IPSModule
             'Push message when no messages arrive'],
         'Command'     => ['Command not taken over as push message', 'Command not taken over', '{Wert}: sent {Gesendet}, the system reports {Gemeldet}.',
             'Placeholders: {Wert} = name of the value, {Gesendet} = value sent, {Gemeldet} = value reported. At most 256 characters.',
-            'Push message when a command is not taken over']
+            'Push message when a command is not taken over'],
+        'Starts' => ['Also send the warning as push message', 'Heating is cycling',
+            'On average only {Laufzeit} per start (warning below {Minuten} min), {Starts} starts today.',
+            'Placeholders: {Starts} = starts today, {Laufzeit} = running time per start (e.g. "12 min"), {Schwelle} = warning from starts, {Minuten} = warning below minutes, {Arbeitszahl} = performance factor today. At most 256 characters.',
+            'Push message "Heating is cycling"',
+            null,
+            ['Heat pump is cycling', 'Already {Starts} compressor starts today (warning from {Schwelle}), on average {Laufzeit} per start.',
+                '{Starts} starts today, on average {Laufzeit} per start – the heat source is cycling.']],
+        'Many' => ['Also send the warning as push message', 'Many starts',
+            '{Starts} starts today (warning from {Schwelle}), on average {Laufzeit} per start.',
+            'Placeholders: {Starts} = starts today, {Laufzeit} = running time per start (e.g. "12 min"), {Schwelle} = warning from starts, {Minuten} = warning below minutes, {Arbeitszahl} = performance factor today. At most 256 characters.',
+            'Push message "Many starts"',
+            ['{Laufzeit}', '{Starts} starts today (warning from {Schwelle}).']]
     ];
 
     private const STATUS_NO_PARENT = 201;
@@ -107,6 +121,7 @@ class EMSESPGateway extends IPSModule
         $this->RegisterPropertyString('FaultUser', '');        // user of EMS-ESP for the fault code packs (sign-in)
         $this->RegisterPropertyString('FaultPassword', '');
         $this->RegisterPushProperties();
+        $this->RegisterWarnings();
         // Up to version 1.0 the values were selected here. Kept, so that the areas can take over the selection.
         $this->RegisterPropertyBoolean('AllowControl', false);
         foreach (EMSESPCatalog::AREAS as $area) {
@@ -123,8 +138,7 @@ class EMSESPGateway extends IPSModule
         $this->RegisterAttributeString('LoadSignature', '');
         $this->RegisterAttributeString('LoadResult', '');
         $this->RegisterAttributeString('Stats', '{}');         // up to build 16: own counting – emptied, everything comes from the archive now
-        $this->RegisterAttributeString('HeatSettings', '{}');  // settings of the area "Wärmepumpe/Kessel": own meter, price, warnings
-        $this->RegisterAttributeString('StartsWarned', '{}');  // last cycling warning of the area "Wärmepumpe/Kessel", for the move to "Auswertung"
+        $this->RegisterAttributeString('HeatSettings', '{}');  // settings of the area "Wärmepumpe/Kessel": own meter, price
         $this->RegisterAttributeString('DeviceInfo', '{}');    // device type => [{name, brand, product}] (fault code packs)
         $this->RegisterAttributeString('Faults', '[]');        // fault log, newest first
         $this->RegisterAttributeString('LastCodes', '{}');     // key "<device>.lastcode" => last text seen
@@ -156,6 +170,7 @@ class EMSESPGateway extends IPSModule
         }
 
         $this->MaintainCentral();
+        $this->MaintainWarnings();
 
         if ($base === '') {
             $this->SetTimerInterval('Watch', 0);
@@ -221,6 +236,9 @@ class EMSESPGateway extends IPSModule
                 return;
             case 'SignInTest':
                 $this->SignInTest((string) $Value);
+                return;
+            case 'TakeOverWarnings':
+                $this->TakeOverWarnings();
                 return;
         }
         if ($this->HandlePushAction((string) $Ident, (string) $Value)) {
@@ -312,7 +330,9 @@ class EMSESPGateway extends IPSModule
             case 'Adopt':
                 return json_encode($this->Adopt((string) ($data['Area'] ?? ''), (int) ($data['Target'] ?? 0)), self::JSON_FLAGS);
             case 'Warned':
-                $this->WriteAttributeString('StartsWarned', json_encode(is_array($data['Warned'] ?? null) ? $data['Warned'] : []));
+                if ($this->ReadJson('StartsWarned') === [] && is_array($data['Warned'] ?? null)) {
+                    $this->WriteAttributeString('StartsWarned', json_encode((object) $data['Warned'])); // of the area, up to build 24
+                }
                 return json_encode(['ok' => true]);
             case 'Push':
                 return json_encode($this->SendPush((string) ($data['Title'] ?? ''), (string) ($data['Text'] ?? '')), self::JSON_FLAGS);
@@ -533,7 +553,9 @@ class EMSESPGateway extends IPSModule
             $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $area, 'Event' => 'values', 'Values' => $areaValues], self::JSON_FLAGS));
         }
         if ($device === 'boiler') {
-            $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $this->EvalInstance() > 0 ? EMSESPCatalog::EVAL : 'Heat', 'Event' => 'stats', 'Stats' => $this->StatsData()], self::JSON_FLAGS));
+            $stats = $this->StatsData();
+            $this->SendDataToChildren(json_encode(['DataID' => EMSESPGUID::TO_AREA, 'Area' => $this->EvalInstance() > 0 ? EMSESPCatalog::EVAL : 'Heat', 'Event' => 'stats', 'Stats' => $stats], self::JSON_FLAGS));
+            $this->CheckWarnings((array) $stats['Results'], $stats['Day']);
         }
         $this->ConfirmPending($flat);
         $this->CheckFaults($flat);
@@ -623,7 +645,7 @@ class EMSESPGateway extends IPSModule
             'Stats'       => $area === ($this->EvalInstance() > 0 ? EMSESPCatalog::EVAL : 'Heat') && $this->HasBoiler() ? $this->StatsData() : null,
             'EvalInstance' => $this->EvalInstance(),
             'Configurator' => $this->ConfiguratorID(),
-            'PushTargets' => array_map('IPS_GetName', $this->PushTargets())
+            'Warnings'    => array_filter(array_intersect_key($this->WarningSettings(), ['CyclesMinutes' => 0, 'StartsWarning' => 0])) !== []
         ];
     }
 
@@ -739,6 +761,9 @@ class EMSESPGateway extends IPSModule
     {
         $host = (string) ($this->ReadJson('Info')['hostname'] ?? 'ems-esp');
         switch ($name) {
+            case 'Starts':
+            case 'Many':
+                return $this->WarningValues($this->WarningSettings(), $this->HasBoiler() ? $this->Evaluation()['Results'] : []);
             case 'Fault':
             case 'FaultOver':
                 $last = $this->LastFault();
@@ -918,7 +943,7 @@ class EMSESPGateway extends IPSModule
         return false;
     }
 
-    /** Settings of the evaluation (own meter, price, warnings) – its area sends them; gone with the instance. */
+    /** Settings of the evaluation (own meter, price) – its area sends them; gone with the instance. */
     private function HeatSettings(): array
     {
         $settings = $this->ReadJson('HeatSettings');
@@ -1084,8 +1109,7 @@ class EMSESPGateway extends IPSModule
         }
         return [
             'Moved'     => count($selection),
-            'Selection' => (object) $selection,
-            'Warned'    => json_decode($this->ReadAttributeString('StartsWarned'), true)
+            'Selection' => (object) $selection
         ];
     }
 
@@ -1370,29 +1394,26 @@ class EMSESPGateway extends IPSModule
         return [$body === false ? 0 : $code, is_string($body) ? $body : ''];
     }
 
-    /** All messages of the module in one place: name · where it is set · condition · push. */
+    /** All messages of the module in one place: name · section where it is set · condition · push. */
     private function MessagesOverview(): array
     {
         $on = $this->Translate('push on');
         $off = $this->Translate('push off');
-        $here = $this->Translate('gateway');
+        $faults = $this->Translate('Faults and maintenance');
+        $here = $this->Translate('Messages');
+        $warnings = $this->WarningSettings();
+        $minutes = (int) $warnings['CyclesMinutes'];
+        $starts = (int) $warnings['StartsWarning'];
         $lines = [
-            [$this->Translate('New fault'), $here, $this->Translate('new entry in "last fault" of a device'), $this->ReadPropertyBoolean('FaultPush')],
-            [$this->Translate('Fault over'), $here, $this->Translate('the device reports the end of the fault'), $this->ReadPropertyBoolean('FaultOverPush')],
-            [$this->Translate('Maintenance due'), $here, $this->Translate('maintenance message of the boiler or maintenance code'), $this->ReadPropertyBoolean('MaintenancePush')],
+            [$this->Translate('New fault'), $faults, $this->Translate('new entry in "last fault" of a device'), $this->ReadPropertyBoolean('FaultPush')],
+            [$this->Translate('Fault over'), $faults, $this->Translate('the device reports the end of the fault'), $this->ReadPropertyBoolean('FaultOverPush')],
+            [$this->Translate('Maintenance due'), $faults, $this->Translate('maintenance message of the boiler or maintenance code'), $this->ReadPropertyBoolean('MaintenancePush')],
             [$this->Translate('EMS-ESP offline'), $here, $this->Translate('EMS-ESP leaves MQTT'), $this->ReadPropertyBoolean('OfflinePush')],
             [$this->Translate('No messages'), $here, $this->Translate('10 minutes nothing from EMS-ESP'), $this->ReadPropertyBoolean('SilentPush')],
-            [$this->Translate('Command not taken over'), $here, $this->Translate('the system reports another value'), $this->ReadPropertyBoolean('CommandPush')]
+            [$this->Translate('Command not taken over'), $here, $this->Translate('the system reports another value'), $this->ReadPropertyBoolean('CommandPush')],
+            [$this->Translate('Heating is cycling'), $here, $minutes > 0 ? sprintf($this->Translate('below %d min per start'), $minutes) : $this->Translate('off'), $warnings['StartsPush']],
+            [$this->Translate('Many starts'), $here, $starts > 0 ? sprintf($this->Translate('from %d starts a day'), $starts) : $this->Translate('off'), $warnings['ManyPush']]
         ];
-        $settings = $this->HeatSettings();
-        $area = (int) ($settings['Instance'] ?? 0);
-        if ($area > 0 && IPS_InstanceExists($area)) {
-            $where = sprintf($this->Translate('area "%s"'), IPS_GetName($area));
-            $minutes = (int) ($settings['CyclesMinutes'] ?? 0);
-            $starts = (int) ($settings['StartsWarning'] ?? 0);
-            $lines[] = [$this->Translate('Heating is cycling'), $where, $minutes > 0 ? sprintf($this->Translate('below %d min per start'), $minutes) : $this->Translate('off'), !empty($settings['StartsPush'])];
-            $lines[] = [$this->Translate('Many starts'), $where, $starts > 0 ? sprintf($this->Translate('from %d starts a day'), $starts) : $this->Translate('off'), !empty($settings['ManyPush'])];
-        }
         return array_map(function (array $line) use ($on, $off): string {
             return '• ' . $line[0] . '  ·  ' . $line[1] . '  ·  ' . $line[2] . '  ·  ' . ($line[3] ? $on : $off);
         }, $lines);
@@ -1482,6 +1503,8 @@ class EMSESPGateway extends IPSModule
                 case 'PushRowOffline':
                 case 'PushRowSilent':
                 case 'PushRowCommand':
+                case 'PushRowStarts':
+                case 'PushRowMany':
                     $item = $this->PushElements(substr($item['name'], 7));
                     break;
                 case 'PushRowMaintenance':
@@ -1494,13 +1517,19 @@ class EMSESPGateway extends IPSModule
                         $result[] = ['type' => 'Label', 'caption' => $line];
                     }
                     continue 2;
-                case 'OpenHeatArea':
-                    $area = (int) ($this->HeatSettings()['Instance'] ?? 0);
-                    if ($area > 0 && IPS_InstanceExists($area)) {
-                        $item['objectID'] = $area;
-                        $item['visible'] = true;
-                        $item['caption'] = sprintf($this->Translate('Open "%s"'), IPS_GetName($area));
+                case 'CyclesMinutesInfo':
+                    $item['caption'] = $this->StatsKind() === EMSESPStats::KIND_HP
+                        ? $this->Translate('0 = off. EMS-ESP marks a day below 10 min per start as cycling (heat pump).')
+                        : $this->Translate('0 = off. EMS-ESP marks a day below 5 min per start as cycling (burner).');
+                    break;
+                case 'OldWarnings':
+                    if ($this->OldWarningsArea() === 0) {
+                        continue 2;
                     }
+                    break;
+                case 'OldWarningsInfo':
+                    $area = $this->OldWarningsArea();
+                    $item['caption'] = $area > 0 ? $this->OldWarningsText($area) : '';
                     break;
                 case 'FaultTargetInfo':
                     $targets = array_map('IPS_GetName', $this->PushTargets());

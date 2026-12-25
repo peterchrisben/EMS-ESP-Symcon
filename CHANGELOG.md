@@ -2,6 +2,16 @@
 
 ## Version 1.1
 
+### Build 25 (25.12.2026)
+
+#### Geändert
+- Die Warnungen „Heizung taktet“ und „Viele Starts“ stehen jetzt im Gateway unter „Meldungen“, bei allen anderen Meldungen. Im Bereich „Auswertung“ steht ein Hinweis mit Knopf zum Gateway.
+- Vorhandene Einstellungen gelten weiter, bis man sie im Gateway mit „Bisherige Einstellungen übernehmen“ und „Änderungen übernehmen“ übernommen hat.
+- „Alle Meldungen im Überblick“ nennt den Abschnitt, in dem man die Meldung einstellt.
+
+#### Behoben
+- Konfigurator zeigte direkt nach der Installation „Keine Verbindung zum EMS-ESP Gateway“, bis man ihn schloss und wieder öffnete. Er wartet jetzt auf das Gateway und lädt von selbst nach.
+
 ### Build 24 (25.12.2026)
 
 #### Neu

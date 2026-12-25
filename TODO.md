@@ -62,10 +62,12 @@
 | Monat/Jahr getrennt | Arbeitszahl Heizen und Warmwasser: Monat und Jahr zeigen Werte statt „–“ | Build 20 | ok (Stefan 23.12.) |
 | Taster mit Text | Warmwasser → Steuerung: „Einmal“ einschalten 10 min, „Zweimal“ zurückschalten → Zirkulationspumpenmodus (Regler) | Build 21 | offen |
 | Laufzeit | Nach 10 Minuten geht der Regler auf den vorherigen Modus; nochmal drücken verlängert | Build 21 | offen |
-| Laufzeit und Neustart | Symcon während der Laufzeit neu starten → schaltet danach trotzdem zurück | Build 21 | offen |
+| Laufzeit und Neustart | Symcon während der Laufzeit neu starten → schaltet danach trotzdem zurück | Build 21 | ok (Stefan 25.12.) |
 | Schalter mit Laufzeit | Boolean-Schalter mit Laufzeit → geht nach der Zeit selbst wieder auf aus | Build 21 | offen |
 | Störung Beginn/Ende | Nächste echte Störung: ein Eintrag „besteht seit“, danach „erledigt“, eine Warnung, eine Erledigt-Meldung | Build 22 | offen |
 | Wartungscode | Kessel mit Fehlercode-Paket: H03 steht als „Wartung“ im Protokoll | Build 22 | offen |
-| Nachdrücken | „Zeit neu starten“: Bei Stefan lief die Zeit ab dem ersten Drücken (24.12.). Debug des Bereichs Warmwasser beim Nachdrücken ansehen | Build 23 | offen |
+| Nachdrücken | „Zeit neu starten“: Bei Stefan lief die Zeit ab dem ersten Drücken (24.12.). Debug des Bereichs Warmwasser beim Nachdrücken ansehen | Build 23 | ok (Stefan 25.12.) |
 | Angezeigter Text | „Einmal“/„Zweimal“ statt „single“/„double“ eintragen → schaltet | Build 23 | offen |
 | Zwei Warnungen | „Viele Starts“ und „Heizung taktet“ kommen getrennt, je einmal am Tag, mit passendem Text; Push „Viele Starts“ vorher einschalten | Build 24 | offen |
+| Warnungen übernehmen | Gateway → „Meldungen“ → „Bisherige Einstellungen übernehmen“ → Grenzen, Schalter und eigener Push-Text eingetragen, nach „Änderungen übernehmen“ noch da, Zeile weg | Build 25 | offen |
+| Konfigurator nach Installation | Neu über den Store: „Warte auf das EMS-ESP Gateway …“, Bereiche erscheinen ohne Schließen | Build 25 | offen |

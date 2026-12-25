@@ -117,22 +117,33 @@ trait EMSESPPush
         if (!$this->ReadPropertyBoolean($name . 'Push')) {
             return;
         }
-        [$title, $text] = $this->PushMessage($name, $this->ReadPropertyString($name . 'PushTitle'), $this->ReadPropertyString($name . 'PushText'), $fill);
+        $this->PushNow($name, $this->ReadPropertyString($name . 'PushTitle'), $this->ReadPropertyString($name . 'PushText'), $fill);
+    }
+
+    private function PushNow(string $name, string $title, string $text, array $fill): void
+    {
+        [$title, $text] = $this->PushMessage($name, $title, $text, $fill);
         foreach ($this->DeliverPush($title, $text)['errors'] as $error) {
             $this->LogMessage(sprintf($this->Translate('Push message not sent: %s'), $error), KL_WARNING);
         }
     }
 
-    /** Title and text with the placeholders filled in; empty fields fall back to the default text. */
-    private function PushMessage(string $name, string $title, string $text, array $fill): array
+    /** Title and text with their placeholders; empty fields and default texts of former builds become the default text. */
+    private function PushTemplate(string $name, string $title, string $text): array
     {
         [, $defaultTitle, $defaultText] = self::PUSH_MESSAGES[$name];
         $title = trim($title) !== '' ? $title : $this->Translate($defaultTitle);
         $text = trim($text) !== '' ? $text : $this->Translate($defaultText);
         // The default text of a former build was saved with "Apply changes" – it is still a default text, not an own one
         $former = array_map([$this, 'Translate'], self::PUSH_MESSAGES[$name][6] ?? []);
-        $title = in_array($title, $former, true) ? $this->Translate($defaultTitle) : $title;
-        $text = in_array($text, $former, true) ? $this->Translate($defaultText) : $text;
+        return [in_array($title, $former, true) ? $this->Translate($defaultTitle) : $title, in_array($text, $former, true) ? $this->Translate($defaultText) : $text];
+    }
+
+    /** Title and text with the placeholders filled in. */
+    private function PushMessage(string $name, string $title, string $text, array $fill): array
+    {
+        [$title, $text] = $this->PushTemplate($name, $title, $text);
+        $defaultText = self::PUSH_MESSAGES[$name][2];
         [$needed, $short] = self::PUSH_MESSAGES[$name][5] ?? ['', ''];
         if ($needed !== '' && $text === $this->Translate($defaultText) && in_array(trim((string) ($fill[$needed] ?? '')), ['', '–'], true)) {
             $text = $this->Translate($short);

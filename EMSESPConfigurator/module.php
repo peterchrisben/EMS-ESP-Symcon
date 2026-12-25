@@ -24,12 +24,33 @@ class EMSESPConfigurator extends IPSModule
     public function ApplyChanges()
     {
         parent::ApplyChanges();
-        // The configurator needs no values of the gateway
-        $this->SetReceiveDataFilter('.*"Area":"-none-".*');
+        // The configurator needs no values of the gateway, only the notice that areas or names changed
+        $this->SetReceiveDataFilter('.*"Area":"\\*".*');
+        // Right after the installation the gateway is often not ready yet when the form opens
+        $this->RegisterMessage($this->InstanceID, FM_CONNECT);
+        $this->RegisterMessage($this->InstanceID, FM_DISCONNECT);
+        $this->WatchGateway();
+    }
+
+    public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
+    {
+        switch ($Message) {
+            case FM_CONNECT:
+            case FM_DISCONNECT:
+                $this->WatchGateway();
+                $this->ReloadForm();
+                break;
+            case IM_CHANGESTATUS:
+                if ($SenderID === (int) $this->GetBuffer('Gateway')) {
+                    $this->ReloadForm(); // an open form shows the areas (or that they are missing) at once
+                }
+                break;
+        }
     }
 
     public function ReceiveData($JSONString)
     {
+        $this->ReloadForm();
         return '';
     }
 
@@ -42,7 +63,9 @@ class EMSESPConfigurator extends IPSModule
             $areas = is_string($raw) ? json_decode($raw, true) : null;
         }
         if (!is_array($areas)) {
-            $form['actions'][0]['caption'] = $this->Translate('No connection to the EMS-ESP gateway – check the gateway at the top ("Change gateway").');
+            $form['actions'][0]['caption'] = IPS_GetInstance($this->InstanceID)['ConnectionID'] > 0
+                ? $this->Translate('Waiting for the EMS-ESP gateway … The areas appear by themselves as soon as it is connected.')
+                : $this->Translate('No connection to the EMS-ESP gateway – check the gateway at the top ("Change gateway").');
             unset($form['actions'][1]);
             return json_encode(EMSESPVersion::Append($form), JSON_UNESCAPED_UNICODE);
         }
@@ -51,6 +74,23 @@ class EMSESPConfigurator extends IPSModule
         }
         $form['actions'][1]['values'] = $this->Rows($areas);
         return json_encode(EMSESPVersion::Append($form), JSON_UNESCAPED_UNICODE);
+    }
+
+    /** Changes of the status of the connected gateway (also after "Change gateway"). */
+    private function WatchGateway(): void
+    {
+        $before = (int) $this->GetBuffer('Gateway');
+        $now = IPS_GetInstance($this->InstanceID)['ConnectionID'];
+        if ($before === $now) {
+            return;
+        }
+        if ($before > 0) {
+            $this->UnregisterMessage($before, IM_CHANGESTATUS);
+        }
+        if ($now > 0) {
+            $this->RegisterMessage($now, IM_CHANGESTATUS);
+        }
+        $this->SetBuffer('Gateway', (string) $now);
     }
 
     private function Rows(array $areas): array
