@@ -22,6 +22,7 @@ require_once __DIR__ . '/../libs/EMSESPFaults.php';
 require_once __DIR__ . '/../libs/EMSESPPush.php';
 require_once __DIR__ . '/../libs/EMSESPWarnings.php';
 require_once __DIR__ . '/../libs/EMSESPCentral.php';
+require_once __DIR__ . '/../libs/EMSESPKNX.php';
 require_once __DIR__ . '/../libs/EMSESPTile.php';
 require_once __DIR__ . '/../libs/EMSESPLogin.php';
 

@@ -84,6 +84,21 @@ trait EMSESPCentral
         $this->UpdateFaultVariables();
     }
 
+    /**
+     * Description of the existing variables for connect2KNX as JSON (see EMSESPKNX.php), '' without variables.
+     * Left out: last message (a date as number) and fault log (HTML) – there is no role for them.
+     */
+    public function GetKNXDescription(): string
+    {
+        $variables = [];
+        foreach (self::CENTRAL as $key => [, $type]) {
+            if (!in_array($key, ['LastMessage', 'FaultLog'], true) && @$this->GetIDForIdent($key) !== false) {
+                $variables[] = ['ident' => $key, 'role' => [VARIABLETYPE_BOOLEAN => 'state', VARIABLETYPE_INTEGER => 'counter'][$type] ?? 'text'];
+            }
+        }
+        return EMSESPKNXFormat::Encode($this->Translate('Heating gateway'), $variables);
+    }
+
     private function CentralDisplay(string $key): array
     {
         switch ($key) {

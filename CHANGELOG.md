@@ -2,6 +2,18 @@
 
 ## Version 1.1
 
+### Build 27 (27.12.2026)
+
+#### Neu
+- Schnittstelle für connect2KNX auch im Gateway (`EMSESP_GetKNXDescription`): Verbindung, Status, Störungen, Wartung, Firmware.
+
+#### Geändert
+- connect2KNX: Betriebszeiten sind Zähler, Dauern haben eine eigene Rolle mit Einheit (braucht connect2KNX ab Build 217), Leistungsgrenzen über 100 % gehen als Prozentwert mit Obergrenze. Ein KNX-Datentyp wird nicht mehr genannt.
+- connect2KNX: Solange nach dem Start noch kein Wert da ist, bleibt die Beschreibung leer statt unvollständig. Meldet die Anlage einen Wert gar nicht mehr, fehlt danach nur diese Variable.
+
+#### Behoben
+- connect2KNX: mV wird als Spannung erkannt. Ältere Auswertungs-Werte im Bereich Wärmepumpe/Kessel fehlten in der Beschreibung.
+
 ### Build 26 (27.12.2026)
 
 #### Neu

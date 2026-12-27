@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 26)
+**Aktuelle Version:** 1.1 (Build 27)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -211,11 +211,12 @@ Im Bereich unter „Steuerung“ lässt sich ein Wert der Anlage mit einem Schal
 
 ### Verbindung mit KNX über connect2KNX
 
-Wählt man im **connect2KNX Device** einen EMS-ESP Bereich, ist je Variable gleich der passende KNX-Datentyp vorgeschlagen, und bei Betriebsarten und Zuständen steht dabei, was die Zahlen bedeuten. Nur die Gruppenadressen trägt man noch selbst ein. Auf dem EMS-ESP Bereich ist dafür nichts einzustellen.
+Wählt man im **connect2KNX Device** einen EMS-ESP Bereich oder das EMS-ESP Gateway, ist je Variable gleich der passende KNX-Datentyp vorgeschlagen, und bei Betriebsarten und Zuständen steht dabei, was die Zahlen bedeuten. Nur die Gruppenadressen trägt man noch selbst ein. Im EMS-ESP Modul ist dafür nichts einzustellen.
 
-- Beschrieben werden alle Variablen, die im Bereich angelegt sind. Was davon auf den Bus geht, entscheidet man in connect2KNX.
+- Beschrieben werden alle angelegten Variablen, außer „Letzte Meldung“ (Zeitpunkt) und Störungsprotokoll (HTML) im Gateway. Was davon auf den Bus geht, entscheidet man in connect2KNX.
 - Vom Bus aus bedienen lassen sich Werte nur, wenn im Bereich „Steuerung freigeben“ an ist. Ohne Freigabe werden sie nur gemeldet.
 - Energie geht als ganze kWh auf den Bus, das ist bei KNX so üblich.
+- Betriebszeiten gehen als Zähler auf den Bus, Dauern in s, min oder h, Uhrzeiten (z. B. „Silentmodus Start“) als Zahl, wie sie im Modul steht.
 - Schaltzeiten sind meist länger als ein KNX-Telegramm (14 Zeichen).
 
 ## 6. PHP-Befehle
@@ -224,7 +225,7 @@ Wählt man im **connect2KNX Device** einen EMS-ESP Bereich, ist je Variable glei
 |---|---|
 | `EMSESP_LoadNames(int $GatewayID): bool` | Lädt Namen, Einheiten und Auswahllisten neu über die API. |
 | `RequestAction(int $VariablenID, $Wert)` | Ändert einen Wert (mit Freigabe), wie in der Visualisierung. |
-| `EMSESPA_GetKNXDescription(int $BereichID): string` | Beschreibt die vorhandenen Variablen für connect2KNX (JSON), leer ohne Variablen. Ändert nichts. |
+| `EMSESPA_GetKNXDescription(int $BereichID): string`<br>`EMSESP_GetKNXDescription(int $GatewayID): string` | Beschreibt die vorhandenen Variablen für connect2KNX (JSON), leer ohne Variablen. Ändert nichts. |
 
 ## 7. Fehlersuche
 
