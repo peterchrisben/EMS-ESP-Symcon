@@ -2,7 +2,7 @@
 
 Symcon-Modul für Heizungen und Wärmepumpen mit EMS-Bus (u. a. Buderus, Bosch, Junkers, Nefit, Worcester, Sieger) über ein **EMS-ESP**-Gateway. Das Gateway (z. B. von BBQKees) hängt am Heizungsbus und stellt die Anlage lokal per MQTT bereit – ohne Cloud.
 
-**Aktuelle Version:** 1.1 (Build 25)
+**Aktuelle Version:** 1.1 (Build 26)
 
 EMS-ESP ist ein Open-Source-Projekt (https://emsesp.org). Dieses Modul ist kein offizielles EMS-ESP-Projekt.
 
@@ -209,12 +209,22 @@ Im Bereich unter „Steuerung“ lässt sich ein Wert der Anlage mit einem Schal
 
 **Beispiel Zirkulationspumpe** (Umschalten von Hand getestet an einer Buderus WLW186i mit BC400): Den Zirkulationspumpenmodus der Wärmepumpe dauerhaft auf „kontinuierlich“ stellen, den des Reglers auf „aus“ oder „auto“. Dann zwei Zeilen für den Zirkulationspumpenmodus (Regler): „Einmal“ → einschalten, 10 Minuten, und „Zweimal“ → zurückschalten. Den Regler dabei nicht dauerhaft auf „an“ lassen, sonst läuft die Pumpe durch.
 
+### Verbindung mit KNX über connect2KNX
+
+Wählt man im **connect2KNX Device** einen EMS-ESP Bereich, ist je Variable gleich der passende KNX-Datentyp vorgeschlagen, und bei Betriebsarten und Zuständen steht dabei, was die Zahlen bedeuten. Nur die Gruppenadressen trägt man noch selbst ein. Auf dem EMS-ESP Bereich ist dafür nichts einzustellen.
+
+- Beschrieben werden alle Variablen, die im Bereich angelegt sind. Was davon auf den Bus geht, entscheidet man in connect2KNX.
+- Vom Bus aus bedienen lassen sich Werte nur, wenn im Bereich „Steuerung freigeben“ an ist. Ohne Freigabe werden sie nur gemeldet.
+- Energie geht als ganze kWh auf den Bus, das ist bei KNX so üblich.
+- Schaltzeiten sind meist länger als ein KNX-Telegramm (14 Zeichen).
+
 ## 6. PHP-Befehle
 
 | Befehl | Wirkung |
 |---|---|
 | `EMSESP_LoadNames(int $GatewayID): bool` | Lädt Namen, Einheiten und Auswahllisten neu über die API. |
 | `RequestAction(int $VariablenID, $Wert)` | Ändert einen Wert (mit Freigabe), wie in der Visualisierung. |
+| `EMSESPA_GetKNXDescription(int $BereichID): string` | Beschreibt die vorhandenen Variablen für connect2KNX (JSON), leer ohne Variablen. Ändert nichts. |
 
 ## 7. Fehlersuche
 

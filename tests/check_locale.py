@@ -102,7 +102,7 @@ for module in sorted(p.parent for p in root.glob("*/module.json")):
         texts |= php_texts(values) | catalog_texts()
     if "BOILER_NAMES" in php:  # the area shows results and groups by name
         texts |= stats_texts() | boiler_texts() | group_texts()
-    for trait in ("EMSESPPush", "EMSESPCentral", "EMSESPTile", "EMSESPLogin", "EMSESPLinks", "EMSESPWarnings"):
+    for trait in ("EMSESPPush", "EMSESPCentral", "EMSESPTile", "EMSESPLogin", "EMSESPLinks", "EMSESPWarnings", "EMSESPKNX"):
         if re.search(r"^\s*use " + trait + r";", php, re.M):
             texts |= php_texts((root / "libs" / (trait + ".php")).read_text(encoding="utf-8"))
     texts |= const_texts(php)

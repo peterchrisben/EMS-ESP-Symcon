@@ -225,7 +225,7 @@ check('Infozeile ohne Daten', str_contains(item($f, 'Overview')['caption'], 'Noc
 check('Verbindung aufgeklappt', item($f, 'ConnectionPanel')['expanded'] === true);
 check('Ohne Daten keine Bereichsliste', item($f, 'Areas') === null);
 check('Hinweis ohne Daten', str_contains(item($f, 'AreasInfo')['caption'], 'sobald das EMS-ESP Daten sendet'));
-check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 25)'), end($f['actions'])['caption']);
+check('Versionszeile unten', str_contains(end($f['actions'])['caption'], 'EMS-ESP 1.1 (Build 26)'), end($f['actions'])['caption']);
 check('Kein Laden ohne Schlüssel', $m->__timers()['Load']['interval'] === 0);
 check('Knopf „Konfigurator anlegen“ sichtbar', item($f, 'CreateConfigurator')['visible'] === true && str_contains(item($f, 'CreateConfigurator')['confirm'] ?? '', 'EMS-ESP Konfigurator'));
 check('Ohne Konfigurator kein Öffnen-Knopf', item($f, 'OpenConfigurator') === null);
@@ -1495,6 +1495,60 @@ check('Alter Standardtext → neuer, eigener Text bleibt',
     $pushMessage->invoke(Stub::$instances[$gw], 'Starts', 'Wärmepumpe taktet', $old, ['{Starts}' => '10', '{Laufzeit}' => '9 min', '{Minuten}' => '10']) === ['Heizung taktet', 'Im Schnitt nur 9 min je Start (Warnung unter 10 min), heute 10 Starts.']
     && $pushMessage->invoke(Stub::$instances[$gw], 'Starts', 'Heizung taktet', 'Heute {Starts} Starts, im Schnitt {Laufzeit} je Start – die Heizung taktet.', ['{Starts}' => '10', '{Laufzeit}' => '9 min', '{Minuten}' => '10'])[1] === 'Im Schnitt nur 9 min je Start (Warnung unter 10 min), heute 10 Starts.'
     && $pushMessage->invoke(Stub::$instances[$gw], 'Starts', 'Meine WP', 'Oje {Starts}', ['{Starts}' => '10']) === ['Meine WP', 'Oje 10']);
+
+// ------------------------------------------------------------------ 21b. description for connect2KNX (Build 26)
+$knx = static function (int $inst): array {
+    $description = json_decode(Stub::$instances[$inst]->GetKNXDescription(), true, 512, JSON_THROW_ON_ERROR);
+    return ['roles' => array_column($description['variables'], 'role', 'ident'), 'all' => array_column($description['variables'], null, 'ident')] + $description;
+};
+// Every value of Stefan's system in areas of their own; control not allowed: the roles must not depend on it
+receive($gw, 'ems-esp/boiler_data', ['servicecodenumber' => 200, 'dhw' => ['maxpower' => 100]]); // not in Stefan's recording
+$knxAreas = [];
+foreach (['Heat', 'Dhw', 'Hc1', 'Hc2', 'Controller', 'Sensors'] as $name) {
+    $knxAreas[$name] = area($gw, $name);
+}
+$keysOf = new ReflectionMethod('EMSESPArea', 'AreaKeys');
+$keysOf->setAccessible(true);
+$empty = area($gw, 'Hc1');
+select($empty, array_fill_keys($keysOf->invoke(Stub::$instances[$empty], 'Hc1'), false));
+check('connect2KNX: ohne Variablen leer', Stub::$instances[$empty]->GetKNXDescription() === '');
+check('connect2KNX: ohne Bereich leer', Stub::$instances[Stub::CreateInstance('EMSESPArea', [], 0, $gw)]->GetKNXDescription() === '');
+$allowed = explode(' ', 'switch trigger brightness volume position level setpoint playback mode scene color white color_temperature white_cold white_warm temperature humidity illuminance power energy current voltage battery counter number state status title artist album station text');
+$roles = [];
+foreach ($knxAreas as $name => $inst) {
+    select($inst, array_fill_keys($keysOf->invoke(Stub::$instances[$inst], $name), true));
+    $before = [vars($inst), count(Stub::$objects), json_encode(Stub::$instances[$inst]->__props())];
+    $description = $knx($inst);
+    check("connect2KNX $name: genau die vorhandenen Variablen", array_diff(array_keys($description['roles']), vars($inst)) === [] && array_diff(vars($inst), array_keys($description['roles'])) === [], implode(' ', array_diff(vars($inst), array_keys($description['roles']))));
+    check("connect2KNX $name: Version 1, nur bekannte Rollen", $description['version'] === 1 && array_diff($description['roles'], $allowed) === []);
+    check("connect2KNX $name: ändert nichts", $before === [vars($inst), count(Stub::$objects), json_encode(Stub::$instances[$inst]->__props())]);
+    $roles += $description['all'];
+    setProp($inst, 'AllowControl', true);
+    check("connect2KNX $name: Rollen unabhängig von der Freigabe", $knx($inst)['roles'] === $description['roles']);
+    setProp($inst, 'AllowControl', false);
+}
+foreach ([
+    'boiler_heatingpump' => 'state', 'boiler_heatingactivated' => 'switch', 'boiler_hpactivity' => 'status', 'thermostat_hc1_mode' => 'mode',
+    'boiler_outdoortemp' => 'temperature', 'boiler_selflowtemp' => 'setpoint', 'boiler_hpcurrpower' => 'power', 'boiler_hppower' => 'power',
+    'boiler_nrgtotal' => 'energy', 'boiler_hpcompspd' => 'level', 'boiler_pumpmodmax' => 'level', 'boiler_syspress' => 'number', 'boiler_tempdiffheat' => 'number',
+    'boiler_uptimetotal' => 'number', 'boiler_totalcompstarts' => 'counter', 'boiler_dhw_startshp' => 'counter', 'boiler_dhw_starts' => 'counter',
+    'thermostat_hc1_remotehum' => 'humidity', 'boiler_lastcode' => 'text', 'thermostat_hc1_switchtime' => 'text', 'boiler_servicecodenumber' => 'number'
+] as $ident => $role) {
+    check("connect2KNX: $ident ist $role", ($roles[$ident]['role'] ?? '') === $role, json_encode($roles[$ident] ?? null));
+}
+check('connect2KNX: Leistungsgrenzen bis 254 % mit 5.004', $roles['boiler_selburnpow'] === ['ident' => 'boiler_selburnpow', 'role' => 'number', 'dpt' => '5.004'] && ($roles['boiler_dhw_maxpower']['dpt'] ?? '') === '5.004');
+check('connect2KNX: Volt am Gateway', in_array('voltage', $knx($knxAreas['Sensors'])['roles'], true));
+$options = json_decode(Stub::$instances[$gw]->__getAttr('Meta'), true)['thermostat.hc1.mode']['enum'];
+$json = Stub::$instances[$knxAreas['Hc1']]->GetKNXDescription();
+check('connect2KNX: Werteliste mit Nummern, auch ab 0', $roles['thermostat_hc1_mode']['values'] === $options && str_contains($json, '"values":{"0":') && !str_contains($json, '"values":['), json_encode($roles['thermostat_hc1_mode'], JSON_UNESCAPED_UNICODE));
+check('connect2KNX: Geräteart', [$knx($knxAreas['Heat'])['device'], $knx($knxAreas['Dhw'])['device'], $knx($knxAreas['Hc2'])['device'], $knx($heat2)['device']] === ['Wärmepumpe', 'Warmwasser', 'Heizkreis', 'Heizkessel']);
+select($eval, array_fill_keys(array_map(static fn(string $r): string => 'calc.' . $r, array_keys(EMSESPStats::RESULTS)), true));
+$description = $knx($eval);
+check('connect2KNX: Auswertung nach Einheit', $description['device'] === 'Auswertung' && array_diff(vars($eval), array_keys($description['roles'])) === [] && $description['roles']['calc_starts_day'] === 'counter' && $description['roles']['calc_heat_day'] === 'energy' && $description['roles']['calc_cop_day'] === 'number' && $description['roles']['calc_runtime_day'] === 'number' && $description['roles']['calc_cost_day'] === 'number', json_encode($description['roles']));
+setProp($gw, 'TimeText', true);
+check('connect2KNX: Betriebszeit als Text', ($knx($knxAreas['Heat'])['roles']['boiler_uptimetotal_text'] ?? '') === 'text');
+setProp($gw, 'TimeText', false);
+check('connect2KNX: nur im Bereich', !method_exists('EMSESPGateway', 'GetKNXDescription') && !method_exists('EMSESPConfigurator', 'GetKNXDescription'));
 
 // ------------------------------------------------------------------ 22. translations
 check('Keine fehlenden Übersetzungen', Stub::$missingTranslations === [], implode(' | ', array_keys(Stub::$missingTranslations)));

@@ -19,6 +19,7 @@ require_once __DIR__ . '/../libs/EMSESPGUID.php';
 require_once __DIR__ . '/../libs/EMSESPValues.php';
 require_once __DIR__ . '/../libs/EMSESPStats.php';
 require_once __DIR__ . '/../libs/EMSESPLinks.php';
+require_once __DIR__ . '/../libs/EMSESPKNX.php';
 
 class EMSESPArea extends IPSModule
 {
@@ -26,8 +27,16 @@ class EMSESPArea extends IPSModule
         DisplayName as private ReportedName;
     }
     use EMSESPLinks;
+    use EMSESPKNX;
 
     private const STATUS_NO_GATEWAY = 201;
+    /** Type of a value => type of its variable. */
+    private const VARIABLE_TYPES = [
+        'boolean' => VARIABLETYPE_BOOLEAN,
+        'enum'    => VARIABLETYPE_INTEGER,
+        'number'  => VARIABLETYPE_FLOAT,
+        'string'  => VARIABLETYPE_STRING
+    ];
     private const LIST_ROWS = 15;
     private const TEXT_SUFFIX = '#text';   // list key of the text row of an operating time
     private const STATS_SIGNATURE = 'stats17'; // raise it when StatsDisplay changes
@@ -399,12 +408,7 @@ class EMSESPArea extends IPSModule
         if ($id !== false && !$foreign && ($signatures[$ident] ?? '') === $signature) {
             return;
         }
-        $type = [
-            'boolean' => VARIABLETYPE_BOOLEAN,
-            'enum'    => VARIABLETYPE_INTEGER,
-            'number'  => VARIABLETYPE_FLOAT,
-            'string'  => VARIABLETYPE_STRING
-        ][$definition['type']];
+        $type = self::VARIABLE_TYPES[$definition['type']];
         if ($id !== false && IPS_GetVariable($id)['VariableType'] !== $type) {
             // Never change the type of an existing variable (archive and links depend on it)
             $this->SendDebug('Type differs', $key, 0);

@@ -2,6 +2,11 @@
 
 ## Version 1.1
 
+### Build 26 (27.12.2026)
+
+#### Neu
+- Schnittstelle für connect2KNX: Wählt man einen EMS-ESP Bereich im connect2KNX Device, ist je Variable der passende KNX-Datentyp vorgeschlagen, bei Betriebsarten und Zuständen mit der Bedeutung der Zahlen (`EMSESPA_GetKNXDescription`).
+
 ### Build 25 (25.12.2026)
 
 #### Geändert

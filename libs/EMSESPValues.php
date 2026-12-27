@@ -58,10 +58,25 @@ trait EMSESPValues
             return ['type' => $type, 'unit' => $unit, 'writable' => false, 'options' => [], 'min' => null, 'max' => null];
         }
         $type = in_array($meta['type'], ['boolean', 'enum', 'number'], true) ? $meta['type'] : 'string';
-        $writable = $meta['w'] && $this->ControlAllowed() && $type !== 'string'
-            && ($type !== 'enum' || $meta['enum'] !== [])
-            && ($type !== 'number' || ($meta['min'] !== null && $meta['max'] !== null));
-        return ['type' => $type, 'unit' => $meta['uom'], 'writable' => $writable, 'options' => $meta['enum'], 'min' => $meta['min'], 'max' => $meta['max']];
+        return ['type' => $type, 'unit' => $meta['uom'], 'writable' => $this->ControlAllowed() && $this->Changeable($key), 'options' => $meta['enum'], 'min' => $meta['min'], 'max' => $meta['max']];
+    }
+
+    /** The system lets this value be changed, and the module can do it (whether it may is up to "Allow control"). */
+    protected function Changeable(string $key): bool
+    {
+        $meta = $this->Meta()[$key] ?? null;
+        if ($meta === null || !$meta['w']) {
+            return false;
+        }
+        switch ($meta['type']) {
+            case 'boolean':
+                return true;
+            case 'enum':
+                return $meta['enum'] !== [];
+            case 'number':
+                return $meta['min'] !== null && $meta['max'] !== null;
+        }
+        return false;
     }
 
     /** Display (presentation) of a value. */

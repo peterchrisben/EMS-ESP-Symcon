@@ -71,3 +71,4 @@
 | Zwei Warnungen | „Viele Starts“ und „Heizung taktet“ kommen getrennt, je einmal am Tag, mit passendem Text; Push „Viele Starts“ vorher einschalten | Build 24 | offen |
 | Warnungen übernehmen | Gateway → „Meldungen“ → „Bisherige Einstellungen übernehmen“ → Grenzen, Schalter und eigener Push-Text eingetragen, nach „Änderungen übernehmen“ noch da, Zeile weg | Build 25 | offen |
 | Konfigurator nach Installation | Neu über den Store: „Warte auf das EMS-ESP Gateway …“, Bereiche erscheinen ohne Schließen | Build 25 | offen |
+| connect2KNX | EMS-ESP Bereich im connect2KNX Device wählen → Datentypen vorgeschlagen, Werteliste im Zahnrad | Build 26 | offen |
